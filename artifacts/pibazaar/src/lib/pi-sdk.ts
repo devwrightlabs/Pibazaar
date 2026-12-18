@@ -117,6 +117,36 @@ export function describePiSdkUnavailable(): string {
   )
 }
 
+/**
+ * Plain-English message shown when Pi sign-in cannot work in the current browser.
+ */
+export const PI_BROWSER_REQUIRED_MESSAGE =
+  'Pi sign-in requires the Pi Browser. Please open Pi Bazaar inside the Pi Browser app, then tap "Login with Pi" again.'
+
+/**
+ * True when Pi sign-in can work here: inside the Pi Browser (its user agent
+ * contains "PiBrowser") or inside the Pi Sandbox (embedded by sandbox.minepi.com).
+ * The Pi SDK script also loads in ordinary browsers and defines window.Pi, but
+ * Pi.authenticate() never resolves there, which left the login button stuck on
+ * "Connecting…".
+ */
+export function isPiBrowserEnvironment(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false
+  if (/PiBrowser/i.test(navigator.userAgent ?? '')) return true
+  return resolvePiSandboxMode()
+}
+
+/** Reject if the promise does not settle within ms milliseconds. */
+export function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), ms)
+    promise.then(
+      (v) => { clearTimeout(timer); resolve(v) },
+      (e) => { clearTimeout(timer); reject(e) },
+    )
+  })
+}
+
 /** The `sandbox` value the SDK was last initialised with (null before init). */
 export function getResolvedSandboxMode(): boolean | null {
   return resolvedSandboxMode

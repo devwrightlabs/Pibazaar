@@ -96,7 +96,7 @@ export default function BottomNav() {
       <Link
         key={item.href}
         href={item.href}
-        className="flex flex-col items-center gap-1 min-w-[56px] min-h-[44px] py-1 transition-colors active:scale-95"
+        className="flex flex-1 basis-0 min-w-0 flex-col items-center gap-1 min-h-[44px] py-1 transition-colors active:scale-95"
       >
         <div className="relative">
           <item.Icon active={isActive} />
@@ -109,7 +109,7 @@ export default function BottomNav() {
           )}
         </div>
         <span
-          className="text-[11px] font-semibold tracking-wider"
+          className="max-w-full truncate whitespace-nowrap text-[10px] font-semibold tracking-normal sm:text-[11px] sm:tracking-wider"
           style={{ color: isActive ? 'var(--color-gold)' : 'var(--color-subtext)' }}
         >
           {item.label}
@@ -120,7 +120,7 @@ export default function BottomNav() {
 
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around px-2 py-3 border-t"
+      className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around px-1 py-3 border-t sm:px-2"
       style={{
         backgroundColor: 'var(--color-secondary-bg)',
         borderColor: 'var(--color-border)',
@@ -130,7 +130,7 @@ export default function BottomNav() {
       {LEFT_ITEMS.map(renderItem)}
 
       {/* Center Sell button */}
-      <Link href="/create" className="flex flex-col items-center gap-0.5 -mt-4 min-h-[44px]">
+      <Link href="/create" className="flex flex-1 basis-0 min-w-0 flex-col items-center gap-0.5 -mt-4 min-h-[44px]">
         <div
           className="w-14 h-14 rounded-full flex items-center justify-center text-2xl shadow-lg border-4 transition-transform active:scale-90"
           style={{
@@ -141,7 +141,7 @@ export default function BottomNav() {
           <span style={{ color: '#0A0A0F', fontWeight: 900, fontSize: '28px', lineHeight: 1 }}>+</span>
         </div>
         <span
-          className="text-[11px] font-bold tracking-wider"
+          className="max-w-full truncate whitespace-nowrap text-[10px] font-bold tracking-normal sm:text-[11px] sm:tracking-wider"
           style={{ color: pathname.startsWith('/create') ? 'var(--color-gold)' : 'var(--color-subtext)' }}
         >
           Sell

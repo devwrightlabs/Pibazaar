@@ -356,7 +356,7 @@ function FeedContent({ initialListings = [] }: HomeFeedProps) {
         {error && listings.length === 0 && (
           <div className="flex flex-col items-center justify-center py-16 text-center px-4">
             <p className="font-semibold mb-2" style={{ color: 'var(--color-text)' }}>
-              Something went wrong
+              Couldn&apos;t load listings
             </p>
             <p className="text-sm mb-4" style={{ color: 'var(--color-subtext)' }}>
               {error}

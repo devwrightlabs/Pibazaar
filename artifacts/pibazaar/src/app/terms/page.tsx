@@ -11,7 +11,7 @@ const LAST_UPDATED = 'December 18, 2026'
 
 export default function TermsPage() {
   return (
-    <main className="min-h-screen bg-background px-4 py-10">
+    <main className="min-h-screen bg-background px-4 pt-10 pb-32">
       <article className="mx-auto w-full max-w-2xl space-y-6">
         <header className="space-y-1">
           <h1 className="text-2xl font-bold font-heading text-foreground">Terms of Service</h1>
@@ -55,10 +55,24 @@ export default function TermsPage() {
 
           <Section title="4. Payments and fees">
             <p>
-              Payments are made in Pi through the Pi Network platform. A service fee
-              may be applied to completed sales and is shown before a transaction is
-              finalized. You are responsible for any taxes that apply to your
-              transactions.
+              Payments are made in Pi through the Pi Network platform. PiBazaar
+              charges the following fees:
+            </p>
+            <ul className="list-disc space-y-1 pl-5">
+              <li>
+                <strong>Listing fee:</strong> sellers pay a flat fee of 0.5 π to
+                publish a listing. The fee is shown on the publish button before you
+                pay.
+              </li>
+              <li>
+                <strong>Platform fee:</strong> a 2% platform fee is deducted from the
+                seller's payout when the escrow is released. It is not added to the
+                buyer's total, so the buyer pays the item price shown at checkout.
+              </li>
+            </ul>
+            <p>
+              There are no other PiBazaar fees. You are responsible for any taxes
+              that apply to your transactions.
             </p>
           </Section>
 
@@ -128,8 +142,16 @@ export default function TermsPage() {
 
           <Section title="12. Contact">
             <p>
-              If you have questions about these Terms, please contact us through the
-              support channel listed in the app.
+              If you have questions about these Terms, refunds, or an order, please
+              contact us through our{' '}
+              <Link href="/support" className="text-primary hover:underline">
+                Support page
+              </Link>{' '}
+              or by email at{' '}
+              <a href="mailto:support@pibazaar.app" className="text-primary hover:underline">
+                support@pibazaar.app
+              </a>
+              .
             </p>
           </Section>
         </div>
@@ -137,6 +159,10 @@ export default function TermsPage() {
         <footer className="border-t border-border pt-4 text-sm">
           <Link href="/privacy" className="text-primary hover:underline">
             Privacy Policy
+          </Link>
+          <span className="mx-2 text-muted-foreground">·</span>
+          <Link href="/support" className="text-primary hover:underline">
+            Support
           </Link>
           <span className="mx-2 text-muted-foreground">·</span>
           <Link href="/login" className="text-primary hover:underline">

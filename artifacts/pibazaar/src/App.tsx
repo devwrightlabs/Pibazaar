@@ -36,6 +36,7 @@ import ShippingPage from "@/app/shipping/page";
 import EscrowPage from "@/app/transactions/escrow/[transactionId]/page";
 import NotFound from "@/app/not-found";
 import SavedPage from "@/app/saved/page";
+import SupportPage from "@/app/support/page";
 
 const queryClient = new QueryClient();
 
@@ -65,6 +66,8 @@ function AppRoutes() {
         <Route path="/profile" component={ProfilePage} />
         <Route path="/settings" component={SettingsPage} />
         <Route path="/terms" component={TermsPage} />
+        <Route path="/support" component={SupportPage} />
+        <Route path="/help" component={SupportPage} />
         <Route path="/shipping" component={ShippingPage} />
         <Route path="/transactions/escrow/:transactionId" component={EscrowPage} />
         <Route path="/saved" component={SavedPage} />

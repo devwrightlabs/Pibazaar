@@ -11,6 +11,7 @@ import PullToRefresh from '@/components/marketplace/PullToRefresh'
 import MapWrapper from '@/components/MapWrapper'
 import MapModal from '@/components/MapModal'
 import LeftSidebar from '@/components/layout/LeftSidebar'
+import SiteFooter from '@/components/SiteFooter'
 
 /* ─── Unified feed skeleton ────────────────────────────────────────────── */
 
@@ -282,6 +283,8 @@ export default function HomePage() {
           </div>
         )}
       </PullToRefresh>
+
+      <SiteFooter />
 
       {/* Left sidebar */}
       <ErrorBoundary>

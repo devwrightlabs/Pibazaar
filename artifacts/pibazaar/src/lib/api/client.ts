@@ -130,6 +130,17 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     throw new ApiError(res.status, message, payload)
   }
 
+  // A successful response that is not JSON (e.g. an HTML page served when the
+  // API host is unavailable) must be treated as a failure, otherwise callers
+  // read undefined fields and show misleading empty states or crash.
+  if (!isJson) {
+    throw new ApiError(
+      res.status,
+      'The marketplace API is temporarily unavailable. Please try again shortly.',
+      payload,
+    )
+  }
+
   return payload as T
 }
 

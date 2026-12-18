@@ -10,18 +10,10 @@ import ProductCardSkeleton from '@/components/marketplace/ProductCardSkeleton'
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from '@/components/ui/empty'
 import { Button } from '@/components/ui/button'
 import ErrorBoundary from '@/components/ErrorBoundary'
+import { MARKETPLACE_CATEGORIES } from '@/lib/categories'
+import SiteFooter from '@/components/SiteFooter'
 
-const CATEGORIES = [
-  'All',
-  'Electronics',
-  'Fashion',
-  'Home',
-  'Vehicles',
-  'Sports',
-  'Books',
-  'Art',
-  'Other',
-]
+const CATEGORIES = MARKETPLACE_CATEGORIES
 
 const CONDITIONS: { label: string; value: '' | ListingCondition }[] = [
   { label: 'Any', value: '' },
@@ -163,9 +155,9 @@ function BrowseContent() {
         ) : isError ? (
           <Empty className="border border-border">
             <EmptyHeader>
-              <EmptyTitle>Something went wrong</EmptyTitle>
+              <EmptyTitle>Couldn&apos;t load listings</EmptyTitle>
               <EmptyDescription>
-                {error instanceof Error ? error.message : 'Failed to load listings.'}
+                Unable to load listings right now — the marketplace API is temporarily unavailable.
               </EmptyDescription>
             </EmptyHeader>
             <Button onClick={() => refetch()}>Try Again</Button>
@@ -187,6 +179,8 @@ function BrowseContent() {
           </div>
         )}
       </div>
+
+      <SiteFooter />
     </main>
   )
 }

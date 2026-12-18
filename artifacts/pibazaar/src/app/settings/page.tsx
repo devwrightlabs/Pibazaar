@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useLocation } from 'wouter'
 import { useAuth } from '@/components/providers/PiAuthProvider'
 import { useUIStore } from '@/store/useUIStore'
 import { useUpdateProfile } from '@/lib/api/hooks'
@@ -50,6 +51,7 @@ function DeleteModal({ onClose }: { onClose: () => void }) {
 }
 
 export default function SettingsPage() {
+  const [, navigate] = useLocation()
   const { user, isAuthenticated, isLoading, refresh, logout } = useAuth()
   const themeMode = useUIStore((s) => s.themeMode)
   const setThemeMode = useUIStore((s) => s.setThemeMode)
@@ -122,6 +124,9 @@ export default function SettingsPage() {
             <EmptyTitle>Sign in required</EmptyTitle>
             <EmptyDescription>Log in to manage your settings.</EmptyDescription>
           </EmptyHeader>
+          <Button variant="default" onClick={() => navigate('/login')}>
+            Log In
+          </Button>
         </Empty>
       </main>
     )

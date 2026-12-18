@@ -48,16 +48,26 @@ function ProductDetailContent({ productId }: { productId: string }) {
     )
   }
 
+  const notFound =
+    !isError ||
+    (typeof error === 'object' && error !== null && 'status' in error && (error as { status: number }).status === 404)
+
+  // The listing payload must contain a listing object; an HTML/invalid API
+  // response or a missing listing must show the fallback, not crash.
+  const listingData = data && typeof data === 'object' ? data.listing : undefined
+
   // Error / not found
-  if (isError || !data) {
+  if (isError || !data || !listingData) {
     return (
       <main className="min-h-screen bg-background pb-24">
         <div className="flex flex-col items-center justify-center py-20 px-4 text-center">
           <p className="font-semibold mb-2 text-foreground">
-            {error instanceof Error ? error.message : 'Product not found'}
+            {notFound ? 'Listing not found' : "We couldn't load this listing"}
           </p>
           <p className="text-sm mb-4 text-muted-foreground">
-            This listing may have been removed or is no longer available.
+            {notFound
+              ? 'This listing may have been removed or is no longer available.'
+              : 'This listing could not be loaded right now. Please try again shortly, or browse other listings.'}
           </p>
           <div className="flex gap-3">
             <Button variant="outline" onClick={() => refetch()}>Try Again</Button>
@@ -68,7 +78,8 @@ function ProductDetailContent({ productId }: { productId: string }) {
     )
   }
 
-  const { listing, seller } = data
+  const listing = listingData!
+  const seller = data?.seller
   const images = listing.images ?? []
   const currentImage = images[activeImage]
   const hasImage = Boolean(currentImage) && !imgError

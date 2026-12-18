@@ -1,5 +1,6 @@
 import MarketplaceFeed from '@/components/marketplace/MarketplaceFeed'
 import ErrorBoundary from '@/components/ErrorBoundary'
+import SiteFooter from '@/components/SiteFooter'
 
 export default function MarketplacePage() {
   return (
@@ -14,6 +15,8 @@ export default function MarketplacePage() {
       <ErrorBoundary>
         <MarketplaceFeed />
       </ErrorBoundary>
+
+      <SiteFooter />
     </main>
   )
 }

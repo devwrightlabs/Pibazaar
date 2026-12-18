@@ -1,23 +1,13 @@
 
 
+import { MARKETPLACE_CATEGORIES } from '@/lib/categories'
+
 interface CategoryNavProps {
   activeCategory: string
   onSelect: (category: string) => void
 }
 
-const CATEGORIES = [
-  'All',
-  'Physical Goods',
-  'Digital Assets',
-  'Professional Services',
-  'Electronics',
-  'Fashion',
-  'Home',
-  'Vehicles',
-  'Sports',
-  'Books',
-  'Other',
-]
+const CATEGORIES = MARKETPLACE_CATEGORIES
 
 export default function CategoryNav({ activeCategory, onSelect }: CategoryNavProps) {
   return (
