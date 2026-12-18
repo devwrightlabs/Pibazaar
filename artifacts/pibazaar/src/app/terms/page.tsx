@@ -7,7 +7,7 @@
 
 import { Link } from 'wouter'
 
-const LAST_UPDATED = 'June 6, 2026'
+const LAST_UPDATED = 'December 18, 2026'
 
 export default function TermsPage() {
   return (
@@ -71,7 +71,23 @@ export default function TermsPage() {
             </p>
           </Section>
 
-          <Section title="6. User conduct">
+          <Section title="6. Refunds">
+            <p id="refund-policy">
+              <strong>Customer refund rule:</strong> Buyers are entitled to a
+              refund of the Pi paid for an order when the item is not delivered,
+              is significantly different from its listing, arrives damaged, or the
+              seller cancels the order. To request a refund, the buyer should
+              contact the seller through the order chat and, if the issue is not
+              resolved, open a dispute from the order page before confirming
+              receipt. Opening a dispute marks the order as disputed so it is not
+              treated as completed while the issue is reviewed. Refunds are
+              agreed and settled between the buyer and seller in Pi, and are
+              returned to the buyer's Pi wallet. Orders that were never funded
+              can simply be cancelled and no payment is owed.
+            </p>
+          </Section>
+
+          <Section title="7. User conduct">
             <ul className="list-disc space-y-1 pl-5">
               <li>Do not harass, defraud, or abuse other users.</li>
               <li>Do not attempt to disrupt or misuse the service.</li>
@@ -79,14 +95,14 @@ export default function TermsPage() {
             </ul>
           </Section>
 
-          <Section title="7. Account suspension">
+          <Section title="8. Account suspension">
             <p>
               We may suspend or terminate accounts that violate these Terms, harm
               other users, or misuse the platform.
             </p>
           </Section>
 
-          <Section title="8. Disclaimer of warranties">
+          <Section title="9. Disclaimer of warranties">
             <p>
               PiBazaar is provided "as is" without warranties of any kind. We do not
               guarantee that the service will be uninterrupted, error-free, or that
@@ -94,7 +110,7 @@ export default function TermsPage() {
             </p>
           </Section>
 
-          <Section title="9. Limitation of liability">
+          <Section title="10. Limitation of liability">
             <p>
               To the maximum extent permitted by law, PiBazaar and its operators are
               not liable for any indirect, incidental, or consequential damages
@@ -102,7 +118,7 @@ export default function TermsPage() {
             </p>
           </Section>
 
-          <Section title="10. Changes to these Terms">
+          <Section title="11. Changes to these Terms">
             <p>
               We may update these Terms from time to time. When we do, we will revise
               the "Last updated" date above. Continued use of PiBazaar after changes
@@ -110,7 +126,7 @@ export default function TermsPage() {
             </p>
           </Section>
 
-          <Section title="11. Contact">
+          <Section title="12. Contact">
             <p>
               If you have questions about these Terms, please contact us through the
               support channel listed in the app.
