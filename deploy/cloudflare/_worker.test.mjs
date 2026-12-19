@@ -14,6 +14,8 @@ import {
   validateListingInput,
   validateEscrowInput,
   handleRequest,
+  resolvePiPegMode,
+  buildPiPegBreakdown,
 } from './_worker.js'
 
 const SECRET = 'test-session-secret-with-at-least-32-chars-0123456789'
@@ -1069,4 +1071,202 @@ test('Feature 8: Structured disputes center — open, evidence upload, timeline,
     detailJson.timeline.map((e) => e.eventType),
     ['dispute_opened', 'evidence_submitted', 'dispute_resolved'],
   )
+})
+
+// ─── PiPeg optional settlement rail ──────────────────────────────────────────
+
+const PIPEG_LIVE_ENV = { PIPEG_API_URL: 'https://pipeg.example.test/', PIPEG_API_KEY: 'sk_live_test_key' }
+const PIPEG_PAYMENT_ID = 'pipeg_' + LISTING_1 + '_' + USER_B
+
+function pipegMock(state, calls = []) {
+  return async (url, opts = {}) => {
+    calls.push({ url, opts })
+    if (url.includes('pipeg.example.test')) {
+      if (state.pipegDown) return jsonResp({ error: 'unauthorized' }, 401)
+      return jsonResp({ products: [] })
+    }
+    if (url.includes('/rest/v1/users?') && url.includes('id=eq.' + USER_A)) return jsonResp([{ id: USER_A, username: 'Alice', is_suspended: false }])
+    if (url.includes('/rest/v1/users?') && url.includes('id=eq.' + USER_B)) return jsonResp([{ id: USER_B, username: 'Bob', is_suspended: false }])
+    if (url.includes('/rest/v1/listings?')) {
+      return jsonResp([{ id: LISTING_1, seller_id: USER_A, title: 'Phone', price_in_pi: state.price ?? '19.9900', status: 'active', product_type: 'physical' }])
+    }
+    if (url.includes('/rest/v1/pi_payment_events?') && (!opts.method || opts.method === 'GET')) {
+      return jsonResp(state.event ? [state.event] : [])
+    }
+    if (url.endsWith('/rest/v1/pi_payment_events') && opts.method === 'POST') {
+      state.event = { ...JSON.parse(opts.body) }
+      return jsonResp([state.event], 201)
+    }
+    if (url.includes('/rest/v1/pi_payment_events?payment_id=eq.') && opts.method === 'PATCH') {
+      state.event = { ...state.event, ...JSON.parse(opts.body) }
+      return jsonResp([state.event])
+    }
+    if (url.includes('/rest/v1/escrow_transactions?') && (!opts.method || opts.method === 'GET')) {
+      return jsonResp(state.escrow ? [state.escrow] : [])
+    }
+    if (url.endsWith('/rest/v1/escrow_transactions') && opts.method === 'POST') {
+      state.escrow = { id: ESCROW_1, ...JSON.parse(opts.body) }
+      state.escrowCreates = (state.escrowCreates ?? 0) + 1
+      return jsonResp([state.escrow], 201)
+    }
+    if (url.includes('/rest/v1/escrow_transactions?id=eq.') && opts.method === 'PATCH') {
+      state.escrow = { ...state.escrow, ...JSON.parse(opts.body) }
+      return jsonResp([state.escrow])
+    }
+    throw new Error('Unexpected: ' + opts.method + ' ' + url)
+  }
+}
+
+async function pipegCall(path, { token, method = 'GET', body, env = {}, fetchImpl }) {
+  return handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/payments/pipeg' + path, {
+      method,
+      headers: { ...(token ? { authorization: 'Bearer ' + token } : {}), 'content-type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    }),
+    baseEnv(env),
+    fetchImpl,
+  )
+}
+
+test('PiPeg: mode switches to live only when PIPEG_API_URL and PIPEG_API_KEY are both set', async () => {
+  assert.equal(resolvePiPegMode({}), 'simulated')
+  assert.equal(resolvePiPegMode({ PIPEG_API_URL: 'https://x' }), 'simulated')
+  assert.equal(resolvePiPegMode({ PIPEG_API_KEY: 'k' }), 'simulated')
+  assert.equal(resolvePiPegMode(PIPEG_LIVE_ENV), 'live')
+  const sim = await (await pipegCall('', { fetchImpl: pipegMock({}) })).json()
+  assert.equal(sim.mode, 'simulated')
+  const live = await (await pipegCall('', { env: PIPEG_LIVE_ENV, fetchImpl: pipegMock({}) })).json()
+  assert.equal(live.mode, 'live')
+  assert.equal(live.simulated, false)
+})
+
+test('PiPeg: quote, initiate, confirm require Pi auth (401 when signed out)', async () => {
+  const f = pipegMock({})
+  assert.equal((await pipegCall('/quote?listingId=' + LISTING_1, { fetchImpl: f })).status, 401)
+  assert.equal((await pipegCall('/initiate', { method: 'POST', body: { listingId: LISTING_1 }, fetchImpl: f })).status, 401)
+  assert.equal((await pipegCall('/confirm', { method: 'POST', body: { paymentId: PIPEG_PAYMENT_ID }, fetchImpl: f })).status, 401)
+})
+
+test('PiPeg: quote returns exact Terms §4 breakdown with zero float drift', async () => {
+  const tokB = await signSessionToken({ sub: USER_B, piUid: 'pi-b', username: 'Bob', role: 'user' }, SECRET)
+  const q = await (await pipegCall('/quote?listingId=' + LISTING_1, { token: tokB, fetchImpl: pipegMock({ price: '19.9900' }) })).json()
+  assert.equal(q.mode, 'simulated')
+  assert.equal(q.paymentId, PIPEG_PAYMENT_ID)
+  assert.equal(q.breakdown.itemPricePi, '19.9900')
+  assert.equal(q.breakdown.buyerFeePi, '0.0000')
+  assert.equal(q.breakdown.buyerTotalPi, '19.9900')
+  assert.equal(q.breakdown.platformFeePi, '0.3998')
+  assert.equal(q.breakdown.sellerPayoutPi, '19.5902')
+  assert.equal(q.breakdown.listingFeePi, '0.5000')
+
+  const tiny = buildPiPegBreakdown(0.1 + 0.2) // 0.30000000000000004 -> 0.3000
+  assert.equal(tiny.buyerTotalPi, '0.3000')
+  const odd = buildPiPegBreakdown('0.0025') // 2% = 0.00005 -> rounds half-up to 0.0001
+  assert.equal(odd.platformFeePi, '0.0001')
+  assert.equal(odd.sellerPayoutPi, '0.0024')
+  for (let i = 1; i <= 500; i++) {
+    const b = buildPiPegBreakdown(i * 0.0001 * 7.77)
+    const units = (s) => Math.round(Number(s) * 10000)
+    assert.equal(units(b.platformFeePi) + units(b.sellerPayoutPi), units(b.buyerTotalPi))
+  }
+})
+
+test('PiPeg: simulated initiate creates one pending escrow and is idempotent on retry', async () => {
+  const tokB = await signSessionToken({ sub: USER_B, piUid: 'pi-b', username: 'Bob', role: 'user' }, SECRET)
+  const state = {}
+  const calls = []
+  const f = pipegMock(state, calls)
+  const first = await pipegCall('/initiate', { token: tokB, method: 'POST', body: { listingId: LISTING_1 }, fetchImpl: f })
+  assert.equal(first.status, 201)
+  const j1 = await first.json()
+  assert.equal(j1.mode, 'simulated')
+  assert.equal(j1.idempotent, false)
+  assert.equal(j1.payment.paymentId, PIPEG_PAYMENT_ID)
+  assert.equal(j1.payment.status, 'initiated')
+  assert.equal(j1.payment.amountPi, '19.9900')
+  assert.equal(state.escrow.status, 'pending')
+  assert.equal(state.escrow.amount_pi, '19.9900')
+  assert.equal(state.escrow.platform_fee_pi, '0.3998')
+  assert.equal(state.event.kind, 'pipeg_checkout')
+
+  const second = await pipegCall('/initiate', { token: tokB, method: 'POST', body: { listingId: LISTING_1 }, fetchImpl: f })
+  assert.equal(second.status, 200)
+  const j2 = await second.json()
+  assert.equal(j2.idempotent, true)
+  assert.equal(j2.payment.paymentId, PIPEG_PAYMENT_ID)
+  assert.equal(state.escrowCreates, 1)
+  assert.equal(calls.filter((c) => c.url.includes('pipeg.example.test')).length, 0)
+})
+
+test('PiPeg: initiate blocks self-purchase and invalid listing ids', async () => {
+  const tokA = await signSessionToken({ sub: USER_A, piUid: 'pi-a', username: 'Alice', role: 'user' }, SECRET)
+  const tokB = await signSessionToken({ sub: USER_B, piUid: 'pi-b', username: 'Bob', role: 'user' }, SECRET)
+  assert.equal((await pipegCall('/initiate', { token: tokA, method: 'POST', body: { listingId: LISTING_1 }, fetchImpl: pipegMock({}) })).status, 400)
+  assert.equal((await pipegCall('/quote?listingId=nope', { token: tokB, fetchImpl: pipegMock({}) })).status, 400)
+})
+
+test('PiPeg: simulated confirm funds escrow, records ledger event, and is idempotent', async () => {
+  const tokB = await signSessionToken({ sub: USER_B, piUid: 'pi-b', username: 'Bob', role: 'user' }, SECRET)
+  const tokA = await signSessionToken({ sub: USER_A, piUid: 'pi-a', username: 'Alice', role: 'user' }, SECRET)
+  const state = {}
+  const f = pipegMock(state, [])
+  await pipegCall('/initiate', { token: tokB, method: 'POST', body: { listingId: LISTING_1 }, fetchImpl: f })
+
+  // Another user cannot confirm someone else's payment
+  assert.equal((await pipegCall('/confirm', { token: tokA, method: 'POST', body: { paymentId: PIPEG_PAYMENT_ID }, fetchImpl: f })).status, 404)
+
+  const c = await pipegCall('/confirm', { token: tokB, method: 'POST', body: { paymentId: PIPEG_PAYMENT_ID }, fetchImpl: f })
+  assert.equal(c.status, 200)
+  const cj = await c.json()
+  assert.equal(cj.idempotent, false)
+  assert.equal(cj.payment.status, 'completed')
+  assert.equal(cj.escrow.status, 'funded')
+  assert.equal(state.escrow.pi_payment_id, PIPEG_PAYMENT_ID)
+  assert.equal(state.event.status, 'completed')
+
+  const again = await (await pipegCall('/confirm', { token: tokB, method: 'POST', body: { paymentId: PIPEG_PAYMENT_ID }, fetchImpl: f })).json()
+  assert.equal(again.idempotent, true)
+  assert.equal(again.payment.status, 'completed')
+})
+
+test('PiPeg: confirm rejects amount mismatch and unknown payment ids', async () => {
+  const tokB = await signSessionToken({ sub: USER_B, piUid: 'pi-b', username: 'Bob', role: 'user' }, SECRET)
+  const state = {
+    event: { payment_id: PIPEG_PAYMENT_ID, kind: 'pipeg_checkout', status: 'initiated', amount_pi: '19.9900', listing_id: LISTING_1, escrow_id: ESCROW_1, user_id: USER_B },
+    escrow: { id: ESCROW_1, buyer_id: USER_B, seller_id: USER_A, amount_pi: '25.0000', status: 'pending' },
+  }
+  assert.equal((await pipegCall('/confirm', { token: tokB, method: 'POST', body: { paymentId: PIPEG_PAYMENT_ID }, fetchImpl: pipegMock(state) })).status, 409)
+  assert.equal((await pipegCall('/confirm', { token: tokB, method: 'POST', body: { paymentId: 'pipeg_bad' }, fetchImpl: pipegMock({}) })).status, 400)
+  assert.equal((await pipegCall('/confirm', { token: tokB, method: 'POST', body: { paymentId: PIPEG_PAYMENT_ID }, fetchImpl: pipegMock({}) })).status, 404)
+})
+
+test('PiPeg: live mode authenticates to PiPeg, requires txid on confirm, and surfaces PiPeg outages', async () => {
+  const tokB = await signSessionToken({ sub: USER_B, piUid: 'pi-b', username: 'Bob', role: 'user' }, SECRET)
+  const state = {}
+  const calls = []
+  const f = pipegMock(state, calls)
+  const q = await (await pipegCall('/quote?listingId=' + LISTING_1, { token: tokB, env: PIPEG_LIVE_ENV, fetchImpl: f })).json()
+  assert.equal(q.mode, 'live')
+  assert.equal(q.breakdown.buyerTotalPi, '19.9900') // never re-priced by a USD quote
+  const liveCalls = calls.filter((c) => c.url.includes('pipeg.example.test'))
+  assert.equal(liveCalls.length, 1)
+  assert.equal(liveCalls[0].url, 'https://pipeg.example.test/v1/catalog')
+  assert.equal(liveCalls[0].opts.headers.authorization, 'Bearer sk_live_test_key')
+
+  const init = await pipegCall('/initiate', { token: tokB, method: 'POST', body: { listingId: LISTING_1 }, env: PIPEG_LIVE_ENV, fetchImpl: f })
+  assert.equal(init.status, 201)
+
+  const noTx = await pipegCall('/confirm', { token: tokB, method: 'POST', body: { paymentId: PIPEG_PAYMENT_ID }, env: PIPEG_LIVE_ENV, fetchImpl: f })
+  assert.equal(noTx.status, 400)
+  assert.equal(state.escrow.status, 'pending')
+
+  const ok = await (await pipegCall('/confirm', { token: tokB, method: 'POST', body: { paymentId: PIPEG_PAYMENT_ID, txid: 'abc123' }, env: PIPEG_LIVE_ENV, fetchImpl: f })).json()
+  assert.equal(ok.mode, 'live')
+  assert.equal(ok.payment.status, 'completed')
+  assert.equal(ok.payment.txid, 'abc123')
+  assert.equal(ok.escrow.status, 'funded')
+
+  const down = await pipegCall('/quote?listingId=' + LISTING_1, { token: tokB, env: PIPEG_LIVE_ENV, fetchImpl: pipegMock({ pipegDown: true }) })
+  assert.equal(down.status, 502)
 })

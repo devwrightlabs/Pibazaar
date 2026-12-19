@@ -405,3 +405,74 @@ export const marketplaceFeaturesApi = {
       auth: true,
     }),
 }
+
+// ─── PiPeg optional settlement rail ────────────────────────────────────────
+
+export type PiPegMode = 'live' | 'simulated'
+
+export interface PiPegBreakdown {
+  itemPricePi: string
+  buyerFeePi: string
+  buyerTotalPi: string
+  platformFeePi: string
+  sellerPayoutPi: string
+  listingFeePi: string
+  currency: 'PI'
+  terms: string
+}
+
+export interface PiPegPayment {
+  paymentId: string
+  status: 'initiated' | 'completed' | string
+  amountPi: string
+  listingId: string | null
+  escrowId: string | null
+  txid: string | null
+  rail: 'pipeg'
+  mode: PiPegMode
+}
+
+export interface PiPegStatusResponse {
+  rail: 'pipeg'
+  mode: PiPegMode
+  simulated: boolean
+  settlement: 'pi_denominated'
+}
+
+export interface PiPegQuoteResponse {
+  rail: 'pipeg'
+  mode: PiPegMode
+  simulated: boolean
+  quoteId: string
+  paymentId: string
+  listingId: string
+  breakdown: PiPegBreakdown
+}
+
+export interface PiPegSettlementResponse {
+  rail: 'pipeg'
+  mode: PiPegMode
+  simulated: boolean
+  idempotent: boolean
+  payment: PiPegPayment
+  escrow: Escrow | null
+  breakdown?: PiPegBreakdown
+}
+
+export const pipegApi = {
+  getStatus: () => request<PiPegStatusResponse>('/payments/pipeg'),
+  getQuote: (listingId: string) =>
+    request<PiPegQuoteResponse>('/payments/pipeg/quote', { query: { listingId }, auth: true }),
+  initiate: (listingId: string) =>
+    request<PiPegSettlementResponse>('/payments/pipeg/initiate', {
+      method: 'POST',
+      body: { listingId },
+      auth: true,
+    }),
+  confirm: (paymentId: string, txid?: string) =>
+    request<PiPegSettlementResponse>('/payments/pipeg/confirm', {
+      method: 'POST',
+      body: txid ? { paymentId, txid } : { paymentId },
+      auth: true,
+    }),
+}

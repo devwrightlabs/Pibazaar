@@ -109,6 +109,9 @@ export default function ProductDetailPage() {
             >
               Buy for {priceStr}
             </button>
+            <p className="w-full py-1 text-center text-[13px] font-medium text-[#5A6570]">
+              Pi Wallet or PiPeg settlement at checkout
+            </p>
           </div>
         ) : undefined
       }

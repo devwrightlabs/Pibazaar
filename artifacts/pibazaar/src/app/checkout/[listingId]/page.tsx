@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams, useLocation } from 'wouter'
 import { ShieldCheck } from 'lucide-react'
 import { useListing, useCreateEscrow } from '@/lib/api/hooks'
+import { pipegApi, type PiPegStatusResponse } from '@/lib/api/client'
 import { useAuth } from '@/components/providers/PiAuthProvider'
 import {
   PhoneScreen,
@@ -26,6 +27,18 @@ export default function CheckoutPage() {
   const createEscrow = useCreateEscrow()
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+  const [rail, setRail] = useState<'pi_wallet' | 'pipeg'>('pi_wallet')
+  const [pipegStatus, setPipegStatus] = useState<PiPegStatusResponse | null>(null)
+  const [pipegPending, setPipegPending] = useState(false)
+
+  useEffect(() => {
+    let cancelled = false
+    pipegApi
+      .getStatus()
+      .then((s) => { if (!cancelled) setPipegStatus(s) })
+      .catch(() => { if (!cancelled) setPipegStatus(null) })
+    return () => { cancelled = true }
+  }, [])
 
   const listing = data?.listing
   const seller = data?.seller
@@ -70,6 +83,33 @@ export default function CheckoutPage() {
   const priceText = `${formatPiExact(amountUnits / 10_000)} Pi`
   const feeText = `${formatPiExact(feeUnits / 10_000)} Pi`
 
+  async function handlePipegSettle() {
+    if (!listing) return
+    setPipegPending(true)
+    try {
+      const started = await pipegApi.initiate(listing.id)
+      if (started.payment.status === 'completed' && started.escrow) {
+        setToast('PiPeg settlement confirmed')
+        window.setTimeout(() => setLocation('/orders/' + started.escrow!.id), 900)
+        return
+      }
+      if (started.mode === 'live') {
+        // Live PiPeg settlement is completed by the Pi transaction; the order stays open.
+        setToast('PiPeg order created')
+        window.setTimeout(() => setLocation('/orders/' + started.escrow!.id), 900)
+        return
+      }
+      const done = await pipegApi.confirm(started.payment.paymentId)
+      setToast('PiPeg settlement confirmed')
+      const orderId = done.escrow?.id ?? started.escrow?.id
+      window.setTimeout(() => setLocation(orderId ? '/orders/' + orderId : '/orders'), 900)
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Could not settle with PiPeg. Try again.')
+    } finally {
+      setPipegPending(false)
+    }
+  }
+
   async function handleConfirmOrder() {
     if (!listing) return
     if (!user) {
@@ -77,6 +117,10 @@ export default function CheckoutPage() {
       return
     }
     setSubmitError(null)
+    if (rail === 'pipeg') {
+      await handlePipegSettle()
+      return
+    }
     try {
       const res = await createEscrow.mutateAsync({
         listingId: listing.id,
@@ -105,10 +149,12 @@ export default function CheckoutPage() {
           <button
             type="button"
             onClick={handleConfirmOrder}
-            disabled={createEscrow.isPending}
+            disabled={createEscrow.isPending || pipegPending}
             className="w-full h-12 rounded-full bg-[#0F6B73] hover:bg-[#0B555C] disabled:opacity-50 text-[#FFFFFF] text-[15px] font-semibold transition active:scale-[0.98]"
           >
-            {createEscrow.isPending ? 'Preparing Pi Wallet...' : `Send ${priceText}`}
+            {createEscrow.isPending || pipegPending
+              ? rail === 'pipeg' ? 'Preparing PiPeg...' : 'Preparing Pi Wallet...'
+              : `Send ${priceText}`}
           </button>
         </div>
       }
@@ -145,9 +191,35 @@ export default function CheckoutPage() {
         </div>
       </section>
 
+      {/* Optional settlement rail: quiet text choice, keeps one primary CTA */}
+      <section className="px-1 space-y-2" aria-label="Payment method">
+        <p className="text-[13px] font-semibold text-[#5A6570]">Pay with</p>
+        <div className="flex items-center gap-4" role="radiogroup" aria-label="Payment method">
+          {(['pi_wallet', 'pipeg'] as const).map((option) => (
+            <button
+              key={option}
+              type="button"
+              role="radio"
+              aria-checked={rail === option}
+              onClick={() => setRail(option)}
+              className={`py-1 text-[14px] font-semibold transition ${
+                rail === option ? 'text-[#0F6B73] underline underline-offset-4' : 'text-[#5A6570]'
+              }`}
+            >
+              {option === 'pi_wallet' ? 'Pi Wallet' : 'PiPeg'}
+            </button>
+          ))}
+        </div>
+      </section>
+
       {/* Plain reassurance */}
       <p className="text-[14px] leading-[20px] text-[#5A6570] px-1">
-        You&apos;re sending {priceText} to @{sellerName} via Pi Bazaar escrow. You&apos;ll confirm it in your Pi Wallet, and funds release only after you confirm delivery.
+        {rail === 'pipeg'
+          ? `You're sending ${priceText} to @${sellerName} through PiPeg settlement into Pi Bazaar escrow. Funds release only after you confirm delivery.`
+          : `You're sending ${priceText} to @${sellerName} via Pi Bazaar escrow. You'll confirm it in your Pi Wallet, and funds release only after you confirm delivery.`}
+        {rail === 'pipeg' && pipegStatus?.mode === 'simulated' && (
+          <span className="block mt-1">PiPeg is running in simulated mode until live PiPeg credentials are configured. No Pi leaves your wallet.</span>
+        )}
       </p>
 
       {submitError && (

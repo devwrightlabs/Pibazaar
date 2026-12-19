@@ -2,6 +2,10 @@ import { env } from "./env";
 
 const PI_API_BASE = "https://api.minepi.com/v2";
 
+/** Pi App Studio server-side login exchange (Pi Auth ONLY; no Pi API key needed). */
+export const APP_STUDIO_LOGIN_URL =
+  "https://backend.appstudio-u7cm9zhmha0ruwv8.piappengine.com/pi/auth/v1/login";
+
 export interface PiMeResponse {
   uid: string;
   username: string;
@@ -17,21 +21,34 @@ export class PiApiError extends Error {
 }
 
 /**
- * Verify a Pi access token server-to-server. Returns the authoritative Pi
- * identity. Only requires the user's access token (no API key).
+ * Verify a Pi SDK access token by exchanging it server-side via Pi App Studio
+ * (POST /pi/auth/v1/login with { accessToken }). No Pi API key is needed.
+ * Returns ONLY the uid/username verified by App Studio; any browser-supplied
+ * uid/username must be ignored by callers.
  */
 export async function verifyPiToken(accessToken: string): Promise<PiMeResponse> {
-  const res = await fetch(`${PI_API_BASE}/me`, {
-    headers: { Authorization: `Bearer ${accessToken}` },
+  const res = await fetch(APP_STUDIO_LOGIN_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ accessToken: accessToken.trim() }),
   });
   if (!res.ok) {
-    throw new PiApiError("Failed to verify Pi access token", 401);
+    throw new PiApiError(
+      "Failed to verify Pi access token",
+      res.status === 401 || res.status === 403 ? 401 : 502,
+    );
   }
-  const data = (await res.json()) as PiMeResponse;
-  if (!data?.uid) {
-    throw new PiApiError("Invalid Pi API response: missing uid", 502);
+  const data = (await res.json().catch(() => null)) as {
+    sessionToken?: string;
+    user?: { uid?: unknown; username?: unknown };
+  } | null;
+  const uid = typeof data?.user?.uid === "string" ? data.user.uid.trim() : "";
+  const username =
+    typeof data?.user?.username === "string" ? data.user.username.trim() : "";
+  if (!uid || !username) {
+    throw new PiApiError("Invalid App Studio response: missing user identity", 502);
   }
-  return data;
+  return { uid, username };
 }
 
 function requirePiApiKey(): string {

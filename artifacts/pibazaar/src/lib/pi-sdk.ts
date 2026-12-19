@@ -11,7 +11,7 @@ declare global {
 interface PiSDK {
   // Pi SDK 2.0 returns a Promise from init(); older builds returned void. Treat
   // it as a Promise and await it fully before any authenticate()/payment call.
-  init: (config: { version: string; sandbox?: boolean }) => Promise<void> | void
+  init: (config: { version: '2.0' }) => Promise<void> | void
   authenticate: (scopes: string[], onIncompletePaymentFound: (payment: PiPayment) => void) => Promise<PiAuthResult>
   createPayment: (paymentData: PiPaymentData, callbacks: PiPaymentCallbacks) => void
   openShareDialog: (title: string, message: string) => void
@@ -65,7 +65,6 @@ interface PiPaymentCallbacks {
 
 let piSdkInitialised = false
 let piInitPromise: Promise<boolean> | null = null
-let resolvedSandboxMode: boolean | null = null
 
 function getPiSdk(): PiSDK | null {
   if (!(typeof window !== 'undefined' && window.Pi)) {
@@ -133,7 +132,7 @@ export const PI_BROWSER_REQUIRED_MESSAGE =
 export function isPiBrowserEnvironment(): boolean {
   if (typeof window === 'undefined' || typeof navigator === 'undefined') return false
   if (/PiBrowser/i.test(navigator.userAgent ?? '')) return true
-  return resolvePiSandboxMode()
+  return isEmbeddedByPiSandbox()
 }
 
 /** Reject if the promise does not settle within ms milliseconds. */
@@ -145,11 +144,6 @@ export function withTimeout<T>(promise: Promise<T>, ms: number, message: string)
       (e) => { clearTimeout(timer); reject(e) },
     )
   })
-}
-
-/** The `sandbox` value the SDK was last initialised with (null before init). */
-export function getResolvedSandboxMode(): boolean | null {
-  return resolvedSandboxMode
 }
 
 // ─── Visual debugging ─────────────────────────────────────────────────────────
@@ -192,21 +186,14 @@ export function piDebugAlert(message: string): void {
 }
 
 /**
- * Decide whether to start the Pi SDK in sandbox (test) mode.
- *
- * The Pi Sandbox (https://sandbox.minepi.com) embeds the app in an iframe and
- * REQUIRES `Pi.init({ sandbox: true })` — otherwise its handshake never
- * completes and the sandbox sits forever on its "Translation loading…" screen.
- * The real Pi Browser (production) requires `sandbox: false`.
- *
- * Resolution order:
- *  1. Explicit build-time override `VITE_PI_SANDBOX` ("true" / "false").
- *  2. Auto-detect: if the app is embedded by a `sandbox.minepi.com` host
- *     (via iframe ancestor origins or the document referrer), use sandbox mode.
- *  3. Default to production mode (`false`).
+ * Detect whether the app is embedded by the Pi Sandbox (https://sandbox.minepi.com)
+ * iframe. Used ONLY to decide whether Pi sign-in can work in this environment
+ * (see isPiBrowserEnvironment). Per the Pi App Studio spec, Pi.init is always
+ * called as `Pi.init({ version: '2.0' })` with no environment flag — the SDK
+ * auto-detects its mode.
  */
 /** True only when `value` is a URL whose host is exactly the Pi Sandbox. */
-function isPiSandboxUrl(value: string): boolean {
+function isPiSandboxHostUrl(value: string): boolean {
   try {
     return new URL(value).hostname === 'sandbox.minepi.com'
   } catch {
@@ -214,11 +201,7 @@ function isPiSandboxUrl(value: string): boolean {
   }
 }
 
-function resolvePiSandboxMode(): boolean {
-  const override = import.meta.env.VITE_PI_SANDBOX
-  if (override === 'true') return true
-  if (override === 'false') return false
-
+function isEmbeddedByPiSandbox(): boolean {
   if (typeof window === 'undefined') return false
 
   try {
@@ -226,7 +209,7 @@ function resolvePiSandboxMode(): boolean {
       .ancestorOrigins
     if (ancestors) {
       for (let i = 0; i < ancestors.length; i++) {
-        if (isPiSandboxUrl(ancestors[i])) return true
+        if (isPiSandboxHostUrl(ancestors[i])) return true
       }
     }
   } catch {
@@ -234,7 +217,7 @@ function resolvePiSandboxMode(): boolean {
   }
 
   try {
-    if (typeof document !== 'undefined' && isPiSandboxUrl(document.referrer)) {
+    if (typeof document !== 'undefined' && isPiSandboxHostUrl(document.referrer)) {
       return true
     }
   } catch {
@@ -248,7 +231,7 @@ function resolvePiSandboxMode(): boolean {
  * Initialise the Pi SDK.
  *
  * Call this once on app startup (e.g. in a top-level layout or provider).
- * The `sandbox` flag controls whether the SDK operates in test mode.
+ * Always initialises with exactly `{ version: '2.0' }` (mode auto-detected).
  * The Pi SDK script (`https://sdk.minepi.com/pi-sdk.js`) must already be
  * loaded via a `<script>` tag before calling this function.
  *
@@ -264,9 +247,6 @@ export async function initPiSdk(): Promise<boolean> {
     console.warn('[pi-sdk] ' + describePiSdkUnavailable())
     return false
   }
-
-  const sandbox = resolvePiSandboxMode()
-  resolvedSandboxMode = sandbox
 
   piInitPromise = (async () => {
     try {

@@ -6,7 +6,7 @@
  *
  * Flow:
  *   1. Receive accessToken from Pi SDK client
- *   2. Verify token with Pi Network API (server-to-server)
+ *   2. Exchange token via Pi App Studio /pi/auth/v1/login (server-to-server)
  *   3. Create/update profile in Supabase
  *   4. Mint a JWT for authenticated Supabase-backed access
  *   5. Return the token to the client
@@ -62,22 +62,13 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // 2. Verify token with Pi Network API (server-to-server)
-    //    The PI_API_KEY is required for this handler to verify Pi access tokens.
-    const piApiKey: string | undefined = process.env.PI_API_KEY
-    if (!piApiKey) {
-      console.error('[auth/pi] PI_API_KEY is not configured')
-      return NextResponse.json(
-        { error: 'Server Configuration Error: Missing API Key' },
-        { status: 500 }
-      )
-    }
-
-    const piResponse = await fetch('https://api.minepi.com/v2/me', {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'X-Api-Key': piApiKey,
-      },
+    // 2. Exchange the Pi SDK accessToken server-side via Pi App Studio
+    //    (POST /pi/auth/v1/login). No Pi API key is needed, and any
+    //    browser-supplied uid/username is ignored.
+    const piResponse = await fetch('https://backend.appstudio-u7cm9zhmha0ruwv8.piappengine.com/pi/auth/v1/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accessToken }),
     })
 
     if (!piResponse.ok) {
@@ -88,7 +79,8 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const piUser = await piResponse.json() as PiUserResponse
+    const piLogin = await piResponse.json() as { user?: PiUserResponse }
+    const piUser: PiUserResponse = { uid: piLogin?.user?.uid ?? '', username: piLogin?.user?.username ?? '' }
 
     if (!piUser.uid) {
       return NextResponse.json(

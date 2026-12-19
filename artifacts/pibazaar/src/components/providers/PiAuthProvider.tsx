@@ -5,7 +5,7 @@
  * Express backend (`/api/auth/*`). There is no manual username/password flow:
  * the sole entry point is "Login with Pi", which runs the Pi SDK inside the Pi
  * Browser, then exchanges the access token with the backend, which validates it
- * via GET https://api.minepi.com/v2/me (Bearer, no API key) before issuing our
+ * via Pi App Studio POST /pi/auth/v1/login (no Pi API key) before issuing our
  * JWT. The JWT is the single source of truth, persisted via the API client's
  * token helpers. On mount we restore the session from GET /auth/me.
  */
@@ -25,7 +25,6 @@ import { useRealtimeSync } from '@/lib/api/hooks'
 import {
   initPiSdk,
   piDebugAlert,
-  getResolvedSandboxMode,
   describePiSdkUnavailable,
   isPiBrowserEnvironment,
   withTimeout,
@@ -160,7 +159,7 @@ export default function PiAuthProvider({ children }: { children: React.ReactNode
   // saved JWT session), which runs on mount without any SDK call.
   //
   // Awaits Pi.init() fully, authenticates with the `username` scope, then
-  // exchanges the access token with the backend (validated via GET /v2/me before
+  // exchanges the access token with the backend (verified via App Studio /pi/auth/v1/login before
   // a session is issued). A single in-flight promise dedupes rapid double-taps.
   const piLoginInFlight = useRef<
     Promise<{ user: SelfUser; isNewUser: boolean } | null> | null
@@ -188,7 +187,7 @@ export default function PiAuthProvider({ children }: { children: React.ReactNode
         // Browser is simply that `window.Pi` has been injected.
         const ready = await withTimeout(initPiSdk(), 8000, PI_BROWSER_REQUIRED_MESSAGE).catch(() => false)
         piDebugAlert(
-          `2/5 Pi.init ready=${ready}, sandbox=${getResolvedSandboxMode()}, ` +
+          `2/5 Pi.init ready=${ready}, ` +
             `window.Pi present=${!!(typeof window !== 'undefined' && window.Pi)}`,
         )
 
