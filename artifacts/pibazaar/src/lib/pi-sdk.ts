@@ -11,7 +11,7 @@ declare global {
 interface PiSDK {
   // Pi SDK 2.0 returns a Promise from init(); older builds returned void. Treat
   // it as a Promise and await it fully before any authenticate()/payment call.
-  init: (config: { version: string; sandbox: boolean }) => Promise<void> | void
+  init: (config: { version: string; sandbox?: boolean }) => Promise<void> | void
   authenticate: (scopes: string[], onIncompletePaymentFound: (payment: PiPayment) => void) => Promise<PiAuthResult>
   createPayment: (paymentData: PiPaymentData, callbacks: PiPaymentCallbacks) => void
   openShareDialog: (title: string, message: string) => void
@@ -271,9 +271,9 @@ export async function initPiSdk(): Promise<boolean> {
   piInitPromise = (async () => {
     try {
       // Pi.init() returns a Promise in SDK 2.0 — await it fully before auth.
-      await pi.init({ version: '2.0', sandbox })
+      await pi.init({ version: '2.0' })
       piSdkInitialised = true
-      console.info(`[pi-sdk] Initialized successfully (sandbox: ${sandbox})`)
+      console.info('[pi-sdk] Initialized successfully (version: 2.0, auto-detected mode)')
       return true
     } catch (error) {
       console.error('[pi-sdk] Initialization failed:', error)

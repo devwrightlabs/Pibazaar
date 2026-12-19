@@ -111,6 +111,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   const res = await fetch(buildUrl(path, query), {
     method,
     headers,
+    credentials: 'include',
     body: body !== undefined ? JSON.stringify(body) : undefined,
     signal,
   })
