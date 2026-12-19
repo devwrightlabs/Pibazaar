@@ -8,6 +8,7 @@ import {
 } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import {
+  getToken,
   listingsApi,
   usersApi,
   escrowApi,
@@ -71,11 +72,13 @@ export function useMyListings(status?: string) {
   return useQuery({
     queryKey: qk.myListings(status),
     queryFn: () => usersApi.myListings(status),
+    // Auth-gated endpoints: don't call them (and log 401s) when signed out.
+    enabled: !!getToken(),
   })
 }
 
 export function useDashboard() {
-  return useQuery({ queryKey: qk.dashboard(), queryFn: () => usersApi.dashboard() })
+  return useQuery({ queryKey: qk.dashboard(), queryFn: () => usersApi.dashboard(), enabled: !!getToken() })
 }
 
 export function useUser(id: string | undefined) {
@@ -142,7 +145,7 @@ export function useDeleteListing() {
 // ─── Escrow ────────────────────────────────────────────────────────────────
 
 export function useEscrows(role?: 'buyer' | 'seller') {
-  return useQuery({ queryKey: qk.escrows(role), queryFn: () => escrowApi.list(role) })
+  return useQuery({ queryKey: qk.escrows(role), queryFn: () => escrowApi.list(role), enabled: !!getToken() })
 }
 
 export function useEscrow(id: string | undefined) {
