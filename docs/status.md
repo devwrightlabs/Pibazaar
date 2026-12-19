@@ -31,3 +31,17 @@ Last updated: 2026-12-19 (America/Nassau, UTC-5)
    - `SESSION_SECRET` (can be supplied by Brenden or generated securely with `openssl rand -hex 32` on deploy).
    - `PI_API_KEY` (optional for Pi Auth login; required only for Pi U2A listing-fee & escrow payments).
 3. Approve merging `feat/pi-auth-and-migration` to `main` and deploying to Cloudflare Pages production.
+
+## 2026-12-19 — 8 Marketplace Features + Phone-Native UI/UX System (`feat/marketplace-8-features`)
+- **Branch:** `feat/marketplace-8-features` (branched from `feat/pi-auth-and-migration` `36225bc`, **local only** — not pushed, not merged to `main`, no live Supabase SQL executed, no Cloudflare deploy).
+- **Additive SQL Migration:** `deploy/supabase/002_marketplace_8_features.sql` (idempotent, exact `NUMERIC(18, 4)` money columns, covers reviews/trust badges, saved searches & price history, recently viewed, delivery proof & buyer confirmation, contextual listing/order conversations, listing views for seller analytics, and structured disputes + evidence + timeline).
+- **Cloudflare Worker API (`deploy/cloudflare/_worker.js`):** Implemented all 8 features while preserving Pi-only App Studio auth (`/pi/auth/v1/login`), CSP (`connect-src 'self' https://socialchain.app`, `frame-ancestors`), no `X-Frame-Options`, `SameSite=None; Secure; HttpOnly` cookies, and exact integer-scaled Pi arithmetic.
+- **Phone-Native UI/UX System (`artifacts/pibazaar/src/`):**
+  - Applied Brenden's organic palette (`#FFFFFF` surface, `#F5EDE0` warm sand cards, `#0F6B73` deep ocean teal CTA, `#182026` charcoal ink, `#5A6570` muted slate, `#E3F2E8`/`#1D6F42` success pill, `#FCE8E6`/`#C62828` error) and 8-point spacing scale across `index.css`, `ThemeProvider`, `Navbar`, `BottomNav`, `PhonePrimitives`, and all feature/core screens.
+  - Built real, centered phone-native pages with all 4 states (Empty, Skeleton Loading, Error with `Try again`, Success toast) for Saved Searches (`/saved-searches`), Personalized Discovery (`/discovery`), Seller Analytics (`/analytics` & `/seller/analytics`), Dispute Resolution Center (`/disputes`), Product Detail (`/products/:id`), and High-Trust Payment Checkout (`/checkout/:listingId`).
+  - Fixed `artifacts/pibazaar/vite.config.ts` so `PORT` and `BASE_PATH` default safely for local/CI builds.
+- **Verification:**
+  - `node --test deploy/cloudflare/_worker.test.mjs`: **21/21 passing** (13 baseline + 8 new feature test suites).
+  - `pnpm --filter @workspace/pibazaar run typecheck`: **0 errors**.
+  - `pnpm --filter @workspace/pibazaar run build`: **0 errors**.
+  - Headless Chrome mobile verification at **390×844** and **375×812** across 7 routes (`/`, `/marketplace`, `/saved-searches`, `/analytics`, `/disputes`, `/messages`, `/dashboard`): **14/14 checks passed** (0 horizontal overflow, 0px center drift, 0 uncaught JS console errors).

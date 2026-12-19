@@ -50,7 +50,7 @@ export const useUIStore = create<UIState>()(
       themeMode: 'dark',
       setThemeMode: (mode) => set({ themeMode: mode, themePreset: mode }),
 
-      themePreset: 'dark',
+      themePreset: 'light',
       setThemePreset: (preset) => {
         // Sync themeMode for components that still read it
         const mode: ThemeMode = preset === 'light' ? 'light' : 'dark'

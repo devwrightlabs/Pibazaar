@@ -294,3 +294,114 @@ export async function uploadFile(file: File | Blob, name: string): Promise<strin
   if (!res.ok) throw new ApiError(res.status, `Upload failed (${res.status})`, null)
   return objectPath
 }
+
+// ─── Marketplace 8 Features APIs ───────────────────────────────────────────
+
+import type {
+  SellerBadge,
+  EscrowReview,
+  SavedSearch,
+  RecentlyViewedItem,
+  PersonalizedDiscoveryResponse,
+  ListingShareCard,
+  SellerAnalyticsResponse,
+  Dispute,
+  DisputeEvidence,
+  DisputeTimelineEvent,
+  DisputeReasonCode,
+} from './types'
+
+export const marketplaceFeaturesApi = {
+  // Feature 1: Reviews & Verified Pioneer badges
+  listUserReviews: (userId: string) =>
+    request<{ reviews: EscrowReview[]; summary: SellerBadge | null }>(`/users/${userId}/reviews`),
+  createEscrowReview: (escrowId: string, body: { rating: number; comment?: string }) =>
+    request<{ review: EscrowReview; trustScore: number; reviewCount: number }>(`/escrow/${escrowId}/reviews`, {
+      method: 'POST',
+      body,
+      auth: true,
+    }),
+  respondToReview: (reviewId: string, response: string) =>
+    request<{ review: EscrowReview }>(`/reviews/${reviewId}/response`, {
+      method: 'POST',
+      body: { response },
+      auth: true,
+    }),
+
+  // Feature 2: Saved searches
+  listSavedSearches: () =>
+    request<{ savedSearches: SavedSearch[] }>('/saved-searches', { auth: true }),
+  createSavedSearch: (body: { query?: string; category?: string; maxPricePi?: number; notifyEnabled?: boolean }) =>
+    request<{ savedSearch: SavedSearch }>('/saved-searches', { method: 'POST', body, auth: true }),
+  deleteSavedSearch: (id: string) =>
+    request<{ ok: true }>(`/saved-searches/${id}`, { method: 'DELETE', auth: true }),
+
+  // Feature 3: Recently viewed & personalized discovery
+  recordListingView: (listingId: string) =>
+    request<{ ok: true; listingId: string; trackedForUser: boolean }>(`/listings/${listingId}/view`, {
+      method: 'POST',
+    }),
+  getRecentlyViewed: () =>
+    request<{ items: RecentlyViewedItem[] }>('/users/me/recently-viewed', { auth: true }),
+  getPersonalizedDiscovery: () =>
+    request<PersonalizedDiscoveryResponse>('/discovery/personalized'),
+
+  // Feature 4: Photo proof of delivery & buyer confirmation
+  submitDeliveryProof: (orderId: string, body: { proofUrls: string[]; note?: string }) =>
+    request<{ escrow: Escrow }>(`/orders/${orderId}/delivery-proof`, {
+      method: 'POST',
+      body,
+      auth: true,
+    }),
+  confirmOrderDelivery: (orderId: string, body: { confirmed: boolean; requireDeliveryProof?: boolean } = { confirmed: true }) =>
+    request<{ escrow: Escrow }>(`/orders/${orderId}/confirm`, {
+      method: 'POST',
+      body,
+      auth: true,
+    }),
+
+  // Feature 5: Listing/order messaging threads
+  listConversationsByContext: (params?: { listingId?: string; escrowId?: string }) =>
+    request<{ conversations: Conversation[] }>('/conversations', { query: params, auth: true }),
+  createContextualConversation: (body: { recipientId: string; content: string; listingId?: string; escrowId?: string }) =>
+    request<{ conversationId: string; conversation: Conversation; message: Message }>('/conversations', {
+      method: 'POST',
+      body,
+      auth: true,
+    }),
+
+  // Feature 6: Shareable listing card
+  getListingShareCard: (listingId: string) =>
+    request<{ shareCard: ListingShareCard }>(`/listings/${listingId}/share-card`),
+
+  // Feature 7: Seller analytics
+  getSellerAnalytics: () =>
+    request<SellerAnalyticsResponse>('/seller/analytics', { auth: true }),
+
+  // Feature 8: Structured disputes
+  listDisputes: (status?: string) =>
+    request<{ disputes: Dispute[] }>('/disputes', { query: status ? { status } : undefined, auth: true }),
+  createDispute: (body: { escrowId: string; reasonCode: DisputeReasonCode; description: string }) =>
+    request<{ dispute: Dispute; timeline: DisputeTimelineEvent[] }>('/disputes', {
+      method: 'POST',
+      body,
+      auth: true,
+    }),
+  getDisputeDetail: (id: string) =>
+    request<{ dispute: Dispute; escrow: Escrow | null; evidence: DisputeEvidence[]; timeline: DisputeTimelineEvent[] }>(
+      `/disputes/${id}`,
+      { auth: true },
+    ),
+  addDisputeEvidence: (id: string, body: { evidenceType: string; fileUrl: string; caption?: string }) =>
+    request<{ evidence: DisputeEvidence; timelineEvent: DisputeTimelineEvent | null }>(`/disputes/${id}/evidence`, {
+      method: 'POST',
+      body,
+      auth: true,
+    }),
+  resolveDispute: (id: string, body: { resolution: string; resolutionNote: string }) =>
+    request<{ dispute: Dispute; timelineEvent: DisputeTimelineEvent | null }>(`/disputes/${id}/resolve`, {
+      method: 'POST',
+      body,
+      auth: true,
+    }),
+}

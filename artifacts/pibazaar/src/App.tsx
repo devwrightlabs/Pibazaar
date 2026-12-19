@@ -37,6 +37,10 @@ import EscrowPage from "@/app/transactions/escrow/[transactionId]/page";
 import NotFound from "@/app/not-found";
 import SavedPage from "@/app/saved/page";
 import SupportPage from "@/app/support/page";
+import SavedSearchesPage from "@/app/saved-searches/page";
+import DiscoveryPage from "@/app/discovery/page";
+import SellerAnalyticsPage from "@/app/seller/analytics/page";
+import DisputesPage from "@/app/disputes/page";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -84,6 +88,11 @@ function AppRoutes() {
         <Route path="/shipping" component={ShippingPage} />
         <Route path="/transactions/escrow/:transactionId" component={EscrowPage} />
         <Route path="/saved" component={SavedPage} />
+        <Route path="/saved-searches" component={SavedSearchesPage} />
+        <Route path="/discovery" component={DiscoveryPage} />
+        <Route path="/analytics" component={SellerAnalyticsPage} />
+        <Route path="/seller/analytics" component={SellerAnalyticsPage} />
+        <Route path="/disputes" component={DisputesPage} />
         <Route component={NotFound} />
       </Switch>
     </ErrorBoundary>

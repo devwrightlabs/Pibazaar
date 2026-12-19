@@ -51,6 +51,28 @@ const VALID_CONDITIONS = new Set(['new', 'like_new', 'good', 'fair'])
 const VALID_PRODUCT_TYPES = new Set(['physical', 'digital', 'service'])
 const VALID_LISTING_STATUSES = new Set(['draft', 'active', 'scheduled'])
 const VALID_RELEASE_TYPES = new Set(['shipping', 'local_meetup', 'digital'])
+const VALID_DISPUTE_REASON_CODES = new Set([
+  'item_not_received',
+  'item_not_as_described',
+  'damaged_in_transit',
+  'counterfeit_or_prohibited',
+  'seller_unresponsive',
+  'buyer_unresponsive',
+  'other',
+])
+const VALID_EVIDENCE_TYPES = new Set(['photo', 'receipt', 'tracking', 'chat_screenshot', 'video', 'document', 'other'])
+const VALID_DISPUTE_RESOLUTIONS = new Set(['evidence_requested', 'under_review', 'resolved_buyer', 'resolved_seller', 'closed'])
+const COMPLETED_ESCROW_STATUSES = new Set(['released', 'completed', 'auto_released'])
+
+export function isValidHttpUrl(v) {
+  if (typeof v !== 'string' || v.length === 0 || v.length > 1000) return false
+  try {
+    const u = new URL(v)
+    return u.protocol === 'https:' || u.protocol === 'http:'
+  } catch {
+    return false
+  }
+}
 
 // ─── Exact decimal / money helpers (integer scaled to 1e-4 Pi) ────────────────
 
@@ -455,6 +477,8 @@ function mapStatus(s) {
 }
 
 export function serializeSelf(row) {
+  const isVerified = Boolean(row.is_verified)
+  const isKycVerified = Boolean(row.is_kyc_verified)
   return {
     id: row.id,
     piUid: row.pi_uid ?? null,
@@ -464,11 +488,13 @@ export function serializeSelf(row) {
     bio: row.bio ?? null,
     walletAddress: row.wallet_address ?? row.pi_wallet_address ?? null,
     piWalletAddress: row.pi_wallet_address ?? row.wallet_address ?? null,
-    isVerified: Boolean(row.is_verified),
-    isKycVerified: Boolean(row.is_kyc_verified),
+    isVerified,
+    isKycVerified,
+    verifiedPioneer: isVerified || isKycVerified,
     role: row.role ?? 'user',
     isSuspended: Boolean(row.is_suspended),
     trustScore: num(row.trust_score) ?? 0,
+    reviewCount: Number(row.review_count ?? 0),
     totalSales: Number(row.total_sales ?? 0),
     themePreference: row.theme_preference ?? 'dark',
     jurisdictionMode: row.jurisdiction_mode ?? 'local',
@@ -479,20 +505,38 @@ export function serializeSelf(row) {
 }
 
 export function serializePublicUser(row) {
+  const isVerified = Boolean(row.is_verified)
+  const isKycVerified = Boolean(row.is_kyc_verified)
   return {
     id: row.id,
     username: row.username ?? 'Pioneer',
     avatarUrl: row.avatar_url ?? null,
     bio: row.bio ?? null,
     trustScore: num(row.trust_score) ?? 0,
+    reviewCount: Number(row.review_count ?? 0),
     totalSales: Number(row.total_sales ?? 0),
-    isVerified: Boolean(row.is_verified),
-    isKycVerified: Boolean(row.is_kyc_verified),
+    isVerified,
+    isKycVerified,
+    verifiedPioneer: isVerified || isKycVerified,
     createdAt: row.created_at ?? null,
   }
 }
 
-export function serializeListing(row) {
+export function serializeSellerBadge(row) {
+  if (!row) return null
+  const isVerified = Boolean(row.is_verified ?? row.isVerified)
+  const isKycVerified = Boolean(row.is_kyc_verified ?? row.isKycVerified)
+  return {
+    username: row.username ?? 'Pioneer',
+    isVerified,
+    isKycVerified,
+    verifiedPioneer: isVerified || isKycVerified,
+    trustScore: num(row.trust_score ?? row.trustScore) ?? 0,
+    reviewCount: Number(row.review_count ?? row.reviewCount ?? 0),
+  }
+}
+
+export function serializeListing(row, seller = null) {
   let images = Array.isArray(row.images) ? row.images.filter((x) => typeof x === 'string' && x) : []
   if (images.length === 0 && Array.isArray(row.image_urls)) {
     images = row.image_urls.filter((x) => typeof x === 'string' && x)
@@ -500,6 +544,7 @@ export function serializeListing(row) {
   if (images.length === 0 && typeof row.image_url === 'string' && row.image_url) {
     images = [row.image_url]
   }
+  const badgeSource = seller || row.seller || null
   return {
     id: row.id,
     sellerId: row.seller_id,
@@ -521,6 +566,7 @@ export function serializeListing(row) {
     isProSeller: Boolean(row.is_pro_seller),
     shippingCarrier: row.shipping_carrier ?? null,
     scheduledFor: row.scheduled_for ?? null,
+    sellerBadge: badgeSource ? serializeSellerBadge(badgeSource) : null,
     deletedAt: row.deleted_at ?? null,
     createdAt: row.created_at ?? null,
     updatedAt: row.updated_at ?? row.created_at ?? null,
@@ -528,6 +574,11 @@ export function serializeListing(row) {
 }
 
 export function serializeEscrow(row) {
+  const proofUrls = Array.isArray(row.delivery_proof_urls)
+    ? row.delivery_proof_urls.filter((x) => typeof x === 'string' && x)
+    : row.delivery_proof
+      ? [row.delivery_proof]
+      : []
   return {
     id: row.id,
     listingId: row.listing_id,
@@ -543,7 +594,11 @@ export function serializeEscrow(row) {
     shippingCarrier: row.shipping_carrier ?? null,
     shippingAddressId: row.shipping_address_id ?? null,
     trackingNumber: row.tracking_number ?? null,
-    deliveryProof: row.delivery_proof ?? null,
+    deliveryProof: row.delivery_proof ?? proofUrls[0] ?? null,
+    deliveryProofUrls: proofUrls,
+    deliveryProofNote: row.delivery_proof_note ?? null,
+    deliveryProofSubmittedAt: row.delivery_proof_submitted_at ?? null,
+    buyerConfirmedAt: row.buyer_confirmed_at ?? null,
     meetupCode: row.meetup_code ?? null,
     milestones: row.milestones ?? null,
     disputeReason: row.dispute_reason ?? null,
@@ -552,6 +607,88 @@ export function serializeEscrow(row) {
     releasedAt: row.released_at ?? null,
     createdAt: row.created_at ?? null,
     updatedAt: row.updated_at ?? row.created_at ?? null,
+  }
+}
+
+export function serializeReview(row) {
+  return {
+    id: row.id,
+    reviewerId: row.reviewer_id,
+    revieweeId: row.reviewee_id,
+    escrowId: row.escrow_id ?? null,
+    reviewerRole: row.reviewer_role ?? 'buyer',
+    rating: Number(row.rating ?? 0),
+    comment: row.comment ?? null,
+    sellerResponse: row.seller_response ?? null,
+    sellerRespondedAt: row.seller_responded_at ?? null,
+    createdAt: row.created_at ?? null,
+    updatedAt: row.updated_at ?? row.created_at ?? null,
+  }
+}
+
+export function serializeSavedSearch(row) {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    query: row.query ?? '',
+    category: row.category ?? null,
+    maxPricePi: num(row.max_price_pi),
+    notifyEnabled: row.notify_enabled !== false,
+    createdAt: row.created_at ?? null,
+    updatedAt: row.updated_at ?? row.created_at ?? null,
+  }
+}
+
+export function serializeConversation(row) {
+  return {
+    id: row.id,
+    participantA: row.participant_a ?? null,
+    participantB: row.participant_b ?? null,
+    listingId: row.listing_id ?? null,
+    escrowId: row.escrow_id ?? null,
+    lastMessage: row.last_message ?? null,
+    lastMessageAt: row.last_message_at ?? null,
+    createdAt: row.created_at ?? null,
+    updatedAt: row.updated_at ?? row.created_at ?? null,
+  }
+}
+
+export function serializeDispute(row) {
+  return {
+    id: row.id,
+    escrowId: row.escrow_id,
+    openedBy: row.opened_by,
+    reasonCode: row.reason_code,
+    description: row.description ?? '',
+    status: row.status ?? 'open',
+    resolutionNote: row.resolution_note ?? null,
+    resolvedBy: row.resolved_by ?? null,
+    resolvedAt: row.resolved_at ?? null,
+    createdAt: row.created_at ?? null,
+    updatedAt: row.updated_at ?? row.created_at ?? null,
+  }
+}
+
+export function serializeDisputeEvidence(row) {
+  return {
+    id: row.id,
+    disputeId: row.dispute_id,
+    submittedBy: row.submitted_by,
+    evidenceType: row.evidence_type ?? 'photo',
+    fileUrl: row.file_url,
+    caption: row.caption ?? null,
+    createdAt: row.created_at ?? null,
+  }
+}
+
+export function serializeDisputeTimelineEvent(row) {
+  return {
+    id: row.id,
+    disputeId: row.dispute_id,
+    actorId: row.actor_id ?? null,
+    eventType: row.event_type,
+    summary: row.summary ?? '',
+    createdAt: row.created_at ?? null,
   }
 }
 
@@ -788,7 +925,25 @@ async function handleListListings(env, url, fetchImpl) {
   const r = await sbFetch(env, 'listings?' + params.toString(), { prefer: 'count=exact' }, fetchImpl)
   if (r.status === 416) return json({ listings: [], total: r.total, limit, offset })
   if (!r.ok || !Array.isArray(r.data)) return json({ error: 'Database unavailable' }, 503)
-  return json({ listings: r.data.map(serializeListing), total: r.total, limit, offset })
+  const sellerMap = new Map()
+  const sellerIds = [...new Set(r.data.map((row) => row.seller_id).filter((id) => typeof id === 'string' && UUID_RE.test(id)))]
+  if (sellerIds.length > 0) {
+    const uRes = await sbFetch(
+      env,
+      'users?select=id,username,is_verified,is_kyc_verified,trust_score,review_count&id=in.(' + sellerIds.map(encodeURIComponent).join(',') + ')',
+      {},
+      fetchImpl,
+    ).catch(() => ({ ok: false, data: [] }))
+    if (uRes.ok && Array.isArray(uRes.data)) {
+      for (const u of uRes.data) sellerMap.set(u.id, u)
+    }
+  }
+  return json({
+    listings: r.data.map((row) => serializeListing(row, sellerMap.get(row.seller_id) || null)),
+    total: r.total,
+    limit,
+    offset,
+  })
 }
 
 async function handleGetListing(env, id, caller, fetchImpl) {
@@ -807,7 +962,7 @@ async function handleGetListing(env, id, caller, fetchImpl) {
     const u = await sbFetch(env, 'users?select=*&id=eq.' + encodeURIComponent(row.seller_id) + '&limit=1', {}, fetchImpl)
     if (u.ok && Array.isArray(u.data) && u.data[0]) seller = serializePublicUser(u.data[0])
   }
-  return json({ listing: serializeListing(row), seller })
+  return json({ listing: serializeListing(row, seller), seller })
 }
 
 async function handleCreateListing(request, env, user, fetchImpl) {
@@ -889,7 +1044,79 @@ async function handleUpdateListing(request, env, user, id, fetchImpl) {
     fetchImpl,
   )
   if (!upd.ok || !Array.isArray(upd.data) || !upd.data[0]) return json({ error: 'Failed to update listing' }, 503)
-  return json({ listing: serializeListing(upd.data[0]) })
+
+  const updatedRow = upd.data[0]
+  const oldPrice = num(existing.price_in_pi)
+  const newPrice = d.priceInPi !== undefined ? Number(d.priceInPi) : oldPrice
+  let priceDropped = false
+  let notificationsSent = 0
+
+  if (oldPrice !== null && newPrice !== null && toPiUnits(newPrice) < toPiUnits(oldPrice)) {
+    priceDropped = true
+    const nowIso = patch.updated_at
+    await sbFetch(
+      env,
+      'listing_price_history',
+      {
+        method: 'POST',
+        privileged: true,
+        body: {
+          listing_id: id,
+          old_price_pi: toPiDecimalString(oldPrice),
+          new_price_pi: toPiDecimalString(newPrice),
+          changed_at: nowIso,
+        },
+      },
+      fetchImpl,
+    ).catch(() => null)
+
+    const [favRes, searchRes] = await Promise.all([
+      sbFetch(env, 'favorites?select=user_id&listing_id=eq.' + encodeURIComponent(id), { privileged: true }, fetchImpl).catch(() => ({ ok: false, data: [] })),
+      sbFetch(env, 'saved_searches?select=id,user_id,query,category,max_price_pi&notify_enabled=eq.true', { privileged: true }, fetchImpl).catch(() => ({ ok: false, data: [] })),
+    ])
+
+    const recipientIds = new Set()
+    if (favRes.ok && Array.isArray(favRes.data)) {
+      for (const f of favRes.data) {
+        if (f.user_id && f.user_id !== user.id) recipientIds.add(f.user_id)
+      }
+    }
+    if (searchRes.ok && Array.isArray(searchRes.data)) {
+      const titleLower = String(updatedRow.title || existing.title || '').toLowerCase()
+      const descLower = String(updatedRow.description || existing.description || '').toLowerCase()
+      const catLower = String(updatedRow.category || existing.category || '').toLowerCase()
+      for (const s of searchRes.data) {
+        if (!s.user_id || s.user_id === user.id) continue
+        if (s.category && String(s.category).toLowerCase() !== catLower) continue
+        const sMax = num(s.max_price_pi)
+        if (sMax !== null && toPiUnits(newPrice) > toPiUnits(sMax)) continue
+        const q = String(s.query || '').trim().toLowerCase()
+        if (q && !titleLower.includes(q) && !descLower.includes(q)) continue
+        recipientIds.add(s.user_id)
+      }
+    }
+
+    if (recipientIds.size > 0) {
+      const oldStr = toPiDecimalString(oldPrice)
+      const newStr = toPiDecimalString(newPrice)
+      const rows = [...recipientIds].map((uid) => ({
+        user_id: uid,
+        type: 'price_drop',
+        title: 'Price drop: ' + String(updatedRow.title || existing.title || 'Listing').slice(0, 80),
+        body: 'Dropped from ' + oldStr + ' Pi to ' + newStr + ' Pi.',
+        is_read: false,
+        metadata: { listingId: id, oldPricePi: oldStr, newPricePi: newStr },
+        created_at: nowIso,
+      }))
+      const nRes = await sbFetch(env, 'notifications', { method: 'POST', privileged: true, body: rows }, fetchImpl).catch(() => ({ ok: false }))
+      if (nRes.ok) notificationsSent = rows.length
+    }
+  }
+
+  return json({
+    listing: serializeListing(updatedRow),
+    ...(priceDropped ? { priceDropped: true, notificationsSent } : {}),
+  })
 }
 
 async function handleDeleteListing(env, user, id, fetchImpl) {
@@ -1088,15 +1315,81 @@ async function handleEscrowAction(request, env, user, id, action, fetchImpl) {
     return json({ escrow: serializeEscrow(upd.data[0]) })
   }
 
-  if (action === 'confirm') {
-    if (escrow.buyer_id !== user.id) return json({ error: 'Only the buyer can confirm delivery' }, 403)
+  if (action === 'delivery-proof') {
+    if (escrow.seller_id !== user.id) return json({ error: 'Only the seller can submit delivery proof' }, 403)
+    if (!['funded', 'shipped', 'delivered'].includes(escrow.status)) {
+      return json({ error: 'Delivery proof can only be submitted for funded or shipped orders' }, 409)
+    }
+    const body = await readJsonBody(request)
+    const rawUrls = body && Array.isArray(body.proofUrls) ? body.proofUrls : body && typeof body.proofUrl === 'string' ? [body.proofUrl] : []
+    if (rawUrls.length === 0 || rawUrls.length > 6 || !rawUrls.every(isValidHttpUrl)) {
+      return json({ error: 'Provide 1–6 valid http(s) photo proof URLs' }, 400)
+    }
+    const note = body && typeof body.note === 'string' ? body.note.trim().slice(0, 1000) : null
+    const upd = await sbFetch(
+      env,
+      'escrow_transactions?id=eq.' + encodeURIComponent(id),
+      {
+        method: 'PATCH',
+        privileged: true,
+        prefer: 'return=representation',
+        body: {
+          delivery_proof: rawUrls[0],
+          delivery_proof_urls: rawUrls,
+          delivery_proof_note: note,
+          delivery_proof_submitted_at: nowIso,
+          status: 'delivered',
+          updated_at: nowIso,
+        },
+      },
+      fetchImpl,
+    )
+    if (!upd.ok || !upd.data?.[0]) return json({ error: 'Failed to save delivery proof' }, 503)
+    await sbFetch(env, 'notifications', {
+      method: 'POST',
+      privileged: true,
+      body: {
+        user_id: escrow.buyer_id,
+        type: 'delivery_proof',
+        title: 'Delivery proof uploaded',
+        body: 'The seller submitted delivery proof. Inspect and confirm to release escrow.',
+        is_read: false,
+        metadata: { escrowId: id, listingId: escrow.listing_id, proofCount: rawUrls.length },
+        created_at: nowIso,
+      },
+    }, fetchImpl).catch(() => null)
+    return json({ escrow: serializeEscrow(upd.data[0]) })
+  }
+
+  if (action === 'confirm' || action === 'release') {
+    if (escrow.buyer_id !== user.id) return json({ error: 'Only the buyer can confirm delivery and release escrow' }, 403)
     if (!['funded', 'shipped', 'delivered'].includes(escrow.status)) {
       return json({ error: 'Escrow cannot be released in its current state' }, 409)
+    }
+    const body = await readJsonBody(request)
+    if (body && body.confirmed === false) {
+      return json({ error: 'Buyer confirmation is required before releasing escrow' }, 400)
+    }
+    const hasProof =
+      (Array.isArray(escrow.delivery_proof_urls) && escrow.delivery_proof_urls.length > 0) ||
+      Boolean(escrow.delivery_proof)
+    if (body && body.requireDeliveryProof === true && !hasProof) {
+      return json({ error: 'Delivery proof must be submitted before releasing escrow' }, 409)
     }
     const upd = await sbFetch(
       env,
       'escrow_transactions?id=eq.' + encodeURIComponent(id),
-      { method: 'PATCH', privileged: true, prefer: 'return=representation', body: { status: 'released', released_at: nowIso, updated_at: nowIso } },
+      {
+        method: 'PATCH',
+        privileged: true,
+        prefer: 'return=representation',
+        body: {
+          status: 'released',
+          buyer_confirmed_at: nowIso,
+          released_at: nowIso,
+          updated_at: nowIso,
+        },
+      },
       fetchImpl,
     )
     if (!upd.ok || !upd.data?.[0]) return json({ error: 'Failed to release escrow' }, 503)
@@ -1251,6 +1544,798 @@ async function handleListingFeePayment(request, env, user, action, fetchImpl) {
   return json({ error: 'Not found' }, 404)
 }
 
+// ─── Feature 1: Reviews & Trust Score Recalculation ──────────────────────────
+
+async function handleCreateEscrowReview(request, env, user, escrowId, fetchImpl) {
+  if (!UUID_RE.test(escrowId)) return json({ error: 'Escrow not found' }, 404)
+  const eRes = await sbFetch(env, 'escrow_transactions?select=*&id=eq.' + encodeURIComponent(escrowId) + '&limit=1', { privileged: true }, fetchImpl)
+  if (!eRes.ok) return json({ error: 'Database unavailable' }, 503)
+  const escrow = Array.isArray(eRes.data) ? eRes.data[0] : null
+  if (!escrow) return json({ error: 'Escrow not found' }, 404)
+  if (escrow.buyer_id !== user.id && escrow.seller_id !== user.id) {
+    return json({ error: 'Only escrow participants can leave a review' }, 403)
+  }
+  if (!COMPLETED_ESCROW_STATUSES.has(escrow.status)) {
+    return json({ error: 'Reviews can only be submitted after escrow is completed or released' }, 409)
+  }
+
+  const body = await readJsonBody(request)
+  const rating = body ? Number(body.rating) : NaN
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) {
+    return json({ error: 'rating must be an integer between 1 and 5' }, 400)
+  }
+  const comment = body && typeof body.comment === 'string' ? body.comment.trim().slice(0, 1000) : null
+
+  const existing = await sbFetch(
+    env,
+    'reviews?select=id&reviewer_id=eq.' + encodeURIComponent(user.id) + '&escrow_id=eq.' + encodeURIComponent(escrowId) + '&limit=1',
+    { privileged: true },
+    fetchImpl,
+  )
+  if (existing.ok && Array.isArray(existing.data) && existing.data[0]) {
+    return json({ error: 'You have already reviewed this escrow' }, 409)
+  }
+
+  const reviewerRole = escrow.buyer_id === user.id ? 'buyer' : 'seller'
+  const revieweeId = reviewerRole === 'buyer' ? escrow.seller_id : escrow.buyer_id
+  const nowIso = new Date().toISOString()
+
+  const ins = await sbFetch(
+    env,
+    'reviews',
+    {
+      method: 'POST',
+      privileged: true,
+      prefer: 'return=representation',
+      body: {
+        reviewer_id: user.id,
+        reviewee_id: revieweeId,
+        escrow_id: escrowId,
+        reviewer_role: reviewerRole,
+        rating,
+        comment,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+    },
+    fetchImpl,
+  )
+  if (!ins.ok || !Array.isArray(ins.data) || !ins.data[0]) return json({ error: 'Failed to save review' }, 503)
+
+  // Auto-recalculate reviewee trust_score & review_count
+  const allRes = await sbFetch(
+    env,
+    'reviews?select=rating&reviewee_id=eq.' + encodeURIComponent(revieweeId),
+    { privileged: true },
+    fetchImpl,
+  )
+  const ratings = allRes.ok && Array.isArray(allRes.data)
+    ? allRes.data.map((r) => Number(r.rating)).filter((n) => Number.isFinite(n) && n >= 1 && n <= 5)
+    : [rating]
+  const count = ratings.length || 1
+  const sum = ratings.reduce((acc, n) => acc + n, 0)
+  const trustScore = Math.round((sum * 100) / count) / 100
+
+  await sbFetch(
+    env,
+    'users?id=eq.' + encodeURIComponent(revieweeId),
+    {
+      method: 'PATCH',
+      privileged: true,
+      body: { trust_score: trustScore.toFixed(2), review_count: count, updated_at: nowIso },
+    },
+    fetchImpl,
+  )
+
+  return json({ review: serializeReview(ins.data[0]), trustScore, reviewCount: count }, 201)
+}
+
+async function handleReviewResponse(request, env, user, reviewId, fetchImpl) {
+  if (!UUID_RE.test(reviewId)) return json({ error: 'Review not found' }, 404)
+  const rRes = await sbFetch(env, 'reviews?select=*&id=eq.' + encodeURIComponent(reviewId) + '&limit=1', { privileged: true }, fetchImpl)
+  const review = rRes.ok && Array.isArray(rRes.data) ? rRes.data[0] : null
+  if (!review) return json({ error: 'Review not found' }, 404)
+  if (review.reviewee_id !== user.id) return json({ error: 'Only the reviewed user can respond' }, 403)
+  const body = await readJsonBody(request)
+  const responseText = body && typeof body.response === 'string' ? body.response.trim() : ''
+  if (!responseText || responseText.length > 1000) return json({ error: 'Response must be 1–1000 characters' }, 400)
+  const nowIso = new Date().toISOString()
+  const upd = await sbFetch(
+    env,
+    'reviews?id=eq.' + encodeURIComponent(reviewId),
+    {
+      method: 'PATCH',
+      privileged: true,
+      prefer: 'return=representation',
+      body: { seller_response: responseText, seller_responded_at: nowIso, updated_at: nowIso },
+    },
+    fetchImpl,
+  )
+  if (!upd.ok || !upd.data?.[0]) return json({ error: 'Failed to save response' }, 503)
+  return json({ review: serializeReview(upd.data[0]) })
+}
+
+// ─── Feature 2: Saved Searches ───────────────────────────────────────────────
+
+async function handleListSavedSearches(env, user, fetchImpl) {
+  const r = await sbFetch(
+    env,
+    'saved_searches?select=*&user_id=eq.' + encodeURIComponent(user.id) + '&order=created_at.desc&limit=50',
+    { privileged: true },
+    fetchImpl,
+  )
+  if (!r.ok) return json({ error: 'Database unavailable' }, 503)
+  return json({ savedSearches: (r.data || []).map(serializeSavedSearch) })
+}
+
+async function handleCreateSavedSearch(request, env, user, fetchImpl) {
+  const body = await readJsonBody(request)
+  if (!body || typeof body !== 'object') return json({ error: 'Invalid JSON body' }, 400)
+  const query = typeof body.query === 'string' ? body.query.trim().slice(0, 200) : ''
+  const category = typeof body.category === 'string' && body.category.trim() ? body.category.trim().slice(0, 80) : null
+  let maxPricePi = null
+  if (body.maxPricePi !== undefined && body.maxPricePi !== null && body.maxPricePi !== '') {
+    const p = Number(body.maxPricePi)
+    if (!Number.isFinite(p) || p <= 0 || p > 1_000_000) {
+      return json({ error: 'maxPricePi must be a valid positive number' }, 400)
+    }
+    maxPricePi = toPiDecimalString(p)
+  }
+  if (!query && !category && maxPricePi === null) {
+    return json({ error: 'Provide at least a query, category, or maxPricePi' }, 400)
+  }
+  const notifyEnabled = body.notifyEnabled !== false
+  const nowIso = new Date().toISOString()
+  const ins = await sbFetch(
+    env,
+    'saved_searches',
+    {
+      method: 'POST',
+      privileged: true,
+      prefer: 'return=representation',
+      body: {
+        user_id: user.id,
+        query,
+        category,
+        max_price_pi: maxPricePi,
+        notify_enabled: notifyEnabled,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+    },
+    fetchImpl,
+  )
+  if (!ins.ok || !Array.isArray(ins.data) || !ins.data[0]) return json({ error: 'Failed to create saved search' }, 503)
+  return json({ savedSearch: serializeSavedSearch(ins.data[0]) }, 201)
+}
+
+async function handleDeleteSavedSearch(env, user, id, fetchImpl) {
+  if (!UUID_RE.test(id)) return json({ error: 'Saved search not found' }, 404)
+  const cur = await sbFetch(env, 'saved_searches?select=id,user_id&id=eq.' + encodeURIComponent(id) + '&limit=1', { privileged: true }, fetchImpl)
+  const row = cur.ok && Array.isArray(cur.data) ? cur.data[0] : null
+  if (!row) return json({ error: 'Saved search not found' }, 404)
+  if (row.user_id !== user.id) return json({ error: 'Forbidden' }, 403)
+  const del = await sbFetch(env, 'saved_searches?id=eq.' + encodeURIComponent(id), { method: 'DELETE', privileged: true }, fetchImpl)
+  if (!del.ok) return json({ error: 'Failed to delete saved search' }, 503)
+  return json({ ok: true })
+}
+
+// ─── Feature 3: Recently Viewed & Personalized Discovery ───────────────────────
+
+async function handleRecordListingView(env, listingId, caller, fetchImpl) {
+  if (!UUID_RE.test(listingId)) return json({ error: 'Listing not found' }, 404)
+  const lRes = await sbFetch(env, 'listings?select=id,status&id=eq.' + encodeURIComponent(listingId) + '&deleted_at=is.null&limit=1', {}, fetchImpl)
+  const listing = lRes.ok && Array.isArray(lRes.data) ? lRes.data[0] : null
+  if (!listing) return json({ error: 'Listing not found' }, 404)
+
+  const nowIso = new Date().toISOString()
+  await sbFetch(
+    env,
+    'listing_views',
+    {
+      method: 'POST',
+      privileged: true,
+      body: { listing_id: listingId, viewer_id: caller ? caller.id : null, viewed_at: nowIso },
+    },
+    fetchImpl,
+  ).catch(() => null)
+
+  if (caller) {
+    await sbFetch(
+      env,
+      'recently_viewed?on_conflict=user_id,listing_id',
+      {
+        method: 'POST',
+        privileged: true,
+        prefer: 'resolution=merge-duplicates',
+        body: { user_id: caller.id, listing_id: listingId, viewed_at: nowIso },
+      },
+      fetchImpl,
+    ).catch(() => null)
+  }
+
+  return json({ ok: true, listingId, trackedForUser: Boolean(caller) })
+}
+
+async function handleRecentlyViewed(env, user, fetchImpl) {
+  const r = await sbFetch(
+    env,
+    'recently_viewed?select=listing_id,viewed_at,listings(*)&user_id=eq.' + encodeURIComponent(user.id) + '&order=viewed_at.desc&limit=20',
+    { privileged: true },
+    fetchImpl,
+  )
+  if (!r.ok) return json({ error: 'Database unavailable' }, 503)
+  const items = (r.data || [])
+    .filter((row) => row.listings && row.listings.status !== 'removed' && !row.listings.deleted_at)
+    .map((row) => ({
+      listingId: row.listing_id,
+      viewedAt: row.viewed_at,
+      listing: serializeListing(row.listings),
+    }))
+  return json({ items })
+}
+
+async function handlePersonalizedDiscovery(env, caller, fetchImpl) {
+  let recentlyViewed = []
+  const categoryScores = new Map()
+
+  if (caller) {
+    const uid = encodeURIComponent(caller.id)
+    const [rvRes, favRes, ssRes] = await Promise.all([
+      sbFetch(env, 'recently_viewed?select=listing_id,viewed_at,listings(*)&user_id=eq.' + uid + '&order=viewed_at.desc&limit=12', { privileged: true }, fetchImpl).catch(() => ({ ok: false, data: [] })),
+      sbFetch(env, 'favorites?select=listing_id,listings(category)&user_id=eq.' + uid + '&limit=50', { privileged: true }, fetchImpl).catch(() => ({ ok: false, data: [] })),
+      sbFetch(env, 'saved_searches?select=category&user_id=eq.' + uid + '&limit=20', { privileged: true }, fetchImpl).catch(() => ({ ok: false, data: [] })),
+    ])
+
+    if (rvRes.ok && Array.isArray(rvRes.data)) {
+      for (const row of rvRes.data) {
+        if (!row.listings || row.listings.deleted_at || row.listings.status === 'removed') continue
+        const listing = serializeListing(row.listings)
+        recentlyViewed.push({ listingId: row.listing_id, viewedAt: row.viewed_at, listing })
+        if (listing.category) categoryScores.set(listing.category, (categoryScores.get(listing.category) || 0) + 1)
+      }
+    }
+    if (favRes.ok && Array.isArray(favRes.data)) {
+      for (const row of favRes.data) {
+        const cat = row.listings?.category
+        if (cat) categoryScores.set(cat, (categoryScores.get(cat) || 0) + 3)
+      }
+    }
+    if (ssRes.ok && Array.isArray(ssRes.data)) {
+      for (const row of ssRes.data) {
+        if (row.category) categoryScores.set(row.category, (categoryScores.get(row.category) || 0) + 2)
+      }
+    }
+  }
+
+  const activeRes = await sbFetch(
+    env,
+    'listings?select=*&deleted_at=is.null&status=eq.active&order=is_boosted.desc.nullslast,created_at.desc&limit=60',
+    {},
+    fetchImpl,
+  )
+  const activeListings = activeRes.ok && Array.isArray(activeRes.data) ? activeRes.data.map((r) => serializeListing(r)) : []
+
+  // Group active listings by category
+  const byCategory = new Map()
+  for (const item of activeListings) {
+    const cat = item.category || 'Other'
+    if (!byCategory.has(cat)) byCategory.set(cat, [])
+    byCategory.get(cat).push(item)
+  }
+
+  // Rank categories: personalized score first, then listing count fallback
+  let topCategories = [...categoryScores.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .map(([cat]) => cat)
+
+  for (const [cat] of [...byCategory.entries()].sort((a, b) => b[1].length - a[1].length)) {
+    if (!topCategories.includes(cat)) topCategories.push(cat)
+  }
+  topCategories = topCategories.slice(0, 6)
+
+  const categoryRows = topCategories
+    .map((category) => ({
+      category,
+      listings: (byCategory.get(category) || []).slice(0, 8),
+    }))
+    .filter((row) => row.listings.length > 0)
+
+  return json({
+    personalized: Boolean(caller && categoryScores.size > 0),
+    recentlyViewed,
+    topCategories,
+    categoryRows,
+  })
+}
+
+// ─── Feature 6: Shareable Listing Card (Pi Fireside & Social) ────────────────
+
+async function handleListingShareCard(env, url, id, fetchImpl) {
+  if (!UUID_RE.test(id)) return json({ error: 'Listing not found' }, 404)
+  const r = await sbFetch(env, 'listings?select=*&id=eq.' + encodeURIComponent(id) + '&deleted_at=is.null&limit=1', {}, fetchImpl)
+  if (!r.ok || !Array.isArray(r.data)) return json({ error: 'Database unavailable' }, 503)
+  const row = r.data[0]
+  if (!row || row.status === 'removed' || row.status === 'deleted' || row.status === 'draft') {
+    return json({ error: 'Listing not found' }, 404)
+  }
+
+  let sellerUsername = 'Pioneer'
+  let isVerifiedSeller = false
+  if (row.seller_id && UUID_RE.test(row.seller_id)) {
+    const uRes = await sbFetch(
+      env,
+      'users?select=id,username,is_verified,is_kyc_verified&id=eq.' + encodeURIComponent(row.seller_id) + '&limit=1',
+      {},
+      fetchImpl,
+    ).catch(() => ({ ok: false, data: [] }))
+    if (uRes.ok && Array.isArray(uRes.data) && uRes.data[0]) {
+      sellerUsername = uRes.data[0].username || 'Pioneer'
+      isVerifiedSeller = Boolean(uRes.data[0].is_verified || uRes.data[0].is_kyc_verified)
+    }
+  }
+
+  const listing = serializeListing(row)
+  const priceFormatted = toPiDecimalString(listing.priceInPi) + ' Pi'
+  const canonicalUrl = url.origin + '/products/' + encodeURIComponent(listing.id)
+  const badgeTag = isVerifiedSeller ? ' [Verified Pioneer]' : ''
+  const firesideText = [
+    listing.title + ' — ' + priceFormatted,
+    'Category: ' + listing.category + ' | Seller: @' + sellerUsername + badgeTag,
+    canonicalUrl,
+    '#PiBazaar #PiNetwork #PiFireside',
+  ].join('\n')
+
+  const ogDescription = (listing.description || listing.title).slice(0, 160)
+  return json({
+    shareCard: {
+      listingId: listing.id,
+      title: listing.title,
+      priceInPi: listing.priceInPi,
+      priceFormatted,
+      sellerUsername,
+      isVerifiedSeller,
+      category: listing.category,
+      canonicalUrl,
+      firesideText,
+      ogMeta: {
+        title: listing.title + ' (' + priceFormatted + ') — Pi Bazaar',
+        description: ogDescription,
+        image: listing.images[0] || null,
+        url: canonicalUrl,
+        type: 'product',
+      },
+    },
+  })
+}
+
+// ─── Feature 7: Seller Analytics Dashboard ───────────────────────────────────
+
+async function handleSellerAnalytics(env, user, fetchImpl) {
+  const uid = encodeURIComponent(user.id)
+  const [lRes, eRes] = await Promise.all([
+    sbFetch(env, 'listings?select=id,title,category,status,price_in_pi&seller_id=eq.' + uid + '&deleted_at=is.null&order=created_at.desc&limit=200', { privileged: true }, fetchImpl),
+    sbFetch(env, 'escrow_transactions?select=id,listing_id,amount_pi,platform_fee_pi,status&seller_id=eq.' + uid + '&limit=500', { privileged: true }, fetchImpl),
+  ])
+  if (!lRes.ok || !eRes.ok) return json({ error: 'Database unavailable' }, 503)
+
+  const listings = Array.isArray(lRes.data) ? lRes.data : []
+  const escrows = Array.isArray(eRes.data) ? eRes.data : []
+  const listingIds = listings.map((l) => l.id).filter((id) => typeof id === 'string' && UUID_RE.test(id))
+
+  let views = []
+  let saves = []
+  if (listingIds.length > 0) {
+    const idList = listingIds.map(encodeURIComponent).join(',')
+    const [vRes, fRes] = await Promise.all([
+      sbFetch(env, 'listing_views?select=listing_id&listing_id=in.(' + idList + ')&limit=5000', { privileged: true }, fetchImpl).catch(() => ({ ok: false, data: [] })),
+      sbFetch(env, 'favorites?select=listing_id&listing_id=in.(' + idList + ')&limit=5000', { privileged: true }, fetchImpl).catch(() => ({ ok: false, data: [] })),
+    ])
+    if (vRes.ok && Array.isArray(vRes.data)) views = vRes.data
+    if (fRes.ok && Array.isArray(fRes.data)) saves = fRes.data
+  }
+
+  const viewsByListing = new Map()
+  for (const v of views) viewsByListing.set(v.listing_id, (viewsByListing.get(v.listing_id) || 0) + 1)
+
+  const savesByListing = new Map()
+  for (const s of saves) savesByListing.set(s.listing_id, (savesByListing.get(s.listing_id) || 0) + 1)
+
+  const ordersByListing = new Map()
+  const completedByListing = new Map()
+  const revenueUnitsByListing = new Map()
+  const feeUnitsByListing = new Map()
+
+  let totalOrders = 0
+  let completedOrders = 0
+  let totalRevenueUnits = 0
+  let totalFeeUnits = 0
+
+  for (const e of escrows) {
+    if (e.status === 'cancelled') continue
+    totalOrders += 1
+    ordersByListing.set(e.listing_id, (ordersByListing.get(e.listing_id) || 0) + 1)
+
+    if (COMPLETED_ESCROW_STATUSES.has(e.status)) {
+      completedOrders += 1
+      completedByListing.set(e.listing_id, (completedByListing.get(e.listing_id) || 0) + 1)
+      const amt = num(e.amount_pi) ?? 0
+      const amtUnits = toPiUnits(amt)
+      const feeUnits = toPiUnits(calculatePlatformFeePi(amt))
+      totalRevenueUnits += amtUnits
+      totalFeeUnits += feeUnits
+      revenueUnitsByListing.set(e.listing_id, (revenueUnitsByListing.get(e.listing_id) || 0) + amtUnits)
+      feeUnitsByListing.set(e.listing_id, (feeUnitsByListing.get(e.listing_id) || 0) + feeUnits)
+    }
+  }
+
+  const totalViews = views.length
+  const totalSaves = saves.length
+  const conversionRate = totalViews > 0 ? Number((totalOrders / totalViews).toFixed(4)) : 0
+
+  const perListing = listings.map((l) => {
+    const lv = viewsByListing.get(l.id) || 0
+    const ls = savesByListing.get(l.id) || 0
+    const lo = ordersByListing.get(l.id) || 0
+    const lc = completedByListing.get(l.id) || 0
+    const revU = revenueUnitsByListing.get(l.id) || 0
+    const feeU = feeUnitsByListing.get(l.id) || 0
+    return {
+      listingId: l.id,
+      title: l.title ?? '',
+      category: l.category ?? 'Other',
+      status: mapStatus(l.status),
+      views: lv,
+      saves: ls,
+      orders: lo,
+      completedOrders: lc,
+      conversionRate: lv > 0 ? Number((lo / lv).toFixed(4)) : 0,
+      revenuePi: toPiDecimalString(fromPiUnits(revU)),
+      netPayoutPi: toPiDecimalString(fromPiUnits(revU - feeU)),
+    }
+  })
+
+  return json({
+    totalViews,
+    totalSaves,
+    totalOrders,
+    completedOrders,
+    conversionRate,
+    totalRevenuePi: toPiDecimalString(fromPiUnits(totalRevenueUnits)),
+    platformFeesPi: toPiDecimalString(fromPiUnits(totalFeeUnits)),
+    netPayoutPi: toPiDecimalString(fromPiUnits(totalRevenueUnits - totalFeeUnits)),
+    listings: perListing,
+  })
+}
+
+// ─── Feature 8: Structured Dispute Resolution Center ─────────────────────────
+
+async function handleListDisputes(env, user, url, fetchImpl) {
+  const statusFilter = url.searchParams.get('status')
+  if (user.role === 'admin') {
+    const qs = 'disputes?select=*&order=created_at.desc&limit=100' + (statusFilter ? '&status=eq.' + encodeURIComponent(statusFilter) : '')
+    const r = await sbFetch(env, qs, { privileged: true }, fetchImpl)
+    return r.ok ? json({ disputes: (r.data || []).map(serializeDispute) }) : json({ error: 'Database unavailable' }, 503)
+  }
+
+  const uid = encodeURIComponent(user.id)
+  const eRes = await sbFetch(env, 'escrow_transactions?select=id&or=(buyer_id.eq.' + uid + ',seller_id.eq.' + uid + ')&limit=200', { privileged: true }, fetchImpl)
+  if (!eRes.ok) return json({ error: 'Database unavailable' }, 503)
+  const escrowIds = (eRes.data || []).map((e) => e.id).filter((id) => UUID_RE.test(id))
+  if (escrowIds.length === 0) return json({ disputes: [] })
+
+  const qs =
+    'disputes?select=*&escrow_id=in.(' +
+    escrowIds.map(encodeURIComponent).join(',') +
+    ')' +
+    (statusFilter ? '&status=eq.' + encodeURIComponent(statusFilter) : '') +
+    '&order=created_at.desc&limit=100'
+  const r = await sbFetch(env, qs, { privileged: true }, fetchImpl)
+  return r.ok ? json({ disputes: (r.data || []).map(serializeDispute) }) : json({ error: 'Database unavailable' }, 503)
+}
+
+async function handleCreateDispute(request, env, user, fetchImpl) {
+  const body = await readJsonBody(request)
+  if (!body || typeof body !== 'object') return json({ error: 'Invalid JSON body' }, 400)
+  const escrowId = typeof body.escrowId === 'string' ? body.escrowId : ''
+  const reasonCode = typeof body.reasonCode === 'string' ? body.reasonCode : ''
+  const description = typeof body.description === 'string' ? body.description.trim() : ''
+
+  if (!UUID_RE.test(escrowId)) return json({ error: 'escrowId must be a valid UUID' }, 400)
+  if (!VALID_DISPUTE_REASON_CODES.has(reasonCode)) return json({ error: 'Invalid reasonCode' }, 400)
+  if (description.length < 10 || description.length > 2000) {
+    return json({ error: 'description must be 10–2000 characters' }, 400)
+  }
+
+  const eRes = await sbFetch(env, 'escrow_transactions?select=*&id=eq.' + encodeURIComponent(escrowId) + '&limit=1', { privileged: true }, fetchImpl)
+  const escrow = eRes.ok && Array.isArray(eRes.data) ? eRes.data[0] : null
+  if (!escrow) return json({ error: 'Escrow not found' }, 404)
+  if (escrow.buyer_id !== user.id && escrow.seller_id !== user.id) {
+    return json({ error: 'Only escrow participants can open a dispute' }, 403)
+  }
+  if (['released', 'completed', 'auto_released', 'cancelled'].includes(escrow.status)) {
+    return json({ error: 'Escrow is already finalized' }, 409)
+  }
+
+  const existing = await sbFetch(env, 'disputes?select=id&escrow_id=eq.' + encodeURIComponent(escrowId) + '&limit=1', { privileged: true }, fetchImpl)
+  if (existing.ok && Array.isArray(existing.data) && existing.data[0]) {
+    return json({ error: 'A dispute already exists for this escrow' }, 409)
+  }
+
+  const nowIso = new Date().toISOString()
+  const dIns = await sbFetch(
+    env,
+    'disputes',
+    {
+      method: 'POST',
+      privileged: true,
+      prefer: 'return=representation',
+      body: {
+        escrow_id: escrowId,
+        opened_by: user.id,
+        reason_code: reasonCode,
+        description,
+        status: 'open',
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+    },
+    fetchImpl,
+  )
+  if (!dIns.ok || !dIns.data?.[0]) return json({ error: 'Failed to open dispute' }, 503)
+  const dispute = dIns.data[0]
+
+  await sbFetch(
+    env,
+    'escrow_transactions?id=eq.' + encodeURIComponent(escrowId),
+    { method: 'PATCH', privileged: true, body: { status: 'disputed', dispute_reason: description.slice(0, 1000), updated_at: nowIso } },
+    fetchImpl,
+  ).catch(() => null)
+
+  const tIns = await sbFetch(
+    env,
+    'dispute_timeline_events',
+    {
+      method: 'POST',
+      privileged: true,
+      prefer: 'return=representation',
+      body: {
+        dispute_id: dispute.id,
+        actor_id: user.id,
+        event_type: 'dispute_opened',
+        summary: 'Dispute opened (' + reasonCode + ')',
+        created_at: nowIso,
+      },
+    },
+    fetchImpl,
+  )
+
+  const otherParty = escrow.buyer_id === user.id ? escrow.seller_id : escrow.buyer_id
+  await sbFetch(env, 'notifications', {
+    method: 'POST',
+    privileged: true,
+    body: {
+      user_id: otherParty,
+      type: 'dispute_opened',
+      title: 'A dispute was opened on your order',
+      body: 'Reason: ' + reasonCode,
+      is_read: false,
+      metadata: { disputeId: dispute.id, escrowId },
+      created_at: nowIso,
+    },
+  }, fetchImpl).catch(() => null)
+
+  return json(
+    {
+      dispute: serializeDispute(dispute),
+      timeline: tIns.ok && Array.isArray(tIns.data) ? tIns.data.map(serializeDisputeTimelineEvent) : [],
+    },
+    201,
+  )
+}
+
+async function handleGetDispute(env, user, disputeId, fetchImpl) {
+  if (!UUID_RE.test(disputeId)) return json({ error: 'Dispute not found' }, 404)
+  const dRes = await sbFetch(env, 'disputes?select=*&id=eq.' + encodeURIComponent(disputeId) + '&limit=1', { privileged: true }, fetchImpl)
+  const dispute = dRes.ok && Array.isArray(dRes.data) ? dRes.data[0] : null
+  if (!dispute) return json({ error: 'Dispute not found' }, 404)
+
+  const eRes = await sbFetch(env, 'escrow_transactions?select=*&id=eq.' + encodeURIComponent(dispute.escrow_id) + '&limit=1', { privileged: true }, fetchImpl)
+  const escrow = eRes.ok && Array.isArray(eRes.data) ? eRes.data[0] : null
+  if (user.role !== 'admin' && (!escrow || (escrow.buyer_id !== user.id && escrow.seller_id !== user.id))) {
+    return json({ error: 'Forbidden' }, 403)
+  }
+
+  const [evRes, tlRes] = await Promise.all([
+    sbFetch(env, 'dispute_evidence?select=*&dispute_id=eq.' + encodeURIComponent(disputeId) + '&order=created_at.asc', { privileged: true }, fetchImpl),
+    sbFetch(env, 'dispute_timeline_events?select=*&dispute_id=eq.' + encodeURIComponent(disputeId) + '&order=created_at.asc', { privileged: true }, fetchImpl),
+  ])
+
+  return json({
+    dispute: serializeDispute(dispute),
+    escrow: escrow ? serializeEscrow(escrow) : null,
+    evidence: evRes.ok && Array.isArray(evRes.data) ? evRes.data.map(serializeDisputeEvidence) : [],
+    timeline: tlRes.ok && Array.isArray(tlRes.data) ? tlRes.data.map(serializeDisputeTimelineEvent) : [],
+  })
+}
+
+async function handleAddDisputeEvidence(request, env, user, disputeId, fetchImpl) {
+  if (!UUID_RE.test(disputeId)) return json({ error: 'Dispute not found' }, 404)
+  const dRes = await sbFetch(env, 'disputes?select=*&id=eq.' + encodeURIComponent(disputeId) + '&limit=1', { privileged: true }, fetchImpl)
+  const dispute = dRes.ok && Array.isArray(dRes.data) ? dRes.data[0] : null
+  if (!dispute) return json({ error: 'Dispute not found' }, 404)
+  if (['resolved_buyer', 'resolved_seller', 'closed'].includes(dispute.status)) {
+    return json({ error: 'Dispute is already resolved or closed' }, 409)
+  }
+
+  const eRes = await sbFetch(env, 'escrow_transactions?select=id,buyer_id,seller_id&id=eq.' + encodeURIComponent(dispute.escrow_id) + '&limit=1', { privileged: true }, fetchImpl)
+  const escrow = eRes.ok && Array.isArray(eRes.data) ? eRes.data[0] : null
+  if (user.role !== 'admin' && (!escrow || (escrow.buyer_id !== user.id && escrow.seller_id !== user.id))) {
+    return json({ error: 'Forbidden' }, 403)
+  }
+
+  const body = await readJsonBody(request)
+  const evidenceType = body && typeof body.evidenceType === 'string' ? body.evidenceType : 'photo'
+  const fileUrl = body && typeof body.fileUrl === 'string' ? body.fileUrl.trim() : ''
+  const caption = body && typeof body.caption === 'string' ? body.caption.trim().slice(0, 500) : null
+
+  if (!VALID_EVIDENCE_TYPES.has(evidenceType)) return json({ error: 'Invalid evidenceType' }, 400)
+  if (!isValidHttpUrl(fileUrl)) return json({ error: 'fileUrl must be a valid http(s) URL' }, 400)
+
+  const nowIso = new Date().toISOString()
+  const ins = await sbFetch(
+    env,
+    'dispute_evidence',
+    {
+      method: 'POST',
+      privileged: true,
+      prefer: 'return=representation',
+      body: {
+        dispute_id: disputeId,
+        submitted_by: user.id,
+        evidence_type: evidenceType,
+        file_url: fileUrl,
+        caption,
+        created_at: nowIso,
+      },
+    },
+    fetchImpl,
+  )
+  if (!ins.ok || !ins.data?.[0]) return json({ error: 'Failed to submit evidence' }, 503)
+
+  if (dispute.status === 'evidence_requested') {
+    await sbFetch(
+      env,
+      'disputes?id=eq.' + encodeURIComponent(disputeId),
+      { method: 'PATCH', privileged: true, body: { status: 'under_review', updated_at: nowIso } },
+      fetchImpl,
+    ).catch(() => null)
+  }
+
+  const tIns = await sbFetch(
+    env,
+    'dispute_timeline_events',
+    {
+      method: 'POST',
+      privileged: true,
+      prefer: 'return=representation',
+      body: {
+        dispute_id: disputeId,
+        actor_id: user.id,
+        event_type: 'evidence_submitted',
+        summary: 'Submitted ' + evidenceType + ' evidence' + (caption ? ': ' + caption.slice(0, 120) : ''),
+        created_at: nowIso,
+      },
+    },
+    fetchImpl,
+  )
+
+  return json(
+    {
+      evidence: serializeDisputeEvidence(ins.data[0]),
+      timelineEvent: tIns.ok && tIns.data?.[0] ? serializeDisputeTimelineEvent(tIns.data[0]) : null,
+    },
+    201,
+  )
+}
+
+async function handleResolveDispute(request, env, user, disputeId, fetchImpl) {
+  if (user.role !== 'admin') {
+    return json({ error: 'Admin privileges required to resolve disputes' }, 403)
+  }
+  if (!UUID_RE.test(disputeId)) return json({ error: 'Dispute not found' }, 404)
+  const dRes = await sbFetch(env, 'disputes?select=*&id=eq.' + encodeURIComponent(disputeId) + '&limit=1', { privileged: true }, fetchImpl)
+  const dispute = dRes.ok && Array.isArray(dRes.data) ? dRes.data[0] : null
+  if (!dispute) return json({ error: 'Dispute not found' }, 404)
+
+  const body = await readJsonBody(request)
+  const resolution = body && typeof body.resolution === 'string' ? body.resolution : ''
+  const resolutionNote = body && typeof body.resolutionNote === 'string' ? body.resolutionNote.trim() : ''
+
+  if (!VALID_DISPUTE_RESOLUTIONS.has(resolution)) return json({ error: 'Invalid resolution status' }, 400)
+  if (!resolutionNote || resolutionNote.length > 2000) {
+    return json({ error: 'resolutionNote is required (1–2000 chars)' }, 400)
+  }
+
+  const nowIso = new Date().toISOString()
+  const isTerminal = ['resolved_buyer', 'resolved_seller', 'closed'].includes(resolution)
+  const upd = await sbFetch(
+    env,
+    'disputes?id=eq.' + encodeURIComponent(disputeId),
+    {
+      method: 'PATCH',
+      privileged: true,
+      prefer: 'return=representation',
+      body: {
+        status: resolution,
+        resolution_note: resolutionNote,
+        resolved_by: user.id,
+        ...(isTerminal ? { resolved_at: nowIso } : {}),
+        updated_at: nowIso,
+      },
+    },
+    fetchImpl,
+  )
+  if (!upd.ok || !upd.data?.[0]) return json({ error: 'Failed to update dispute' }, 503)
+
+  const eRes = await sbFetch(env, 'escrow_transactions?select=id,buyer_id,seller_id&id=eq.' + encodeURIComponent(dispute.escrow_id) + '&limit=1', { privileged: true }, fetchImpl)
+  const escrow = eRes.ok && Array.isArray(eRes.data) ? eRes.data[0] : null
+
+  if (escrow && resolution === 'resolved_seller') {
+    await sbFetch(
+      env,
+      'escrow_transactions?id=eq.' + encodeURIComponent(escrow.id),
+      { method: 'PATCH', privileged: true, body: { status: 'released', released_at: nowIso, updated_at: nowIso } },
+      fetchImpl,
+    ).catch(() => null)
+  } else if (escrow && resolution === 'resolved_buyer') {
+    await sbFetch(
+      env,
+      'escrow_transactions?id=eq.' + encodeURIComponent(escrow.id),
+      { method: 'PATCH', privileged: true, body: { status: 'cancelled', updated_at: nowIso } },
+      fetchImpl,
+    ).catch(() => null)
+  }
+
+  const tIns = await sbFetch(
+    env,
+    'dispute_timeline_events',
+    {
+      method: 'POST',
+      privileged: true,
+      prefer: 'return=representation',
+      body: {
+        dispute_id: disputeId,
+        actor_id: user.id,
+        event_type: isTerminal ? 'dispute_resolved' : 'status_changed',
+        summary: 'Moderator set status to ' + resolution + ': ' + resolutionNote.slice(0, 160),
+        created_at: nowIso,
+      },
+    },
+    fetchImpl,
+  )
+
+  if (escrow) {
+    const notifyRows = [escrow.buyer_id, escrow.seller_id].filter(Boolean).map((uid) => ({
+      user_id: uid,
+      type: 'dispute_resolved',
+      title: 'Dispute update: ' + resolution,
+      body: resolutionNote.slice(0, 200),
+      is_read: false,
+      metadata: { disputeId, escrowId: escrow.id, resolution },
+      created_at: nowIso,
+    }))
+    if (notifyRows.length > 0) {
+      await sbFetch(env, 'notifications', { method: 'POST', privileged: true, body: notifyRows }, fetchImpl).catch(() => null)
+    }
+  }
+
+  return json({
+    dispute: serializeDispute(upd.data[0]),
+    timelineEvent: tIns.ok && tIns.data?.[0] ? serializeDisputeTimelineEvent(tIns.data[0]) : null,
+  })
+}
+
 // ─── Main API router ──────────────────────────────────────────────────────────
 
 export async function handleApi(request, env, url, fetchImpl = fetch) {
@@ -1288,7 +2373,20 @@ export async function handleApi(request, env, url, fetchImpl = fetch) {
   if (path === '/listings' && (method === 'GET' || method === 'HEAD')) {
     return handleListListings(env, url, fetchImpl)
   }
-  let m = path.match(/^\/listings\/([^/]+)$/)
+  let m = path.match(/^\/listings\/([^/]+)\/share-card$/)
+  if (m && (method === 'GET' || method === 'HEAD')) {
+    return handleListingShareCard(env, url, decodeURIComponent(m[1]), fetchImpl)
+  }
+  m = path.match(/^\/listings\/([^/]+)\/view$/)
+  if (m && method === 'POST') {
+    const caller = await authenticateRequest(request, env, fetchImpl).catch(() => null)
+    return handleRecordListingView(env, decodeURIComponent(m[1]), caller, fetchImpl)
+  }
+  if (path === '/discovery/personalized' && (method === 'GET' || method === 'HEAD')) {
+    const caller = await authenticateRequest(request, env, fetchImpl).catch(() => null)
+    return handlePersonalizedDiscovery(env, caller, fetchImpl)
+  }
+  m = path.match(/^\/listings\/([^/]+)$/)
   if (m && m[1] !== 'bulk' && (method === 'GET' || method === 'HEAD')) {
     const caller = await authenticateRequest(request, env, fetchImpl).catch(() => null)
     return handleGetListing(env, decodeURIComponent(m[1]), caller, fetchImpl)
@@ -1307,8 +2405,16 @@ export async function handleApi(request, env, url, fetchImpl = fetch) {
       return r.ok ? json({ listings: (r.data || []).map(serializeListing) }) : json({ error: 'Database unavailable' }, 503)
     }
     if (m[2] === 'reviews') {
-      const r = await sbFetch(env, 'reviews?select=*&reviewee_id=eq.' + encodeURIComponent(id) + '&order=created_at.desc&limit=50', {}, fetchImpl)
-      return r.ok ? json({ reviews: r.data || [] }) : json({ error: 'Database unavailable' }, 503)
+      const [r, u] = await Promise.all([
+        sbFetch(env, 'reviews?select=*&reviewee_id=eq.' + encodeURIComponent(id) + '&order=created_at.desc&limit=50', {}, fetchImpl),
+        sbFetch(env, 'users?select=id,username,is_verified,is_kyc_verified,trust_score,review_count&id=eq.' + encodeURIComponent(id) + '&limit=1', {}, fetchImpl).catch(() => ({ ok: false, data: [] })),
+      ])
+      if (!r.ok) return json({ error: 'Database unavailable' }, 503)
+      const uRow = u.ok && Array.isArray(u.data) ? u.data[0] : null
+      return json({
+        reviews: (r.data || []).map(serializeReview),
+        summary: uRow ? serializeSellerBadge(uRow) : null,
+      })
     }
     const r = await sbFetch(env, 'users?select=*&id=eq.' + encodeURIComponent(id) + '&limit=1', {}, fetchImpl)
     if (!r.ok || !r.data?.[0]) return json({ error: 'User not found' }, 404)
@@ -1349,6 +2455,38 @@ export async function handleApi(request, env, url, fetchImpl = fetch) {
   if ((path === '/users/me/dashboard' || path === '/dashboard') && method === 'GET') {
     const denied = requireUser(); if (denied) return denied
     return handleDashboard(env, user, fetchImpl)
+  }
+  if (path === '/users/me/recently-viewed' && method === 'GET') {
+    const denied = requireUser(); if (denied) return denied
+    return handleRecentlyViewed(env, user, fetchImpl)
+  }
+
+  // Saved searches (Feature 2)
+  if (path === '/saved-searches' && method === 'GET') {
+    const denied = requireUser(); if (denied) return denied
+    return handleListSavedSearches(env, user, fetchImpl)
+  }
+  if (path === '/saved-searches' && method === 'POST') {
+    const denied = requireUser(); if (denied) return denied
+    return handleCreateSavedSearch(request, env, user, fetchImpl)
+  }
+  m = path.match(/^\/saved-searches\/([^/]+)$/)
+  if (m && method === 'DELETE') {
+    const denied = requireUser(); if (denied) return denied
+    return handleDeleteSavedSearch(env, user, decodeURIComponent(m[1]), fetchImpl)
+  }
+
+  // Seller analytics (Feature 7)
+  if (path === '/seller/analytics' && method === 'GET') {
+    const denied = requireUser(); if (denied) return denied
+    return handleSellerAnalytics(env, user, fetchImpl)
+  }
+
+  // Review seller response (Feature 1)
+  m = path.match(/^\/reviews\/([^/]+)\/response$/)
+  if (m && method === 'POST') {
+    const denied = requireUser(); if (denied) return denied
+    return handleReviewResponse(request, env, user, decodeURIComponent(m[1]), fetchImpl)
   }
 
   // Listings mutations
@@ -1405,7 +2543,7 @@ export async function handleApi(request, env, url, fetchImpl = fetch) {
     const denied = requireUser(); if (denied) return denied
     return handleCreateEscrow(request, env, user, fetchImpl)
   }
-  m = path.match(/^\/escrow\/([^/]+)$/)
+  m = path.match(/^\/(?:escrow|orders)\/([^/]+)$/)
   if (m && method === 'GET') {
     const denied = requireUser(); if (denied) return denied
     const id = decodeURIComponent(m[1])
@@ -1416,18 +2554,60 @@ export async function handleApi(request, env, url, fetchImpl = fetch) {
     if (row.buyer_id !== user.id && row.seller_id !== user.id) return json({ error: 'You are not part of this escrow' }, 403)
     return json({ escrow: serializeEscrow(row) })
   }
-  m = path.match(/^\/escrow\/([^/]+)\/(approve|complete|dispute|cancel|confirm)$/)
+  m = path.match(/^\/(?:escrow|orders)\/([^/]+)\/reviews$/)
+  if (m && method === 'POST') {
+    const denied = requireUser(); if (denied) return denied
+    return handleCreateEscrowReview(request, env, user, decodeURIComponent(m[1]), fetchImpl)
+  }
+  m = path.match(/^\/(?:escrow|orders)\/([^/]+)\/(approve|complete|dispute|cancel|confirm|release|delivery-proof)$/)
   if (m && method === 'POST') {
     const denied = requireUser(); if (denied) return denied
     return handleEscrowAction(request, env, user, decodeURIComponent(m[1]), m[2], fetchImpl)
   }
 
-  // Conversations & Messages
+  // Structured Disputes (Feature 8)
+  if (path === '/disputes' && method === 'GET') {
+    const denied = requireUser(); if (denied) return denied
+    return handleListDisputes(env, user, url, fetchImpl)
+  }
+  if (path === '/disputes' && method === 'POST') {
+    const denied = requireUser(); if (denied) return denied
+    return handleCreateDispute(request, env, user, fetchImpl)
+  }
+  m = path.match(/^\/disputes\/([^/]+)$/)
+  if (m && method === 'GET') {
+    const denied = requireUser(); if (denied) return denied
+    return handleGetDispute(env, user, decodeURIComponent(m[1]), fetchImpl)
+  }
+  m = path.match(/^\/disputes\/([^/]+)\/evidence$/)
+  if (m && method === 'POST') {
+    const denied = requireUser(); if (denied) return denied
+    return handleAddDisputeEvidence(request, env, user, decodeURIComponent(m[1]), fetchImpl)
+  }
+  m = path.match(/^\/disputes\/([^/]+)\/resolve$/)
+  if (m && method === 'POST') {
+    const denied = requireUser(); if (denied) return denied
+    return handleResolveDispute(request, env, user, decodeURIComponent(m[1]), fetchImpl)
+  }
+
+  // Conversations & Messages (Feature 5: tied to listingId & optional escrowId)
   if (path === '/conversations' && method === 'GET') {
     const denied = requireUser(); if (denied) return denied
     const uid = encodeURIComponent(user.id)
-    const r = await sbFetch(env, 'conversations?select=*&or=(participant_a.eq.' + uid + ',participant_b.eq.' + uid + ')&order=last_message_at.desc.nullslast', { privileged: true }, fetchImpl)
-    return r.ok ? json({ conversations: r.data || [] }) : json({ error: 'Database unavailable' }, 503)
+    const listingId = url.searchParams.get('listingId')
+    const escrowId = url.searchParams.get('escrowId')
+    let qs = 'conversations?select=*&or=(participant_a.eq.' + uid + ',participant_b.eq.' + uid + ')'
+    if (listingId) {
+      if (!UUID_RE.test(listingId)) return json({ conversations: [] })
+      qs += '&listing_id=eq.' + encodeURIComponent(listingId)
+    }
+    if (escrowId) {
+      if (!UUID_RE.test(escrowId)) return json({ conversations: [] })
+      qs += '&escrow_id=eq.' + encodeURIComponent(escrowId)
+    }
+    qs += '&order=last_message_at.desc.nullslast&limit=100'
+    const r = await sbFetch(env, qs, { privileged: true }, fetchImpl)
+    return r.ok ? json({ conversations: (r.data || []).map(serializeConversation) }) : json({ error: 'Database unavailable' }, 503)
   }
   if (path === '/conversations' && method === 'POST') {
     const denied = requireUser(); if (denied) return denied
@@ -1436,21 +2616,84 @@ export async function handleApi(request, env, url, fetchImpl = fetch) {
     const content = body && typeof body.content === 'string' ? body.content.trim() : ''
     if (!UUID_RE.test(recipientId) || !content || content.length > 4000) return json({ error: 'Invalid recipientId or content' }, 400)
     if (recipientId === user.id) return json({ error: 'You cannot message yourself' }, 400)
+
+    let listingId = body.listingId && UUID_RE.test(body.listingId) ? body.listingId : null
+    const escrowId = body.escrowId && UUID_RE.test(body.escrowId) ? body.escrowId : null
+    if (body.escrowId !== undefined && body.escrowId !== null && body.escrowId !== '' && !escrowId) {
+      return json({ error: 'Invalid escrowId' }, 400)
+    }
+    if (escrowId) {
+      const eRes = await sbFetch(env, 'escrow_transactions?select=id,buyer_id,seller_id,listing_id&id=eq.' + encodeURIComponent(escrowId) + '&limit=1', { privileged: true }, fetchImpl)
+      const esc = eRes.ok && Array.isArray(eRes.data) ? eRes.data[0] : null
+      if (!esc) return json({ error: 'Escrow not found' }, 404)
+      const validPair =
+        (esc.buyer_id === user.id && esc.seller_id === recipientId) ||
+        (esc.seller_id === user.id && esc.buyer_id === recipientId)
+      if (!validPair) return json({ error: 'Conversation participants must match the escrow buyer and seller' }, 403)
+      if (!listingId && esc.listing_id) listingId = esc.listing_id
+    }
+
     const [a, b] = [user.id, recipientId].sort()
-    const listingId = body.listingId && UUID_RE.test(body.listingId) ? body.listingId : null
     const nowIso = new Date().toISOString()
-    const cIns = await sbFetch(env, 'conversations', {
-      method: 'POST', privileged: true, prefer: 'return=representation,resolution=merge-duplicates',
-      body: { participant_a: a, participant_b: b, listing_id: listingId, last_message: content, last_message_at: nowIso, updated_at: nowIso },
-    }, fetchImpl)
-    const conv = cIns.data?.[0]
+
+    // Deterministic lookup for existing conversation matching (a, b, listingId, escrowId)
+    let lookupQs = 'conversations?select=*&participant_a=eq.' + encodeURIComponent(a) + '&participant_b=eq.' + encodeURIComponent(b)
+    lookupQs += listingId ? '&listing_id=eq.' + encodeURIComponent(listingId) : '&listing_id=is.null'
+    lookupQs += escrowId ? '&escrow_id=eq.' + encodeURIComponent(escrowId) : '&escrow_id=is.null'
+    lookupQs += '&limit=1'
+
+    const existingConv = await sbFetch(env, lookupQs, { privileged: true }, fetchImpl)
+    let conv = existingConv.ok && Array.isArray(existingConv.data) ? existingConv.data[0] : null
+
+    if (conv) {
+      const upd = await sbFetch(
+        env,
+        'conversations?id=eq.' + encodeURIComponent(conv.id),
+        { method: 'PATCH', privileged: true, prefer: 'return=representation', body: { last_message: content, last_message_at: nowIso, updated_at: nowIso } },
+        fetchImpl,
+      )
+      if (upd.ok && upd.data?.[0]) conv = upd.data[0]
+    } else {
+      const cIns = await sbFetch(env, 'conversations', {
+        method: 'POST',
+        privileged: true,
+        prefer: 'return=representation',
+        body: {
+          participant_a: a,
+          participant_b: b,
+          listing_id: listingId,
+          escrow_id: escrowId,
+          last_message: content,
+          last_message_at: nowIso,
+          created_at: nowIso,
+          updated_at: nowIso,
+        },
+      }, fetchImpl)
+      conv = cIns.data?.[0] || null
+    }
     if (!conv) return json({ error: 'Failed to create conversation' }, 503)
+
     const mIns = await sbFetch(env, 'messages', {
       method: 'POST', privileged: true, prefer: 'return=representation',
       body: { conversation_id: conv.id, sender_id: user.id, content, is_read: false, created_at: nowIso },
     }, fetchImpl)
     if (!mIns.ok || !mIns.data?.[0]) return json({ error: 'Failed to send message' }, 503)
-    return json({ conversationId: conv.id, message: serializeMessage(mIns.data[0]) }, 201)
+
+    await sbFetch(env, 'notifications', {
+      method: 'POST',
+      privileged: true,
+      body: {
+        user_id: recipientId,
+        type: 'new_message',
+        title: 'New message from @' + (user.username || 'Pioneer'),
+        body: content.slice(0, 140),
+        is_read: false,
+        metadata: { conversationId: conv.id, listingId, escrowId, senderId: user.id },
+        created_at: nowIso,
+      },
+    }, fetchImpl).catch(() => null)
+
+    return json({ conversationId: conv.id, conversation: serializeConversation(conv), message: serializeMessage(mIns.data[0]) }, 201)
   }
   m = path.match(/^\/conversations\/([^/]+)\/messages$/)
   if (m && (method === 'GET' || method === 'POST')) {
@@ -1472,6 +2715,22 @@ export async function handleApi(request, env, url, fetchImpl = fetch) {
     const mIns = await sbFetch(env, 'messages', { method: 'POST', privileged: true, prefer: 'return=representation', body: { conversation_id: convId, sender_id: user.id, content, is_read: false, created_at: nowIso } }, fetchImpl)
     if (!mIns.ok || !mIns.data?.[0]) return json({ error: 'Failed to send message' }, 503)
     await sbFetch(env, 'conversations?id=eq.' + encodeURIComponent(convId), { method: 'PATCH', privileged: true, body: { last_message: content, last_message_at: nowIso, updated_at: nowIso } }, fetchImpl)
+    const recipientId = conv.participant_a === user.id ? conv.participant_b : conv.participant_a
+    if (recipientId) {
+      await sbFetch(env, 'notifications', {
+        method: 'POST',
+        privileged: true,
+        body: {
+          user_id: recipientId,
+          type: 'new_message',
+          title: 'New message from @' + (user.username || 'Pioneer'),
+          body: content.slice(0, 140),
+          is_read: false,
+          metadata: { conversationId: convId, listingId: conv.listing_id ?? null, escrowId: conv.escrow_id ?? null, senderId: user.id },
+          created_at: nowIso,
+        },
+      }, fetchImpl).catch(() => null)
+    }
     return json({ message: serializeMessage(mIns.data[0]) }, 201)
   }
 

@@ -17,18 +17,18 @@ export default function Navbar() {
   const [drawerOpen, setDrawerOpen] = useState(false)
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border bg-secondary-bg/60 backdrop-blur-lg">
-      <div className="flex items-center justify-between gap-2 px-3 py-3">
+    <header className="sticky top-0 z-50 w-full border-b border-[#182026]/10 bg-[#FFFFFF]/95 backdrop-blur-lg">
+      <div className="phone-shell flex items-center justify-between gap-2 py-3">
         {/* Logo — links home */}
         <Link
           href="/"
           className="flex shrink-0 items-center gap-2"
           aria-label="Go home"
         >
-          <div className="w-8 h-8 rounded-full bg-gold flex items-center justify-center shrink-0">
-            <span className="font-bold text-black text-sm">π</span>
+          <div className="w-8 h-8 rounded-full bg-[#0F6B73] flex items-center justify-center shrink-0">
+            <span className="font-bold text-[#FFFFFF] text-sm">π</span>
           </div>
-          <span className="text-lg font-bold font-heading text-text-primary whitespace-nowrap">
+          <span className="text-lg font-bold font-heading text-[#182026] whitespace-nowrap">
             Pi Bazaar
           </span>
         </Link>
@@ -84,7 +84,7 @@ export default function Navbar() {
             <Link
               href="/login"
               aria-label="Sign in"
-              className="inline-flex items-center justify-center font-semibold transition-all duration-150 active:scale-95 bg-gold text-black hover:opacity-90 px-3 py-1.5 text-sm rounded-lg"
+              className="inline-flex items-center justify-center font-semibold transition-all duration-150 active:scale-95 bg-[#0F6B73] text-[#FFFFFF] hover:bg-[#0B555C] hover:opacity-90 px-3 py-1.5 text-sm rounded-lg"
               style={{ minHeight: '44px' }}
             >
               Sign In

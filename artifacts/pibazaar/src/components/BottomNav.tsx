@@ -80,8 +80,8 @@ const LEFT_ITEMS: NavItem[] = [
 
 const RIGHT_ITEMS: NavItem[] = [
   { href: '/saved', label: 'Saved', Icon: HeartIcon },
-  { href: '/orders', label: 'My Orders', Icon: OrdersIcon, badgeCount: 0 },
-  { href: '/dashboard', label: 'Dashboard', Icon: DashboardIcon },
+  { href: '/orders', label: 'Orders', Icon: OrdersIcon, badgeCount: 0 },
+  { href: '/dashboard', label: 'Dash', Icon: DashboardIcon },
   { href: '/settings', label: 'Settings', Icon: SettingsIcon },
 ]
 
@@ -120,13 +120,10 @@ export default function BottomNav() {
 
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around px-1 py-3 border-t sm:px-2"
-      style={{
-        backgroundColor: 'var(--color-secondary-bg)',
-        borderColor: 'var(--color-border)',
-        minWidth: '320px',
-      }}
+      className="fixed bottom-0 left-0 right-0 z-40 border-t border-[#182026]/10 bg-[#FFFFFF]/95 backdrop-blur"
+      style={{ paddingBottom: 'max(8px, env(safe-area-inset-bottom))' }}
     >
+      <div className="phone-shell flex items-center justify-around py-2">
       {LEFT_ITEMS.map(renderItem)}
 
       {/* Center Sell button */}
@@ -134,11 +131,11 @@ export default function BottomNav() {
         <div
           className="w-14 h-14 rounded-full flex items-center justify-center text-2xl shadow-lg border-4 transition-transform active:scale-90"
           style={{
-            backgroundColor: 'var(--color-gold)',
-            borderColor: 'var(--color-secondary-bg)',
+            backgroundColor: '#0F6B73',
+            borderColor: '#FFFFFF',
           }}
         >
-          <span style={{ color: '#0A0A0F', fontWeight: 900, fontSize: '28px', lineHeight: 1 }}>+</span>
+          <span style={{ color: '#FFFFFF', fontWeight: 700, fontSize: '26px', lineHeight: 1 }}>+</span>
         </div>
         <span
           className="max-w-full truncate whitespace-nowrap text-[10px] font-bold tracking-normal sm:text-[11px] sm:tracking-wider"
@@ -149,6 +146,7 @@ export default function BottomNav() {
       </Link>
 
       {RIGHT_ITEMS.map(renderItem)}
+      </div>
     </nav>
   )
 }

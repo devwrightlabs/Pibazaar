@@ -424,3 +424,649 @@ test('API and static responses enforce CSP (connect-src socialchain.app, frame-a
     assert.ok(csp.includes("frame-ancestors 'self' https://*.pinet.com https://*.minepi.com"), 'CSP missing frame-ancestors')
   }
 })
+
+// ─── 8. Marketplace 8 Features Tests ──────────────────────────────────────────
+
+const USER_ADMIN = '55555555-5555-4555-8555-555555555555'
+const USER_OUTSIDER = '66666666-6666-4666-8666-666666666666'
+const CONV_1 = '77777777-7777-4777-8777-777777777777'
+const DISPUTE_1 = '88888888-8888-4888-8888-888888888888'
+const SEARCH_1 = '99999999-9999-4999-8999-999999999999'
+const makeToken = (sub, role = 'user') => signSessionToken({ sub, piUid: 'pi-' + sub.slice(0, 8), username: 'User_' + sub.slice(0, 4), role }, SECRET)
+
+test('Feature 1: Verified Pioneer badges, escrow review creation, duplicate guard & trust_score recalculation', async () => {
+  const tokBuyer = await makeToken(USER_A)
+  const tokOutsider = await makeToken(USER_OUTSIDER)
+  let savedReview = null
+  let patchedUser = null
+
+  const mockFetch = async (url, opts = {}) => {
+    const u = String(url)
+    const method = (opts.method || 'GET').toUpperCase()
+    if (u.includes('/rest/v1/users?select=*&id=eq.' + USER_A)) {
+      return jsonResp([{ id: USER_A, username: 'BuyerA', role: 'user', is_suspended: false }])
+    }
+    if (u.includes('/rest/v1/users?select=*&id=eq.' + USER_OUTSIDER)) {
+      return jsonResp([{ id: USER_OUTSIDER, username: 'Outsider', role: 'user', is_suspended: false }])
+    }
+    if (u.includes('/rest/v1/escrow_transactions?select=*&id=eq.' + ESCROW_1)) {
+      return jsonResp([{
+        id: ESCROW_1, listing_id: LISTING_1, buyer_id: USER_A, seller_id: USER_B,
+        amount_pi: '25.0000', status: 'released',
+      }])
+    }
+    if (u.includes('/rest/v1/reviews?select=id&reviewer_id=eq.' + USER_A)) {
+      return jsonResp(savedReview ? [{ id: savedReview.id }] : [])
+    }
+    if (u.endsWith('/rest/v1/reviews') && method === 'POST') {
+      savedReview = { id: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', ...JSON.parse(opts.body) }
+      return jsonResp([savedReview], 201)
+    }
+    if (u.includes('/rest/v1/reviews?select=rating&reviewee_id=eq.' + USER_B)) {
+      return jsonResp([{ rating: 5 }, { rating: 4 }])
+    }
+    if (u.includes('/rest/v1/users?id=eq.' + USER_B) && method === 'PATCH') {
+      patchedUser = JSON.parse(opts.body)
+      return jsonResp([patchedUser])
+    }
+    if (u.includes('/rest/v1/reviews?select=*&reviewee_id=eq.' + USER_B)) {
+      return jsonResp(savedReview ? [savedReview] : [])
+    }
+    if (u.includes('/rest/v1/users?select=id,username,is_verified,is_kyc_verified,trust_score,review_count&id=eq.' + USER_B)) {
+      return jsonResp([{
+        id: USER_B, username: 'SellerB', is_verified: true, is_kyc_verified: true,
+        trust_score: '4.50', review_count: 2,
+      }])
+    }
+    throw new Error('Unexpected: ' + method + ' ' + u)
+  }
+
+  // Non-participant blocked (403)
+  const denied = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/escrow/' + ESCROW_1 + '/reviews', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + tokOutsider, 'content-type': 'application/json' },
+      body: JSON.stringify({ rating: 5, comment: 'Nice' }),
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(denied.status, 403)
+
+  // Buyer submits valid review -> 201 + trust_score updated to 4.50
+  const okRes = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/escrow/' + ESCROW_1 + '/reviews', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + tokBuyer, 'content-type': 'application/json' },
+      body: JSON.stringify({ rating: 5, comment: 'Fast shipping!' }),
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(okRes.status, 201)
+  const okData = await okRes.json()
+  assert.equal(okData.review.reviewerRole, 'buyer')
+  assert.equal(okData.trustScore, 4.5)
+  assert.equal(okData.reviewCount, 2)
+  assert.equal(patchedUser.trust_score, '4.50')
+  assert.equal(patchedUser.review_count, 2)
+
+  // Duplicate review rejected (409)
+  const dupRes = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/escrow/' + ESCROW_1 + '/reviews', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + tokBuyer, 'content-type': 'application/json' },
+      body: JSON.stringify({ rating: 5, comment: 'Again' }),
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(dupRes.status, 409)
+
+  // GET /api/users/:id/reviews returns reviews + verified Pioneer badge summary
+  const listRes = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/users/' + USER_B + '/reviews'),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(listRes.status, 200)
+  const listData = await listRes.json()
+  assert.equal(listData.reviews.length, 1)
+  assert.equal(listData.summary.verifiedPioneer, true)
+  assert.equal(listData.summary.trustScore, 4.5)
+})
+
+test('Feature 2: Saved searches CRUD & price-drop history + watchlist notifications on listing PATCH', async () => {
+  const tokSeller = await makeToken(USER_A)
+  const tokBuyer = await makeToken(USER_B)
+  let priceHistoryInserted = null
+  let notificationsInserted = null
+  let createdSearch = null
+
+  const mockFetch = async (url, opts = {}) => {
+    const u = String(url)
+    const method = (opts.method || 'GET').toUpperCase()
+    if (u.includes('/rest/v1/users?select=*&id=eq.' + USER_A)) {
+      return jsonResp([{ id: USER_A, username: 'SellerA', role: 'user', is_suspended: false }])
+    }
+    if (u.includes('/rest/v1/users?select=*&id=eq.' + USER_B)) {
+      return jsonResp([{ id: USER_B, username: 'BuyerB', role: 'user', is_suspended: false }])
+    }
+    if (u.endsWith('/rest/v1/saved_searches') && method === 'POST') {
+      createdSearch = { id: SEARCH_1, ...JSON.parse(opts.body) }
+      return jsonResp([createdSearch], 201)
+    }
+    if (u.includes('/rest/v1/saved_searches?select=*&user_id=eq.' + USER_B)) {
+      return jsonResp(createdSearch ? [createdSearch] : [])
+    }
+    if (u.includes('/rest/v1/saved_searches?select=id,user_id&id=eq.' + SEARCH_1)) {
+      return jsonResp(createdSearch ? [{ id: SEARCH_1, user_id: USER_B }] : [])
+    }
+    if (u.includes('/rest/v1/saved_searches?id=eq.' + SEARCH_1) && method === 'DELETE') {
+      createdSearch = null
+      return jsonResp([])
+    }
+    if (u.includes('/rest/v1/listings?select=*&id=eq.' + LISTING_1)) {
+      return jsonResp([{
+        id: LISTING_1, seller_id: USER_A, title: 'Pi Hardware Node', description: 'Mint condition',
+        price_in_pi: '100.0000', category: 'Electronics', status: 'active',
+      }])
+    }
+    if (u.includes('/rest/v1/listings?id=eq.' + LISTING_1) && method === 'PATCH') {
+      const body = JSON.parse(opts.body)
+      return jsonResp([{
+        id: LISTING_1, seller_id: USER_A, title: 'Pi Hardware Node', description: 'Mint condition',
+        price_in_pi: body.price_in_pi, category: 'Electronics', status: 'active',
+      }])
+    }
+    if (u.endsWith('/rest/v1/listing_price_history') && method === 'POST') {
+      priceHistoryInserted = JSON.parse(opts.body)
+      return jsonResp([priceHistoryInserted], 201)
+    }
+    if (u.includes('/rest/v1/favorites?select=user_id&listing_id=eq.' + LISTING_1)) {
+      return jsonResp([{ user_id: USER_B }])
+    }
+    if (u.includes('/rest/v1/saved_searches?select=id,user_id,query,category,max_price_pi&notify_enabled=eq.true')) {
+      return jsonResp([
+        { id: SEARCH_1, user_id: USER_OUTSIDER, query: 'hardware', category: 'Electronics', max_price_pi: '80.0000' },
+        { id: '99999999-9999-4999-8999-999999999998', user_id: USER_B, query: 'hardware', category: 'Electronics', max_price_pi: '90.0000' },
+      ])
+    }
+    if (u.endsWith('/rest/v1/notifications') && method === 'POST') {
+      notificationsInserted = JSON.parse(opts.body)
+      return jsonResp(notificationsInserted, 201)
+    }
+    throw new Error('Unexpected: ' + method + ' ' + u)
+  }
+
+  // Create saved search
+  const postRes = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/saved-searches', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + tokBuyer, 'content-type': 'application/json' },
+      body: JSON.stringify({ query: 'hardware', category: 'Electronics', maxPricePi: 90 }),
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(postRes.status, 201)
+  const postJson = await postRes.json()
+  assert.equal(postJson.savedSearch.maxPricePi, 90)
+
+  // Seller drops price from 100 -> 75 Pi
+  const patchRes = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/listings/' + LISTING_1, {
+      method: 'PATCH',
+      headers: { authorization: 'Bearer ' + tokSeller, 'content-type': 'application/json' },
+      body: JSON.stringify({ priceInPi: 75 }),
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(patchRes.status, 200)
+  const patchJson = await patchRes.json()
+  assert.equal(patchJson.priceDropped, true)
+  assert.equal(patchJson.notificationsSent, 2) // deduplicated USER_B + USER_OUTSIDER
+  assert.equal(priceHistoryInserted.old_price_pi, '100.0000')
+  assert.equal(priceHistoryInserted.new_price_pi, '75.0000')
+  assert.equal(notificationsInserted.length, 2)
+  assert.equal(notificationsInserted[0].type, 'price_drop')
+
+  // Delete saved search
+  const delRes = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/saved-searches/' + SEARCH_1, {
+      method: 'DELETE',
+      headers: { authorization: 'Bearer ' + tokBuyer },
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(delRes.status, 200)
+})
+
+test('Feature 3: Listing view tracking, recently viewed & personalized discovery (signed-in & fallback)', async () => {
+  const tokA = await makeToken(USER_A)
+  let viewRecorded = null
+  let recentlyViewedUpserted = null
+
+  const mockFetch = async (url, opts = {}) => {
+    const u = String(url)
+    const method = (opts.method || 'GET').toUpperCase()
+    if (u.includes('/rest/v1/users?select=*&id=eq.' + USER_A)) {
+      return jsonResp([{ id: USER_A, username: 'BuyerA', role: 'user', is_suspended: false }])
+    }
+    if (u.includes('/rest/v1/listings?select=id,status&id=eq.' + LISTING_1)) {
+      return jsonResp([{ id: LISTING_1, status: 'active' }])
+    }
+    if (u.endsWith('/rest/v1/listing_views') && method === 'POST') {
+      viewRecorded = JSON.parse(opts.body)
+      return jsonResp([viewRecorded], 201)
+    }
+    if (u.includes('/rest/v1/recently_viewed?on_conflict=user_id,listing_id') && method === 'POST') {
+      recentlyViewedUpserted = JSON.parse(opts.body)
+      return jsonResp([recentlyViewedUpserted], 201)
+    }
+    if (u.includes('/rest/v1/recently_viewed?select=listing_id,viewed_at,listings(*)')) {
+      return jsonResp([{
+        listing_id: LISTING_1,
+        viewed_at: '2026-12-19T08:00:00Z',
+        listings: { id: LISTING_1, seller_id: USER_B, title: 'Pi Mug', price_in_pi: '5.0000', category: 'Home', status: 'active' },
+      }])
+    }
+    if (u.includes('/rest/v1/favorites?select=listing_id,listings(category)')) {
+      return jsonResp([{ listing_id: LISTING_1, listings: { category: 'Electronics' } }])
+    }
+    if (u.includes('/rest/v1/saved_searches?select=category')) {
+      return jsonResp([{ category: 'Electronics' }])
+    }
+    if (u.includes('/rest/v1/listings?select=*&deleted_at=is.null&status=eq.active')) {
+      return jsonResp([
+        { id: LISTING_1, seller_id: USER_B, title: 'Pi Mug', price_in_pi: '5.0000', category: 'Home', status: 'active' },
+        { id: '33333333-3333-4333-8333-333333333334', seller_id: USER_B, title: 'Pi Node', price_in_pi: '50.0000', category: 'Electronics', status: 'active' },
+      ])
+    }
+    throw new Error('Unexpected: ' + method + ' ' + u)
+  }
+
+  // Record view while signed in
+  const vRes = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/listings/' + LISTING_1 + '/view', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + tokA },
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(vRes.status, 200)
+  assert.equal(viewRecorded.listing_id, LISTING_1)
+  assert.equal(recentlyViewedUpserted.user_id, USER_A)
+
+  // Signed-in personalized discovery ranks Electronics first (favorite=3 + saved_search=2)
+  const pRes = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/discovery/personalized', {
+      headers: { authorization: 'Bearer ' + tokA },
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(pRes.status, 200)
+  const pData = await pRes.json()
+  assert.equal(pData.personalized, true)
+  assert.equal(pData.topCategories[0], 'Electronics')
+  assert.equal(pData.recentlyViewed.length, 1)
+
+  // Signed-out graceful fallback
+  const anonRes = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/discovery/personalized'),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(anonRes.status, 200)
+  const anonData = await anonRes.json()
+  assert.equal(anonData.personalized, false)
+  assert.equal(anonData.recentlyViewed.length, 0)
+  assert.ok(anonData.categoryRows.length > 0)
+})
+
+test('Feature 4: Seller photo delivery proof & buyer confirmation before escrow release', async () => {
+  const tokBuyer = await makeToken(USER_A)
+  const tokSeller = await makeToken(USER_B)
+  let escrowState = {
+    id: ESCROW_1, listing_id: LISTING_1, buyer_id: USER_A, seller_id: USER_B,
+    amount_pi: '30.0000', platform_fee_pi: '0.6000', status: 'shipped', release_type: 'shipping',
+    delivery_proof_urls: [],
+  }
+
+  const mockFetch = async (url, opts = {}) => {
+    const u = String(url)
+    const method = (opts.method || 'GET').toUpperCase()
+    if (u.includes('/rest/v1/users?select=*&id=eq.' + USER_A)) return jsonResp([{ id: USER_A, username: 'BuyerA', role: 'user', is_suspended: false }])
+    if (u.includes('/rest/v1/users?select=*&id=eq.' + USER_B)) return jsonResp([{ id: USER_B, username: 'SellerB', role: 'user', is_suspended: false }])
+    if (u.includes('/rest/v1/escrow_transactions?select=*&id=eq.' + ESCROW_1)) return jsonResp([escrowState])
+    if (u.includes('/rest/v1/escrow_transactions?id=eq.' + ESCROW_1) && method === 'PATCH') {
+      escrowState = { ...escrowState, ...JSON.parse(opts.body) }
+      return jsonResp([escrowState])
+    }
+    if (u.endsWith('/rest/v1/notifications') && method === 'POST') return jsonResp([], 201)
+    throw new Error('Unexpected: ' + method + ' ' + u)
+  }
+
+  // Buyer cannot submit delivery proof (403)
+  const buyerProof = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/orders/' + ESCROW_1 + '/delivery-proof', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + tokBuyer, 'content-type': 'application/json' },
+      body: JSON.stringify({ proofUrls: ['https://cdn.example.com/proof1.jpg'] }),
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(buyerProof.status, 403)
+
+  // Seller invalid URL rejected (400)
+  const badProof = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/orders/' + ESCROW_1 + '/delivery-proof', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + tokSeller, 'content-type': 'application/json' },
+      body: JSON.stringify({ proofUrls: ['javascript:alert(1)'] }),
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(badProof.status, 400)
+
+  // Seller submits valid photo proof -> status becomes delivered
+  const okProof = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/orders/' + ESCROW_1 + '/delivery-proof', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + tokSeller, 'content-type': 'application/json' },
+      body: JSON.stringify({ proofUrls: ['https://cdn.example.com/proof1.jpg'], note: 'Left at front porch' }),
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(okProof.status, 200)
+  const okProofJson = await okProof.json()
+  assert.equal(okProofJson.escrow.status, 'delivered')
+  assert.deepEqual(okProofJson.escrow.deliveryProofUrls, ['https://cdn.example.com/proof1.jpg'])
+
+  // Buyer confirm with confirmed: false rejected (400)
+  const unconfirmed = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/orders/' + ESCROW_1 + '/confirm', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + tokBuyer, 'content-type': 'application/json' },
+      body: JSON.stringify({ confirmed: false }),
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(unconfirmed.status, 400)
+
+  // Buyer confirms -> released with buyerConfirmedAt & releasedAt
+  const released = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/orders/' + ESCROW_1 + '/confirm', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + tokBuyer, 'content-type': 'application/json' },
+      body: JSON.stringify({ confirmed: true }),
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(released.status, 200)
+  const relJson = await released.json()
+  assert.equal(relJson.escrow.status, 'released')
+  assert.ok(relJson.escrow.buyerConfirmedAt)
+  assert.ok(relJson.escrow.releasedAt)
+})
+
+test('Feature 5: Buyer-seller messaging tied to listing/escrow with strict participant-only access & notifications', async () => {
+  const tokBuyer = await makeToken(USER_A)
+  const tokOutsider = await makeToken(USER_OUTSIDER)
+  let notifCreated = null
+  const convRow = {
+    id: CONV_1, participant_a: USER_A, participant_b: USER_B,
+    listing_id: LISTING_1, escrow_id: ESCROW_1, last_message: 'Hi!',
+  }
+
+  const mockFetch = async (url, opts = {}) => {
+    const u = String(url)
+    const method = (opts.method || 'GET').toUpperCase()
+    if (u.includes('/rest/v1/users?select=*&id=eq.' + USER_A)) return jsonResp([{ id: USER_A, username: 'BuyerA', role: 'user', is_suspended: false }])
+    if (u.includes('/rest/v1/users?select=*&id=eq.' + USER_OUTSIDER)) return jsonResp([{ id: USER_OUTSIDER, username: 'Outsider', role: 'user', is_suspended: false }])
+    if (u.includes('/rest/v1/escrow_transactions?select=id,buyer_id,seller_id,listing_id&id=eq.' + ESCROW_1)) {
+      return jsonResp([{ id: ESCROW_1, buyer_id: USER_A, seller_id: USER_B, listing_id: LISTING_1 }])
+    }
+    if (u.includes('/rest/v1/conversations?select=*&participant_a=eq.')) return jsonResp([])
+    if (u.endsWith('/rest/v1/conversations') && method === 'POST') return jsonResp([convRow], 201)
+    if (u.includes('/rest/v1/conversations?select=*&id=eq.' + CONV_1)) return jsonResp([convRow])
+    if (u.endsWith('/rest/v1/messages') && method === 'POST') {
+      return jsonResp([{ id: 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', ...JSON.parse(opts.body) }], 201)
+    }
+    if (u.endsWith('/rest/v1/notifications') && method === 'POST') {
+      notifCreated = JSON.parse(opts.body)
+      return jsonResp([notifCreated], 201)
+    }
+    throw new Error('Unexpected: ' + method + ' ' + u)
+  }
+
+  const postConv = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/conversations', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + tokBuyer, 'content-type': 'application/json' },
+      body: JSON.stringify({ recipientId: USER_B, escrowId: ESCROW_1, content: 'When will it ship?' }),
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(postConv.status, 201)
+  const convData = await postConv.json()
+  assert.equal(convData.conversation.escrowId, ESCROW_1)
+  assert.equal(convData.conversation.listingId, LISTING_1)
+  assert.equal(notifCreated.type, 'new_message')
+  assert.equal(notifCreated.user_id, USER_B)
+
+  // Outsider blocked from reading messages (403)
+  const outsiderRead = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/conversations/' + CONV_1 + '/messages', {
+      headers: { authorization: 'Bearer ' + tokOutsider },
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(outsiderRead.status, 403)
+})
+
+test('Feature 6: Shareable listing card returns Pi Fireside text & OG metadata', async () => {
+  const mockFetch = async (url) => {
+    const u = String(url)
+    if (u.includes('/rest/v1/listings?select=*&id=eq.' + LISTING_1)) {
+      return jsonResp([{
+        id: LISTING_1, seller_id: USER_B, title: 'Vintage Pi Hoodie',
+        description: 'Limited edition Pioneer hoodie', price_in_pi: '15.5000',
+        category: 'Apparel', status: 'active', images: ['https://cdn.example.com/hoodie.png'],
+      }])
+    }
+    if (u.includes('/rest/v1/users?select=id,username,is_verified,is_kyc_verified&id=eq.' + USER_B)) {
+      return jsonResp([{ id: USER_B, username: 'PiMaker', is_verified: true, is_kyc_verified: false }])
+    }
+    throw new Error('Unexpected: ' + u)
+  }
+
+  const res = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/listings/' + LISTING_1 + '/share-card'),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(res.status, 200)
+  const data = await res.json()
+  assert.equal(data.shareCard.sellerUsername, 'PiMaker')
+  assert.equal(data.shareCard.isVerifiedSeller, true)
+  assert.equal(data.shareCard.canonicalUrl, 'https://pibazaar-j7v.pages.dev/products/' + LISTING_1)
+  assert.ok(data.shareCard.firesideText.includes('#PiFireside'))
+  assert.equal(data.shareCard.ogMeta.image, 'https://cdn.example.com/hoodie.png')
+})
+
+test('Feature 7: Seller analytics computes views, saves, conversion rate & exact Pi revenue/payout', async () => {
+  const tokSeller = await makeToken(USER_B)
+  const mockFetch = async (url) => {
+    const u = String(url)
+    if (u.includes('/rest/v1/users?select=*&id=eq.' + USER_B)) return jsonResp([{ id: USER_B, username: 'SellerB', role: 'user', is_suspended: false }])
+    if (u.includes('/rest/v1/listings?select=id,title,category,status,price_in_pi')) {
+      return jsonResp([{ id: LISTING_1, title: 'Pi Node', category: 'Electronics', status: 'active', price_in_pi: '12.3450' }])
+    }
+    if (u.includes('/rest/v1/escrow_transactions?select=id,listing_id,amount_pi,platform_fee_pi,status')) {
+      return jsonResp([
+        { id: ESCROW_1, listing_id: LISTING_1, amount_pi: '12.3450', status: 'released' },
+        { id: '44444444-4444-4444-8444-444444444445', listing_id: LISTING_1, amount_pi: '7.6550', status: 'completed' },
+        { id: '44444444-4444-4444-8444-444444444446', listing_id: LISTING_1, amount_pi: '10.0000', status: 'cancelled' },
+      ])
+    }
+    if (u.includes('/rest/v1/listing_views?select=listing_id')) {
+      return jsonResp(Array.from({ length: 8 }, () => ({ listing_id: LISTING_1 })))
+    }
+    if (u.includes('/rest/v1/favorites?select=listing_id')) {
+      return jsonResp([{ listing_id: LISTING_1 }, { listing_id: LISTING_1 }, { listing_id: LISTING_1 }])
+    }
+    throw new Error('Unexpected: ' + u)
+  }
+
+  const res = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/seller/analytics', {
+      headers: { authorization: 'Bearer ' + tokSeller },
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(res.status, 200)
+  const data = await res.json()
+  assert.equal(data.totalViews, 8)
+  assert.equal(data.totalSaves, 3)
+  assert.equal(data.totalOrders, 2) // excludes cancelled
+  assert.equal(data.completedOrders, 2)
+  assert.equal(data.conversionRate, 0.25) // 2 / 8
+  assert.equal(data.totalRevenuePi, '20.0000')
+  assert.equal(data.platformFeesPi, '0.4000')
+  assert.equal(data.netPayoutPi, '19.6000')
+  assert.equal(data.listings.length, 1)
+})
+
+test('Feature 8: Structured disputes center — open, evidence upload, timeline, and admin-only resolve', async () => {
+  const tokBuyer = await makeToken(USER_A)
+  const tokAdmin = await makeToken(USER_ADMIN, 'admin')
+  let disputeRow = null
+  const evidenceRows = []
+  const timelineRows = []
+
+  const mockFetch = async (url, opts = {}) => {
+    const u = String(url)
+    const method = (opts.method || 'GET').toUpperCase()
+    if (u.includes('/rest/v1/users?select=*&id=eq.' + USER_A)) return jsonResp([{ id: USER_A, username: 'BuyerA', role: 'user', is_suspended: false }])
+    if (u.includes('/rest/v1/users?select=*&id=eq.' + USER_ADMIN)) return jsonResp([{ id: USER_ADMIN, username: 'ModAdmin', role: 'admin', is_suspended: false }])
+    if (u.includes('/rest/v1/escrow_transactions?select=*&id=eq.' + ESCROW_1) || u.includes('/rest/v1/escrow_transactions?select=id,buyer_id,seller_id&id=eq.' + ESCROW_1)) {
+      return jsonResp([{ id: ESCROW_1, listing_id: LISTING_1, buyer_id: USER_A, seller_id: USER_B, status: 'delivered' }])
+    }
+    if (u.includes('/rest/v1/escrow_transactions?id=eq.' + ESCROW_1) && method === 'PATCH') return jsonResp([])
+    if (u.includes('/rest/v1/disputes?select=id&escrow_id=eq.' + ESCROW_1)) return jsonResp(disputeRow ? [{ id: disputeRow.id }] : [])
+    if (u.endsWith('/rest/v1/disputes') && method === 'POST') {
+      disputeRow = { id: DISPUTE_1, ...JSON.parse(opts.body) }
+      return jsonResp([disputeRow], 201)
+    }
+    if (u.includes('/rest/v1/disputes?select=*&id=eq.' + DISPUTE_1)) return jsonResp(disputeRow ? [disputeRow] : [])
+    if (u.includes('/rest/v1/disputes?id=eq.' + DISPUTE_1) && method === 'PATCH') {
+      disputeRow = { ...disputeRow, ...JSON.parse(opts.body) }
+      return jsonResp([disputeRow])
+    }
+    if (u.endsWith('/rest/v1/dispute_evidence') && method === 'POST') {
+      const ev = { id: 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', ...JSON.parse(opts.body) }
+      evidenceRows.push(ev)
+      return jsonResp([ev], 201)
+    }
+    if (u.includes('/rest/v1/dispute_evidence?select=*&dispute_id=eq.' + DISPUTE_1)) return jsonResp(evidenceRows)
+    if (u.endsWith('/rest/v1/dispute_timeline_events') && method === 'POST') {
+      const ev = { id: 'dddddddd-dddd-4ddd-8ddd-ddddddddddd' + timelineRows.length, ...JSON.parse(opts.body) }
+      timelineRows.push(ev)
+      return jsonResp([ev], 201)
+    }
+    if (u.includes('/rest/v1/dispute_timeline_events?select=*&dispute_id=eq.' + DISPUTE_1)) return jsonResp(timelineRows)
+    if (u.endsWith('/rest/v1/notifications') && method === 'POST') return jsonResp([], 201)
+    throw new Error('Unexpected: ' + method + ' ' + u)
+  }
+
+  // Open dispute
+  const openRes = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/disputes', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + tokBuyer, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        escrowId: ESCROW_1,
+        reasonCode: 'damaged_in_transit',
+        description: 'Package arrived crushed and item screen is cracked.',
+      }),
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(openRes.status, 201)
+  const openJson = await openRes.json()
+  assert.equal(openJson.dispute.status, 'open')
+  assert.equal(openJson.timeline.length, 1)
+
+  // Upload evidence
+  const evRes = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/disputes/' + DISPUTE_1 + '/evidence', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + tokBuyer, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        evidenceType: 'photo',
+        fileUrl: 'https://cdn.example.com/damaged-box.jpg',
+        caption: 'Crushed corner of shipping box',
+      }),
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(evRes.status, 201)
+
+  // Non-admin resolve blocked (403)
+  const nonAdminResolve = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/disputes/' + DISPUTE_1 + '/resolve', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + tokBuyer, 'content-type': 'application/json' },
+      body: JSON.stringify({ resolution: 'resolved_buyer', resolutionNote: 'Refund me' }),
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(nonAdminResolve.status, 403)
+
+  // Admin resolves dispute -> 200
+  const adminResolve = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/disputes/' + DISPUTE_1 + '/resolve', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + tokAdmin, 'content-type': 'application/json' },
+      body: JSON.stringify({ resolution: 'resolved_buyer', resolutionNote: 'Photo evidence confirms transit damage; refunded buyer.' }),
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(adminResolve.status, 200)
+  const resJson = await adminResolve.json()
+  assert.equal(resJson.dispute.status, 'resolved_buyer')
+
+  // GET /api/disputes/:id returns evidence + ordered timeline (3 events)
+  const detailRes = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/disputes/' + DISPUTE_1, {
+      headers: { authorization: 'Bearer ' + tokBuyer },
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(detailRes.status, 200)
+  const detailJson = await detailRes.json()
+  assert.equal(detailJson.evidence.length, 1)
+  assert.equal(detailJson.timeline.length, 3)
+  assert.deepEqual(
+    detailJson.timeline.map((e) => e.eventType),
+    ['dispute_opened', 'evidence_submitted', 'dispute_resolved'],
+  )
+})
