@@ -39,7 +39,7 @@ export default function RadiusSlider({ value, onChange }: Props) {
         </span>
         <span
           className="text-sm font-bold px-2 py-1 rounded-lg"
-          style={{ backgroundColor: 'var(--color-gold)', color: '#000' }}
+          style={{ backgroundColor: 'var(--color-gold)', color: '#FFFFFF' }}
         >
           {localValue} km
         </span>

@@ -364,7 +364,7 @@ function FeedContent({ initialListings = [] }: HomeFeedProps) {
             <button
               onClick={retry}
               className="px-6 py-3 rounded-xl font-semibold text-sm transition-all active:scale-95"
-              style={{ backgroundColor: 'var(--color-gold)', color: '#000' }}
+              style={{ backgroundColor: 'var(--color-gold)', color: '#FFFFFF' }}
             >
               Try Again
             </button>
@@ -387,7 +387,7 @@ function FeedContent({ initialListings = [] }: HomeFeedProps) {
               <button
                 onClick={() => setFilters({ query: '', condition: '', priceMin: '', priceMax: '' })}
                 className="mt-3 px-5 py-2 rounded-xl text-sm font-semibold"
-                style={{ backgroundColor: 'var(--color-gold)', color: '#000' }}
+                style={{ backgroundColor: 'var(--color-gold)', color: '#FFFFFF' }}
               >
                 Clear Filters
               </button>

@@ -76,7 +76,7 @@ export default function Modal({
               onClose()
             }}
             className="px-4 py-2 rounded-lg text-sm font-medium"
-            style={{ backgroundColor: 'var(--color-gold)', color: '#000' }}
+            style={{ backgroundColor: 'var(--color-gold)', color: '#FFFFFF' }}
           >
             {variant === 'confirm' ? 'Confirm' : 'OK'}
           </button>

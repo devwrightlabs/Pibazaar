@@ -121,7 +121,7 @@ export default function MapModal({ open, onClose, title = 'Choose a location' }:
           onClick={handleLocateMe}
           disabled={locate.status === 'locating'}
           className="inline-flex items-center gap-2 rounded-xl px-4 font-semibold text-sm shrink-0 transition-all active:scale-95 disabled:opacity-60"
-          style={{ minHeight: 44, backgroundColor: 'var(--color-gold)', color: '#000' }}
+          style={{ minHeight: 44, backgroundColor: 'var(--color-gold)', color: '#FFFFFF' }}
         >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <circle cx="12" cy="12" r="3" />

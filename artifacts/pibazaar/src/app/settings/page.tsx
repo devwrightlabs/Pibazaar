@@ -330,7 +330,7 @@ function SettingsInner(props: InnerProps) {
       {toast && (
         <div
           className="fixed bottom-28 left-1/2 -translate-x-1/2 px-6 py-3 rounded-2xl font-semibold text-sm shadow-xl z-50"
-          style={{ backgroundColor: 'var(--color-gold)', color: '#000' }}
+          style={{ backgroundColor: 'var(--color-gold)', color: '#FFFFFF' }}
         >
           ✓ Settings saved!
         </div>

@@ -112,7 +112,7 @@ function SavedContent() {
         </p>
         <Link
           href="/login"
-          className="px-6 py-3 rounded-xl font-semibold text-sm text-black transition-all active:scale-95"
+          className="px-6 py-3 rounded-xl font-semibold text-sm text-white transition-all active:scale-95"
           style={{ backgroundColor: 'var(--color-gold)' }}
         >
           Sign in with Pi
@@ -152,7 +152,7 @@ function SavedContent() {
         </p>
         <Link
           href="/marketplace"
-          className="px-6 py-3 rounded-xl font-semibold text-sm text-black transition-all active:scale-95"
+          className="px-6 py-3 rounded-xl font-semibold text-sm text-white transition-all active:scale-95"
           style={{ backgroundColor: 'var(--color-gold)' }}
         >
           Browse Marketplace

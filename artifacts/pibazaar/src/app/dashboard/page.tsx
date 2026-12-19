@@ -218,7 +218,7 @@ export default function DashboardPage() {
 
   if (!isAuthenticated || !user) {
     return (
-      <main className="min-h-screen flex items-center justify-center px-6" style={{ backgroundColor: 'var(--color-bg)' }}>
+      <main className="min-h-screen flex flex-col items-center justify-center px-6 pb-24" style={{ backgroundColor: 'var(--color-bg)' }}>
         <Empty>
           <EmptyHeader>
             <EmptyMedia>🔒</EmptyMedia>
@@ -229,6 +229,11 @@ export default function DashboardPage() {
             Log In
           </Button>
         </Empty>
+        <div className="mt-6 flex flex-wrap justify-center gap-2">
+          <Link href="/saved" className="inline-flex items-center h-10 px-4 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold">Saved</Link>
+          <Link href="/saved-searches" className="inline-flex items-center h-10 px-4 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold">Saved searches</Link>
+          <Link href="/settings" className="inline-flex items-center h-10 px-4 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold">Settings</Link>
+        </div>
       </main>
     )
   }
@@ -240,6 +245,13 @@ export default function DashboardPage() {
   return (
     <main className="min-h-screen pb-24" style={{ backgroundColor: 'var(--color-bg)' }}>
       <div className="px-4 pt-6 max-w-2xl mx-auto space-y-5">
+
+        <nav className="flex flex-wrap gap-2" aria-label="Saved and settings">
+          <Link href="/saved" className="inline-flex items-center h-10 px-4 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold">Saved</Link>
+          <Link href="/saved-searches" className="inline-flex items-center h-10 px-4 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold">Saved searches</Link>
+          <Link href="/settings" className="inline-flex items-center h-10 px-4 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold">Settings</Link>
+        </nav>
+
         {/* Header */}
         <div className="flex items-center gap-4">
           <div
@@ -296,7 +308,7 @@ export default function DashboardPage() {
               className="px-5 py-2 rounded-full text-sm font-medium transition-all"
               style={{
                 backgroundColor: tab === t.key ? 'var(--color-gold)' : 'var(--color-card-bg)',
-                color: tab === t.key ? '#000' : 'var(--color-text)',
+                color: tab === t.key ? '#FFFFFF' : 'var(--color-text)',
               }}
             >
               {t.label}

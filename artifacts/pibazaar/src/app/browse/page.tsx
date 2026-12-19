@@ -86,7 +86,7 @@ function BrowseContent() {
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
           placeholder="Search listings…"
-          className="w-full px-4 py-3 rounded-xl text-sm outline-none mb-4 bg-card text-foreground border border-border focus:border-primary"
+          className="w-full px-4 py-3 rounded-xl text-sm outline-none mb-4 bg-[#FFFFFF] text-[#182026] placeholder:text-[#5A6570] border border-[#E2D7C5] focus:border-[#0F6B73]"
         />
 
         {/* Category pills */}

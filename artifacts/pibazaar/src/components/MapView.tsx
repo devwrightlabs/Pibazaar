@@ -200,7 +200,7 @@ export default function MapView() {
         <button
           onClick={() => setMapError(null)}
           className="px-4 py-2 rounded-lg font-medium text-sm"
-          style={{ backgroundColor: 'var(--color-gold)', color: '#000' }}
+          style={{ backgroundColor: 'var(--color-gold)', color: '#FFFFFF' }}
         >
           Retry
         </button>
@@ -230,7 +230,7 @@ export default function MapView() {
             <button
               onClick={() => window.location.reload()}
               className="px-4 py-2 rounded-lg font-medium text-sm"
-              style={{ backgroundColor: 'var(--color-gold)', color: '#000' }}
+              style={{ backgroundColor: 'var(--color-gold)', color: '#FFFFFF' }}
             >
               Reload Page
             </button>

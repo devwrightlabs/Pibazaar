@@ -53,7 +53,7 @@ export default function Navbar() {
         </div>
 
         {/* Auth area */}
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5">
           <NotificationBell />
           {isLoading ? (
             <Skeleton shape="line" className="h-9 w-28 rounded-xl" />
@@ -71,7 +71,7 @@ export default function Navbar() {
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <span className="font-bold text-black text-xs">
+                  <span className="font-bold text-white text-xs">
                     {(currentUser.username ?? 'P').charAt(0).toUpperCase()}
                   </span>
                 )}

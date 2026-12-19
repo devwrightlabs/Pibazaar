@@ -92,7 +92,7 @@ function FeedContent({ initialListings = [] }: MarketplaceFeedProps) {
             </p>
             <button
               onClick={retry}
-              className="px-6 py-3 rounded-xl font-semibold text-sm transition-all active:scale-95 bg-gold text-black"
+              className="px-6 py-3 rounded-xl font-semibold text-sm transition-all active:scale-95 bg-gold text-white"
             >
               Try Again
             </button>

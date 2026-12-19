@@ -95,7 +95,7 @@ export default function PiPayButton({
       className="w-full py-4 rounded-xl font-bold text-lg flex items-center justify-center gap-3 transition-opacity"
       style={{
         backgroundColor: 'var(--color-gold)',
-        color: '#000',
+        color: '#FFFFFF',
         fontFamily: 'Sora, sans-serif',
         opacity: processing || disabled ? 0.7 : 1,
       }}

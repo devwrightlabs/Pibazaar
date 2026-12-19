@@ -79,10 +79,8 @@ const LEFT_ITEMS: NavItem[] = [
 ]
 
 const RIGHT_ITEMS: NavItem[] = [
-  { href: '/saved', label: 'Saved', Icon: HeartIcon },
   { href: '/orders', label: 'Orders', Icon: OrdersIcon, badgeCount: 0 },
   { href: '/dashboard', label: 'Dash', Icon: DashboardIcon },
-  { href: '/settings', label: 'Settings', Icon: SettingsIcon },
 ]
 
 /* ─── Component ───────────────────────────────────────────────────────── */

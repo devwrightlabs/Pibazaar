@@ -7,7 +7,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variantStyles: Record<NonNullable<ButtonProps['variant']>, string> = {
-  default: 'bg-gold text-black hover:opacity-90',
+  default: 'bg-gold text-white hover:opacity-90',
   outline: 'border border-gold text-gold bg-transparent hover:bg-gold/10',
   ghost: 'text-text-sub hover:bg-control-bg',
   icon: 'text-text-sub hover:bg-control-bg p-2',

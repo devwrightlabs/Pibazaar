@@ -302,7 +302,7 @@ export default function MainSidebar({ open, onClose }: MainSidebarProps) {
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <span className="font-bold text-xl text-black">{initials}</span>
+                      <span className="font-bold text-xl text-white">{initials}</span>
                     )}
                   </div>
                   <div className="flex flex-col min-w-0">

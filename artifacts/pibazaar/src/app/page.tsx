@@ -107,7 +107,7 @@ export default function HomePage() {
                 onClick={() => void handleLogin()}
                 disabled={loggingIn}
                 className="w-full py-3 rounded-2xl font-bold text-base transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2"
-                style={{ backgroundColor: 'var(--color-gold)', color: '#000' }}
+                style={{ backgroundColor: 'var(--color-gold)', color: '#FFFFFF' }}
               >
                 <span aria-hidden="true">π</span>
                 <span>{loggingIn ? 'Connecting…' : 'Login with Pi'}</span>
@@ -155,7 +155,7 @@ export default function HomePage() {
                   className="w-10 h-10 rounded-full flex items-center justify-center transition-all active:scale-90"
                   style={{ backgroundColor: 'var(--color-gold)' }}
                 >
-                  <span className="font-bold text-black text-sm">
+                  <span className="font-bold text-white text-sm">
                     {(currentUser.username ?? 'P').charAt(0).toUpperCase()}
                   </span>
                 </button>

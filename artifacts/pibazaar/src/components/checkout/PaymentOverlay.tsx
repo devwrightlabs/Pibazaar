@@ -227,7 +227,7 @@ export default function PaymentOverlay({
               className="w-full rounded-xl font-bold text-lg flex items-center justify-center gap-3 transition-opacity"
               style={{
                 backgroundColor: 'var(--color-gold)',
-                color: '#000',
+                color: '#FFFFFF',
                 minHeight: '44px',
                 padding: '12px 16px',
               }}
@@ -242,7 +242,7 @@ export default function PaymentOverlay({
               className="w-full rounded-xl font-bold text-lg flex items-center justify-center gap-3 transition-opacity"
               style={{
                 backgroundColor: 'var(--color-gold)',
-                color: '#000',
+                color: '#FFFFFF',
                 minHeight: '44px',
                 padding: '12px 16px',
               }}

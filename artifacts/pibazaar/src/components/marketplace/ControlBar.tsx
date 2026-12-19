@@ -174,8 +174,9 @@ export default function ControlBar({
               aria-label="Sort listings"
               className="text-xs font-semibold rounded-lg px-2 py-1.5 border border-border appearance-none cursor-pointer focus:outline-none focus:ring-1 focus:ring-gold"
               style={{
-                backgroundColor: 'var(--color-surface, #1A1A24)',
-                color: 'var(--color-gold, #F0C040)',
+                backgroundColor: '#FFFFFF',
+                color: '#0F6B73',
+                borderColor: '#E2D7C5',
               }}
             >
               {SORT_OPTIONS.map((o) => (
@@ -201,8 +202,8 @@ export default function ControlBar({
       {onSearch && (
         <div className="px-4 pb-2">
           <div
-            className="flex items-center gap-2 rounded-xl px-3 py-2 border border-border"
-            style={{ backgroundColor: 'var(--color-surface, #1A1A24)' }}
+            className="flex items-center gap-2 rounded-xl px-3 py-2 border"
+            style={{ backgroundColor: '#FFFFFF', borderColor: '#E2D7C5' }}
           >
             <span className="text-text-sub shrink-0">
               <SearchIcon />
@@ -213,7 +214,7 @@ export default function ControlBar({
               defaultValue={searchQuery}
               onChange={handleSearchChange}
               aria-label="Search listings"
-              className="flex-1 bg-transparent text-sm text-text-primary placeholder:text-text-sub focus:outline-none min-w-0"
+              className="flex-1 bg-transparent text-sm text-[#182026] placeholder:text-[#5A6570] focus:outline-none min-w-0"
             />
             {searchQuery && (
               <button

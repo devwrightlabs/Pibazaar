@@ -57,7 +57,7 @@ export default function ProductCard({ item, layout = 'grid' }: ProductCardProps)
 
           {/* Boosted badge */}
           {item.isBoosted && (
-            <span className="absolute top-3 left-3 text-xs font-bold px-2 py-1 rounded-full z-10 bg-gold text-black">
+            <span className="absolute top-3 left-3 text-xs font-bold px-2 py-1 rounded-full z-10 bg-gold text-white">
               BOOSTED
             </span>
           )}
@@ -91,7 +91,7 @@ export default function ProductCard({ item, layout = 'grid' }: ProductCardProps)
 
           {/* Seller row */}
           <div className="flex items-center gap-2 mt-1">
-            <div className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold bg-gold text-black">
+            <div className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold bg-gold text-white">
               {sellerInitial}
             </div>
             <span className="text-sm text-text-sub">{locationText}</span>
@@ -109,7 +109,7 @@ export default function ProductCard({ item, layout = 'grid' }: ProductCardProps)
           </button>
           <button
             onClick={handleBuy}
-            className="flex-1 py-3 rounded-xl text-sm font-bold transition-all hover:opacity-80 active:scale-95 bg-gold text-black"
+            className="flex-1 py-3 rounded-xl text-sm font-bold transition-all hover:opacity-80 active:scale-95 bg-gold text-white"
           >
             Buy with π
           </button>
@@ -132,7 +132,7 @@ export default function ProductCard({ item, layout = 'grid' }: ProductCardProps)
             )}
             {/* Boosted badge */}
             {item.isBoosted && (
-              <span className="absolute top-2 left-2 text-xs font-bold px-1.5 py-0.5 rounded-full z-10 bg-gold text-black">
+              <span className="absolute top-2 left-2 text-xs font-bold px-1.5 py-0.5 rounded-full z-10 bg-gold text-white">
                 BOOSTED
               </span>
             )}
@@ -182,7 +182,7 @@ export default function ProductCard({ item, layout = 'grid' }: ProductCardProps)
             </button>
             <button
               onClick={handleBuy}
-              className="flex-1 py-2 rounded-lg text-xs font-bold transition-all hover:opacity-80 active:scale-95 bg-gold text-black"
+              className="flex-1 py-2 rounded-lg text-xs font-bold transition-all hover:opacity-80 active:scale-95 bg-gold text-white"
             >
               Buy with π
             </button>
@@ -220,7 +220,7 @@ export default function ProductCard({ item, layout = 'grid' }: ProductCardProps)
 
         {/* Boosted badge */}
         {item.isBoosted && !item.isProSeller && (
-          <span className="absolute top-2 left-2 text-xs font-bold px-2 py-0.5 rounded-full z-10 bg-gold text-black">
+          <span className="absolute top-2 left-2 text-xs font-bold px-2 py-0.5 rounded-full z-10 bg-gold text-white">
             BOOSTED
           </span>
         )}
@@ -270,7 +270,7 @@ export default function ProductCard({ item, layout = 'grid' }: ProductCardProps)
               className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold"
               style={{
                 backgroundColor: 'var(--color-gold)',
-                color: '#000',
+                color: '#FFFFFF',
               }}
             >
               {sellerInitial}
@@ -292,7 +292,7 @@ export default function ProductCard({ item, layout = 'grid' }: ProductCardProps)
         </button>
         <button
           onClick={handleBuy}
-          className="flex-1 py-2 rounded-lg text-xs font-bold transition-all hover:opacity-80 active:scale-95 bg-gold text-black"
+          className="flex-1 py-2 rounded-lg text-xs font-bold transition-all hover:opacity-80 active:scale-95 bg-gold text-white"
         >
           Buy with π
         </button>
