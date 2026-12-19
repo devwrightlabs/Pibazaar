@@ -38,7 +38,20 @@ import NotFound from "@/app/not-found";
 import SavedPage from "@/app/saved/page";
 import SupportPage from "@/app/support/page";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      // Client errors (404 not found, 401/403 unauthorized, ...) will not succeed
+      // on retry, so fail fast instead of leaving pages on skeletons for seconds.
+      // Server (5xx) and network errors keep React Query's default retry behavior.
+      retry: (failureCount, error) => {
+        const status = (error as { status?: unknown } | null)?.status;
+        if (typeof status === "number" && status >= 400 && status < 500) return false;
+        return failureCount < 3;
+      },
+    },
+  },
+});
 
 function AppRoutes() {
   return (
