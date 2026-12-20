@@ -1,6 +1,7 @@
 import React from 'react'
 import { Link, useLocation } from 'wouter'
-import { ChevronLeft, Check, AlertCircle, ShieldCheck, Star } from 'lucide-react'
+import { ChevronLeft, Check, AlertCircle, ShieldCheck, Star, RotateCw, ShieldAlert } from 'lucide-react'
+import { motion } from 'framer-motion'
 
 interface PhoneScreenProps {
   title: string
@@ -29,12 +30,12 @@ export function PhoneScreen({
 
   return (
     <main
-      className="min-h-screen w-full overflow-x-hidden bg-[#FFFFFF] text-[#182026]"
+      className="min-h-screen w-full overflow-x-hidden bg-[#FBF7F1] text-[#182026]"
       style={{
         paddingTop: 'max(16px, env(safe-area-inset-top))',
         paddingBottom: bottomBar
-          ? 'calc(144px + env(safe-area-inset-bottom))'
-          : 'calc(96px + env(safe-area-inset-bottom))',
+          ? 'calc(264px + env(safe-area-inset-bottom))'
+          : 'calc(112px + env(safe-area-inset-bottom))',
       }}
     >
       <div className="phone-shell">
@@ -70,15 +71,34 @@ export function PhoneScreen({
           {rightSlot && <div className="shrink-0">{rightSlot}</div>}
         </header>
 
-        <div className="space-y-4">{children}</div>
+        <motion.div
+          initial={{ opacity: 0, y: 8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, ease: [0.2, 0.8, 0.2, 1] }}
+          className="space-y-4"
+        >
+          {children}
+        </motion.div>
       </div>
 
       {bottomBar && (
         <div
-          className="fixed inset-x-0 bottom-0 z-40 bg-[#FFFFFF]/95 backdrop-blur border-t border-[#182026]/10"
-          style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
+          className="fixed inset-x-0 z-30 pointer-events-none"
+          style={{ bottom: 'calc(84px + env(safe-area-inset-bottom))' }}
         >
-          <div className="phone-shell pt-3">{bottomBar}</div>
+          <div className="phone-shell pointer-events-auto">
+            <div
+              className="rounded-[24px] border border-[#EADFCF] px-3 pt-3 pb-3"
+              style={{
+                backgroundColor: 'rgba(255,255,255,0.94)',
+                backdropFilter: 'saturate(180%) blur(18px)',
+                WebkitBackdropFilter: 'saturate(180%) blur(18px)',
+                boxShadow: '0 2px 6px rgba(24,32,38,0.05), 0 18px 40px -18px rgba(24,32,38,0.30)',
+              }}
+            >
+              {bottomBar}
+            </div>
+          </div>
         </div>
       )}
     </main>
@@ -102,8 +122,8 @@ export function EmptyStateCard({
   ctaHref?: string
 }) {
   return (
-    <div className="flex flex-col items-center text-center py-10 px-4">
-      <div className="w-16 h-16 rounded-full bg-[#F5EDE0] text-[#0F6B73] flex items-center justify-center mb-4">
+    <div className="flex flex-col items-center text-center py-10 px-4 rounded-[24px] border border-dashed border-[#E0D2BD] bg-white/70">
+      <div className="w-16 h-16 rounded-[20px] bg-[#F5EDE0] text-[#0F6B73] flex items-center justify-center mb-4">
         {icon}
       </div>
       <h2 className="text-[18px] font-semibold font-heading text-[#182026] mb-1">{title}</h2>
@@ -111,7 +131,7 @@ export function EmptyStateCard({
       {ctaLabel && ctaHref && (
         <Link
           href={ctaHref}
-          className="inline-flex items-center justify-center h-12 px-6 rounded-full bg-[#0F6B73] hover:bg-[#0B555C] text-[#FFFFFF] text-[15px] font-semibold transition active:scale-[0.98]"
+          className="inline-flex items-center justify-center h-12 px-6 rounded-2xl bg-[#0F6B73] hover:bg-[#0B555C] text-[#FFFFFF] text-[15px] font-bold transition active:scale-[0.97]"
         >
           {ctaLabel}
         </Link>
@@ -120,7 +140,7 @@ export function EmptyStateCard({
         <button
           type="button"
           onClick={onCta}
-          className="inline-flex items-center justify-center h-12 px-6 rounded-full bg-[#0F6B73] hover:bg-[#0B555C] text-[#FFFFFF] text-[15px] font-semibold transition active:scale-[0.98]"
+          className="inline-flex items-center justify-center h-12 px-6 rounded-2xl bg-[#0F6B73] hover:bg-[#0B555C] text-[#FFFFFF] text-[15px] font-bold transition active:scale-[0.97]"
         >
           {ctaLabel}
         </button>
@@ -160,20 +180,26 @@ export function ErrorStateCard({
   onRetry?: () => void
 }) {
   return (
-    <div className="flex flex-col items-center text-center py-10 px-4" role="alert">
-      <div className="w-16 h-16 rounded-full bg-[#FCE8E6] text-[#C62828] flex items-center justify-center mb-4">
+    <div className="flex flex-col items-center text-center py-10 px-4 rounded-[24px] border border-[#F3D3CE] bg-white" role="alert">
+      <div className="w-16 h-16 rounded-[20px] bg-[#FCE8E6] text-[#C62828] flex items-center justify-center mb-4">
         <AlertCircle className="w-7 h-7" />
       </div>
       <h2 className="text-[18px] font-semibold font-heading text-[#182026] mb-1">{title}</h2>
-      <p className="text-[14px] text-[#5A6570] max-w-[280px] mb-6">{description}</p>
+      <p className="text-[14px] text-[#5A6570] max-w-[280px] mb-2">{description}</p>
+      <p className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#1D6F42] mb-6">
+        <ShieldCheck className="w-3.5 h-3.5" />
+        Your data is safe — nothing was changed.
+      </p>
       {onRetry && (
-        <button
+        <motion.button
+          whileTap={{ scale: 0.97 }}
           type="button"
           onClick={onRetry}
-          className="inline-flex items-center justify-center h-12 px-6 rounded-full bg-[#0F6B73] hover:bg-[#0B555C] text-[#FFFFFF] text-[15px] font-semibold transition active:scale-[0.98]"
+          className="inline-flex items-center justify-center gap-2 h-12 px-6 rounded-2xl bg-[#0F6B73] hover:bg-[#0B555C] text-[#FFFFFF] text-[15px] font-bold transition"
         >
-          Try again
-        </button>
+          <RotateCw className="w-4 h-4" />
+          Retry
+        </motion.button>
       )}
     </div>
   )

@@ -13,6 +13,9 @@ import { useMessages, useSendMessage } from '@/lib/api/hooks'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { Skeleton } from '@/components/ui/skeleton'
+import { motion } from 'framer-motion'
+import { Send, ChevronLeft, MessageCircle } from 'lucide-react'
+import SignInGate from '@/components/mobile/SignInGate'
 
 interface ChatInterfaceProps {
   /** conversations.id */
@@ -57,32 +60,36 @@ export default function ChatInterface({
 
   if (!user) {
     return (
-      <div className="flex h-[60vh] items-center justify-center text-muted-foreground">
-        Please log in to view this conversation.
+      <div className="px-4 pt-6 pb-32">
+        <SignInGate title="Sign in to view this conversation" description="Chat privately with buyers and sellers about listings and orders." />
       </div>
     )
   }
 
   return (
-    <div className="flex flex-col h-[100dvh] bg-background min-w-[320px]">
+    <div className="flex flex-col bg-background min-w-[320px]" style={{ height: 'calc(100dvh - 56px)', paddingBottom: 'calc(84px + env(safe-area-inset-bottom))' }}>
       {/* Header */}
-      <header className="flex items-center gap-3 px-4 py-3 border-b border-border bg-card flex-shrink-0">
+      <header className="flex items-center gap-3 px-4 py-2.5 border-b border-[#EADFCF] bg-white/80 backdrop-blur flex-shrink-0">
         {onBack && (
           <button
             onClick={onBack}
-            className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-muted transition-colors"
+            className="w-10 h-10 -ml-2 rounded-full flex items-center justify-center hover:bg-[#F5EDE0] active:scale-95 transition-colors"
             aria-label="Back"
           >
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-foreground">
-              <path d="M19 12H5M12 19l-7-7 7-7" />
-            </svg>
+            <ChevronLeft className="w-5 h-5 text-[#182026]" />
           </button>
         )}
-        <div className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 bg-primary text-primary-foreground">
+        <div
+          className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 text-white"
+          style={{ background: 'linear-gradient(160deg, #17808A 0%, #0B555C 100%)' }}
+        >
           <span className="font-bold text-sm">{otherUserName.charAt(0).toUpperCase()}</span>
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-heading font-semibold text-sm truncate text-foreground">{otherUserName}</p>
+          <p className="font-heading font-bold text-[15px] truncate text-[#182026]">{otherUserName}</p>
+          <p className="text-[11px] font-semibold text-[#1D6F42] inline-flex items-center gap-1">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#1D6F42]" /> Pi Bazaar chat
+          </p>
         </div>
       </header>
 
@@ -97,13 +104,16 @@ export default function ChatInterface({
             ))}
           </div>
         ) : isError ? (
-          <div className="flex flex-col items-center justify-center h-full text-center gap-3">
-            <p className="text-sm text-muted-foreground">Could not load messages.</p>
-            <Button size="sm" onClick={() => void refetch()}>Try again</Button>
+          <div className="flex flex-col items-center justify-center h-full text-center gap-2 px-6" role="alert">
+            <p className="font-semibold text-[#182026]">Couldn&apos;t load messages</p>
+            <p className="text-sm text-[#5F6A73]">Your conversation is safe. Check your connection and retry.</p>
+            <button onClick={() => void refetch()} className="mt-2 h-11 px-5 rounded-2xl bg-[#0F6B73] text-white text-sm font-bold active:scale-[0.97]">Retry</button>
           </div>
         ) : messages.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-center px-6">
-            <p className="text-4xl mb-3">💬</p>
+            <div className="w-16 h-16 rounded-[20px] bg-[#F5EDE0] text-[#0F6B73] flex items-center justify-center mb-3">
+              <MessageCircle className="w-7 h-7" />
+            </div>
             <p className="font-semibold mb-1 text-foreground">Start the conversation</p>
             <p className="text-sm text-muted-foreground">Say hello to {otherUserName}!</p>
           </div>
@@ -112,20 +122,24 @@ export default function ChatInterface({
             {messages.map((msg) => {
               const isOwn = msg.senderId === user.id
               return (
-                <div key={msg.id} className={`flex ${isOwn ? 'justify-end' : 'justify-start'} mb-2`}>
-                  <div
-                    className={`max-w-[75%] px-4 py-2 rounded-2xl text-sm ${
-                      isOwn
-                        ? 'bg-primary text-primary-foreground rounded-br-sm'
-                        : 'bg-card text-foreground rounded-bl-sm'
-                    }`}
-                  >
-                    <p className="break-words whitespace-pre-wrap">{msg.content}</p>
-                    <span className="block text-[10px] opacity-70 mt-1 text-right">
+                <motion.div
+                  key={msg.id}
+                  initial={{ opacity: 0, y: 6, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ duration: 0.2 }}
+                  className={`flex ${isOwn ? 'justify-end' : 'justify-start'} mb-1.5`}
+                >
+                  <div className={`max-w-[78%] px-3.5 py-2 rounded-[20px] shadow-sm ${
+                        isOwn
+                          ? 'bg-[#0F6B73] text-white rounded-br-[6px]'
+                          : 'bg-white text-[#182026] border border-[#EADFCF] rounded-bl-[6px]'
+                      }`}>
+                    <p className="break-words whitespace-pre-wrap text-[15px] leading-[20px]">{msg.content}</p>
+                    <span className={`block text-[10px] mt-0.5 text-right ${isOwn ? 'text-white/70' : 'text-[#8A939B]'}`}>
                       {new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
                   </div>
-                </div>
+                </motion.div>
               )
             })}
             <div ref={messagesEndRef} />
@@ -134,31 +148,31 @@ export default function ChatInterface({
       </div>
 
       {/* Composer */}
-      <div className="flex items-end gap-2 p-3 border-t border-border bg-card flex-shrink-0 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-        <textarea
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={handleKeyDown}
-          placeholder="Type a message…"
-          rows={1}
-          disabled={sendMessage.isPending}
-          className="flex-1 px-4 py-3 rounded-2xl text-sm resize-none outline-none bg-muted text-foreground placeholder:text-muted-foreground disabled:opacity-50 max-h-[120px]"
-        />
-        <Button
-          onClick={handleSend}
-          disabled={!text.trim() || sendMessage.isPending}
-          size="icon"
-          aria-label="Send message"
-          className="h-11 w-11 rounded-full"
-        >
-          {sendMessage.isPending ? (
-            <Spinner className="text-primary-foreground" />
-          ) : (
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z" />
-            </svg>
-          )}
-        </Button>
+      <div className="px-3 pt-2 pb-3 flex-shrink-0">
+        <div className="flex items-end gap-2 p-1.5 pl-2 rounded-[24px] bg-white border border-[#EADFCF] shadow-[0_6px_18px_-12px_rgba(74,52,25,0.35)]">
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={handleKeyDown}
+            placeholder="Type a message…"
+            rows={1}
+            disabled={sendMessage.isPending}
+            className="flex-1 px-3 py-2.5 text-[15px] resize-none outline-none bg-transparent text-[#182026] placeholder:text-[#8A939B] disabled:opacity-50 max-h-[120px]"
+          />
+          <motion.button
+            whileTap={{ scale: 0.9 }}
+            onClick={handleSend}
+            disabled={!text.trim() || sendMessage.isPending}
+            aria-label="Send message"
+            className="h-10 w-10 rounded-full bg-[#0F6B73] text-white flex items-center justify-center disabled:opacity-40 transition-opacity shrink-0"
+          >
+            {sendMessage.isPending ? (
+              <span className="text-[11px] font-bold">…</span>
+            ) : (
+              <Send className="w-[18px] h-[18px]" />
+            )}
+          </motion.button>
+        </div>
       </div>
     </div>
   )

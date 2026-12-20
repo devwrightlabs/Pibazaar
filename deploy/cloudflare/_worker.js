@@ -2646,6 +2646,12 @@ export async function handleApi(request, env, url, fetchImpl = fetch) {
     return json({ user: serializeSelf(user) })
   }
 
+  // Display-only Pi → USD reference price for listing cards (median of
+  // Gate.io / OKX / Bitget, CoinGecko fallback). Never used to re-price checkout.
+  if (path === '/pi-price' && (method === 'GET' || method === 'HEAD')) {
+    return handlePiPrice(fetchImpl)
+  }
+
   // Public listings browse & detail
   if (path === '/listings' && (method === 'GET' || method === 'HEAD')) {
     return handleListListings(env, url, fetchImpl)
@@ -3077,6 +3083,65 @@ export async function handleApi(request, env, url, fetchImpl = fetch) {
   }
 
   return json({ error: 'Not found' }, 404)
+}
+
+
+// ─── Display-only Pi/USD reference price ─────────────────────────────────────
+let piPriceCache = { at: 0, price: null, source: null }
+const PI_PRICE_TTL_MS = 60 * 1000
+
+async function readJsonWithTimeout(fetchImpl, url, ms) {
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), ms) : null
+  try {
+    const res = await fetchImpl(url, { headers: { accept: 'application/json' }, signal: ctrl ? ctrl.signal : undefined })
+    if (!res.ok) return null
+    return await res.json()
+  } catch {
+    return null
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
+function positiveNumber(v) {
+  const n = Number(v)
+  return Number.isFinite(n) && n > 0 ? n : null
+}
+
+export async function resolvePiUsdPrice(fetchImpl = fetch) {
+  if (piPriceCache.price && Date.now() - piPriceCache.at < PI_PRICE_TTL_MS) return piPriceCache
+  const [gate, okx, bitget] = await Promise.all([
+    readJsonWithTimeout(fetchImpl, 'https://api.gateio.ws/api/v4/spot/tickers?currency_pair=PI_USDT', 4000),
+    readJsonWithTimeout(fetchImpl, 'https://www.okx.com/api/v5/market/ticker?instId=PI-USDT', 4000),
+    readJsonWithTimeout(fetchImpl, 'https://api.bitget.com/api/v2/spot/market/tickers?symbol=PIUSDT', 4000),
+  ])
+  const quotes = [
+    positiveNumber(gate && gate[0] && gate[0].last),
+    positiveNumber(okx && okx.data && okx.data[0] && okx.data[0].last),
+    positiveNumber(bitget && bitget.data && bitget.data[0] && bitget.data[0].lastPr),
+  ].filter((n) => n !== null)
+  let price = null
+  let source = null
+  if (quotes.length > 0) {
+    const sorted = quotes.slice().sort((a, b) => a - b)
+    const mid = Math.floor(sorted.length / 2)
+    price = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+    source = 'median:' + quotes.length
+  } else {
+    const cg = await readJsonWithTimeout(fetchImpl, 'https://api.coingecko.com/api/v3/simple/price?ids=pi-network&vs_currencies=usd', 4000)
+    price = positiveNumber(cg && cg['pi-network'] && cg['pi-network'].usd)
+    source = price ? 'coingecko' : null
+  }
+  if (price) piPriceCache = { at: Date.now(), price, source }
+  return { price: price || (piPriceCache.price ?? null), source: source || piPriceCache.source }
+}
+
+async function handlePiPrice(fetchImpl) {
+  const { price, source } = await resolvePiUsdPrice(fetchImpl)
+  return json({ price, source, currency: 'USD', displayOnly: true }, price ? 200 : 503, {
+    'cache-control': 'public, max-age=60',
+  })
 }
 
 export async function handleRequest(request, env, fetchImpl = fetch) {

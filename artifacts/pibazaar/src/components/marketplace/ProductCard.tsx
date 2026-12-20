@@ -1,14 +1,11 @@
-
-
 import { useState } from 'react'
 import { useLocation } from 'wouter'
+import { motion } from 'framer-motion'
+import { MapPin, ShieldCheck, Sparkles, ImageOff, BadgeCheck, Zap } from 'lucide-react'
 
 import type { Listing } from '@/lib/api/types'
 import FavoriteButton from '@/components/marketplace/FavoriteButton'
-import VerifiedBadge from '@/components/VerifiedBadge'
-import TrustBadge from '@/components/marketplace/TrustBadge'
-import BuyerProtectionBadge from '@/components/ui/BuyerProtectionBadge'
-import StarRating from '@/components/ui/StarRating'
+import { usePiUsdPrice, formatUsd, formatPi } from '@/hooks/usePiUsdPrice'
 
 export type CardLayout = 'grid' | 'list' | 'swipe'
 
@@ -22,15 +19,111 @@ const CONDITION_LABELS: Record<Listing['condition'], string> = {
 interface ProductCardProps {
   item: Listing
   layout?: CardLayout
+  index?: number
 }
 
-export default function ProductCard({ item, layout = 'grid' }: ProductCardProps) {
+/** Deterministic warm sand/teal artwork used when a listing has no photo. */
+function MediaFallback({ title, category }: { title: string; category?: string }) {
+  const seed = Array.from(title || 'pi').reduce((a, c) => a + c.charCodeAt(0), 0)
+  const warm = seed % 2 === 0
+  return (
+    <div
+      className="w-full h-full flex flex-col items-center justify-center gap-2"
+      style={{
+        background: warm
+          ? 'linear-gradient(145deg, #F8EFDF 0%, #EEDFC8 100%)'
+          : 'linear-gradient(145deg, #E4F0EF 0%, #CFE3E2 100%)',
+      }}
+      aria-hidden="true"
+    >
+      <div className="w-12 h-12 rounded-2xl bg-white/80 flex items-center justify-center shadow-sm">
+        <ImageOff className="w-5 h-5 text-[#0F6B73]" />
+      </div>
+      {category && (
+        <span className="text-[11px] font-semibold tracking-wide uppercase text-[#5F6A73]">{category}</span>
+      )}
+    </div>
+  )
+}
+
+function PriceBlock({ pi, size = 'md' }: { pi: number; size?: 'md' | 'lg' }) {
+  const usd = usePiUsdPrice()
+  const usdText = formatUsd(pi, usd)
+  return (
+    <div className="flex items-baseline gap-1.5 min-w-0 flex-wrap">
+      <span
+        className={`font-heading font-bold tracking-tight text-[#182026] ${size === 'lg' ? 'text-[24px] leading-[28px]' : 'text-[19px] leading-[24px]'}`}
+      >
+        {formatPi(pi)} <span className="text-[#0F6B73]">π</span>
+      </span>
+      {usdText && (
+        <span className="text-[12px] font-semibold text-[#5F6A73] whitespace-nowrap">≈ {usdText}</span>
+      )}
+    </div>
+  )
+}
+
+function ConditionPill({ label }: { label: string }) {
+  return (
+    <span className="inline-flex items-center h-6 px-2 rounded-full bg-white/92 text-[#182026] text-[11px] font-semibold shadow-sm backdrop-blur">
+      {label}
+    </span>
+  )
+}
+
+function BoostPill() {
+  return (
+    <span className="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[#C8643B] text-white text-[10px] font-bold uppercase tracking-wide shadow-sm">
+      <Zap className="w-3 h-3 fill-current" />
+      Boosted
+    </span>
+  )
+}
+
+function ProPill() {
+  return (
+    <span className="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[#0F6B73] text-white text-[10px] font-bold uppercase tracking-wide shadow-sm">
+      <Sparkles className="w-3 h-3" />
+      Pro seller
+    </span>
+  )
+}
+
+function SellerLine({ item }: { item: Listing }) {
+  const locationText = [item.city, item.country].filter(Boolean).join(', ')
+  return (
+    <div className="flex items-center justify-between gap-2 min-w-0">
+      <span className="flex items-center gap-1 text-[12px] text-[#5F6A73] min-w-0">
+        {locationText ? (
+          <>
+            <MapPin className="w-3 h-3 shrink-0" />
+            <span className="truncate">{locationText}</span>
+          </>
+        ) : (
+          <span className="truncate">{item.productType === 'digital' ? 'Digital delivery' : 'Ships worldwide'}</span>
+        )}
+      </span>
+      {item.isProSeller ? (
+        <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#0F6B73] shrink-0">
+          <BadgeCheck className="w-3.5 h-3.5" />
+          Pro
+        </span>
+      ) : (
+        <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#1D6F42] shrink-0">
+          <ShieldCheck className="w-3.5 h-3.5" />
+          Escrow
+        </span>
+      )}
+    </div>
+  )
+}
+
+export default function ProductCard({ item, layout = 'grid', index = 0 }: ProductCardProps) {
   const [, navigate] = useLocation()
   const [imgError, setImgError] = useState(false)
 
   const imageUrl = item.images[0]
   const hasImage = Boolean(imageUrl) && !imgError
-  const sellerInitial = item.sellerId.charAt(0).toUpperCase() || '?'
   const conditionLabel = item.condition ? CONDITION_LABELS[item.condition] : null
   const locationText = [item.city, item.country].filter(Boolean).join(', ')
 
@@ -43,260 +136,159 @@ export default function ProductCard({ item, layout = 'grid' }: ProductCardProps)
     navigate(`/checkout/${item.id}`)
   }
 
+  const entry = {
+    initial: { opacity: 0, y: 12 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.32, delay: Math.min(index, 8) * 0.04, ease: [0.2, 0.8, 0.2, 1] as const },
+  }
+
   // ----- SWIPE layout -----
   if (layout === 'swipe') {
     return (
-      <div className="rounded-2xl border border-border bg-card-bg overflow-hidden flex flex-col">
-        {/* Hero image */}
-        <button onClick={handleOpen} className="relative w-full overflow-hidden aspect-[3/4] text-left">
+      <motion.div {...entry} className="pb-card overflow-hidden flex flex-col">
+        <button onClick={handleOpen} className="relative w-full overflow-hidden aspect-[4/5] text-left">
           {hasImage ? (
             <img src={imageUrl} alt={item.title} className="w-full h-full object-cover" loading="lazy" onError={() => setImgError(true)} />
           ) : (
-            <div className="w-full h-full flex items-center justify-center bg-secondary-bg" />
+            <MediaFallback title={item.title} category={item.category} />
           )}
-
-          {/* Boosted badge */}
-          {item.isBoosted && (
-            <span className="absolute top-3 left-3 text-xs font-bold px-2 py-1 rounded-full z-10 bg-gold text-white">
-              BOOSTED
-            </span>
-          )}
-
-          {/* Favorite button overlay (swipe) */}
+          <div className="absolute top-3 left-3 flex gap-1.5 z-10">
+            {item.isBoosted && <BoostPill />}
+            {item.isProSeller && <ProPill />}
+          </div>
           <div className="absolute top-3 right-3 z-20">
             <FavoriteButton listingId={item.id} size="md" />
           </div>
-
-          {/* Floating pills — location + condition */}
-          <div className="absolute bottom-3 left-3 right-3 flex gap-2 flex-wrap z-10">
-            {conditionLabel && (
-              <span className="text-xs px-3 py-1 rounded-full backdrop-blur-md bg-backdrop text-text-primary">
-                {conditionLabel}
-              </span>
-            )}
+          <div className="absolute bottom-3 left-3 flex gap-2 flex-wrap z-10">
+            {conditionLabel && <ConditionPill label={conditionLabel} />}
           </div>
         </button>
 
-        {/* Content */}
         <div className="p-4 flex flex-col gap-2 flex-1">
-          <h3 className="text-xl font-bold line-clamp-2 font-heading text-text-primary">
+          <PriceBlock pi={item.priceInPi} size="lg" />
+          <h3 className="text-[18px] leading-[24px] font-semibold line-clamp-2 font-heading text-[#182026]">
             {item.title}
           </h3>
-          {item.description && (
-            <p className="text-sm text-text-sub line-clamp-2">
-              {item.description}
-            </p>
-          )}
-          <p className="text-3xl font-bold text-gold">{item.priceInPi.toFixed(2)} π</p>
-
-          {/* Seller row */}
-          <div className="flex items-center gap-2 mt-1">
-            <div className="w-9 h-9 rounded-full flex items-center justify-center text-sm font-bold bg-gold text-white">
-              {sellerInitial}
-            </div>
-            <span className="text-sm text-text-sub">{locationText}</span>
-            <VerifiedBadge size="sm" />
-          </div>
+          {item.description && <p className="text-sm text-[#5F6A73] line-clamp-2">{item.description}</p>}
+          <SellerLine item={item} />
         </div>
 
-        {/* Actions */}
-        <div className="flex gap-3 px-4 pb-4">
+        <div className="flex gap-2 px-4 pb-4">
           <button
             onClick={handleOpen}
-            className="flex-1 py-3 rounded-xl text-sm font-medium transition-all hover:opacity-80 active:scale-95 bg-secondary-bg text-text-primary border border-border"
+            className="flex-1 h-12 rounded-2xl text-sm font-semibold transition-all active:scale-[0.97] bg-[#F5EDE0] text-[#182026]"
           >
             View Details
           </button>
-          <button
-            onClick={handleBuy}
-            className="flex-1 py-3 rounded-xl text-sm font-bold transition-all hover:opacity-80 active:scale-95 bg-gold text-white"
-          >
+          <button onClick={handleBuy} className="flex-1 pb-cta !min-h-[48px] !rounded-2xl text-sm">
             Buy with π
           </button>
         </div>
-      </div>
+      </motion.div>
     )
   }
 
   // ----- LIST layout -----
   if (layout === 'list') {
     return (
-      <div className="rounded-2xl border border-border bg-card-bg overflow-hidden flex flex-row">
-        {/* Fixed image area */}
-        <button onClick={handleOpen} className="relative w-32 shrink-0 overflow-hidden">
-          <div className="w-32 h-full min-h-[5.5rem]">
+      <motion.div
+        {...entry}
+        whileTap={{ scale: 0.985 }}
+        className="pb-card overflow-hidden flex flex-row"
+      >
+        <button onClick={handleOpen} className="relative w-[120px] shrink-0 overflow-hidden self-stretch">
+          <div className="w-[120px] h-full min-h-[128px]">
             {hasImage ? (
               <img src={imageUrl} alt={item.title} className="w-full h-full object-cover" loading="lazy" onError={() => setImgError(true)} />
             ) : (
-              <div className="w-full h-full flex items-center justify-center bg-secondary-bg" />
+              <MediaFallback title={item.title} />
             )}
-            {/* Boosted badge */}
-            {item.isBoosted && (
-              <span className="absolute top-2 left-2 text-xs font-bold px-1.5 py-0.5 rounded-full z-10 bg-gold text-white">
-                BOOSTED
-              </span>
-            )}
-            {/* Favorite button overlay (list) */}
+            <div className="absolute top-2 left-2 flex flex-col gap-1 z-10">
+              {item.isBoosted && <BoostPill />}
+            </div>
             <div className="absolute top-2 right-2 z-20">
               <FavoriteButton listingId={item.id} size="sm" />
-            </div>
-            {/* Floating pills */}
-            <div className="absolute bottom-2 left-2 right-2 flex gap-1 flex-wrap z-10">
-              {conditionLabel && (
-                <span className="text-xs px-1.5 py-0.5 rounded-full backdrop-blur-md bg-backdrop text-text-primary leading-tight">
-                  {conditionLabel}
-                </span>
-              )}
             </div>
           </div>
         </button>
 
-        {/* Details */}
-        <div className="flex flex-col justify-between p-3 flex-1 min-w-0">
+        <div className="flex flex-col justify-between gap-1.5 p-3 flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
-            <button onClick={handleOpen} className="text-left flex-1">
-              <h3 className="text-sm font-semibold line-clamp-2 font-heading text-text-primary">
-                {item.title}
-              </h3>
+            <button onClick={handleOpen} className="text-left flex-1 min-w-0">
+              <h3 className="text-[14px] leading-[19px] font-semibold line-clamp-2 text-[#182026]">{item.title}</h3>
             </button>
-            {item.category && (
-              <span className="text-xs px-2 py-0.5 rounded-full shrink-0 bg-secondary-bg text-text-sub">
-                {item.category}
+            {conditionLabel && (
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 bg-[#F5EDE0] text-[#5F6A73]">
+                {conditionLabel}
               </span>
             )}
           </div>
-
-          <p className="text-2xl font-bold text-gold mt-1">{item.priceInPi.toFixed(2)} π</p>
-
-          <p className="text-xs text-text-sub">{locationText}</p>
-
-          <VerifiedBadge size="sm" />
-
-          {/* Actions */}
-          <div className="flex gap-2 mt-2">
+          <PriceBlock pi={item.priceInPi} />
+          <SellerLine item={item} />
+          <div className="flex gap-2 mt-1">
             <button
               onClick={handleOpen}
-              className="flex-1 py-2 rounded-lg text-xs font-medium transition-all hover:opacity-80 active:scale-95 bg-secondary-bg text-text-primary border border-border"
+              className="flex-1 h-9 rounded-xl text-xs font-semibold transition-all active:scale-[0.97] bg-[#F5EDE0] text-[#182026]"
             >
               View Details
             </button>
             <button
               onClick={handleBuy}
-              className="flex-1 py-2 rounded-lg text-xs font-bold transition-all hover:opacity-80 active:scale-95 bg-gold text-white"
+              className="flex-1 h-9 rounded-xl text-xs font-bold transition-all active:scale-[0.97] bg-[#0F6B73] text-white"
             >
               Buy with π
             </button>
           </div>
         </div>
-      </div>
+      </motion.div>
     )
   }
 
   // ----- GRID layout (default) -----
   return (
-    <div
-      className="rounded-2xl overflow-hidden flex flex-col"
-      style={{
-        border: item.isProSeller
-          ? '2px solid var(--color-gold)'
-          : '1px solid var(--color-border)',
-        backgroundColor: 'var(--color-card-bg)',
-      }}
+    <motion.article
+      {...entry}
+      whileTap={{ scale: 0.97 }}
+      whileHover={{ y: -2 }}
+      className="pb-card overflow-hidden flex flex-col group"
     >
-      {/* Square image */}
-      <button onClick={handleOpen} className="relative w-full aspect-square overflow-hidden">
+      <button onClick={handleOpen} className="relative w-full aspect-[4/3] overflow-hidden text-left bg-[#F5EDE0]" aria-label={`View ${item.title}`}>
         {hasImage ? (
-          <img src={imageUrl} alt={item.title} className="w-full h-full object-cover" loading="lazy" onError={() => setImgError(true)} />
+          <img
+            src={imageUrl}
+            alt={item.title}
+            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+            loading="lazy"
+            onError={() => setImgError(true)}
+          />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-4xl bg-secondary-bg" />
+          <MediaFallback title={item.title} category={item.category} />
         )}
 
-        {/* Pro-Seller badge */}
-        {item.isProSeller && (
-          <div className="absolute top-2 left-2 z-10">
-            <TrustBadge size="sm" />
-          </div>
-        )}
+        <div className="absolute top-2 left-2 z-10 flex flex-col items-start gap-1">
+          {item.isProSeller && <ProPill />}
+          {item.isBoosted && <BoostPill />}
+        </div>
 
-        {/* Boosted badge */}
-        {item.isBoosted && !item.isProSeller && (
-          <span className="absolute top-2 left-2 text-xs font-bold px-2 py-0.5 rounded-full z-10 bg-gold text-white">
-            BOOSTED
-          </span>
-        )}
-
-        {/* Category badge + Favorite */}
-        <div className="absolute top-2 right-2 z-20 flex flex-col items-end gap-1">
-          {item.category && (
-            <span className="text-xs px-2 py-0.5 rounded-full backdrop-blur-md bg-backdrop text-text-primary">
-              {item.category}
-            </span>
-          )}
+        <div className="absolute top-2 right-2 z-20">
           <FavoriteButton listingId={item.id} size="sm" />
         </div>
 
-        {/* Floating pills — condition */}
-        <div className="absolute bottom-2 left-2 right-2 flex gap-1 flex-wrap z-10">
-          {conditionLabel && (
-            <span className="text-xs px-2 py-0.5 rounded-full backdrop-blur-md bg-backdrop text-text-primary leading-tight">
-              {conditionLabel}
-            </span>
-          )}
+        <div className="absolute bottom-2 left-2 right-2 flex items-center gap-1 z-10">
+          {conditionLabel && <ConditionPill label={conditionLabel} />}
         </div>
       </button>
 
-      {/* Content */}
-      <div className="p-3 flex flex-col gap-1 flex-1">
-        <button onClick={handleOpen} className="text-left">
-          <h3 className="font-semibold text-sm leading-tight line-clamp-2 font-heading text-text-primary">
-            {item.title}
-          </h3>
-        </button>
-
-        <p className="font-bold text-lg text-gold">{item.priceInPi.toFixed(2)} π</p>
-
-        <p className="text-xs text-text-sub">{locationText}</p>
-
-        {/* Seller avatar */}
-        <div className="flex items-center justify-between gap-1.5 mt-1">
-          <StarRating score={4.0} size={10} />
-          <div className="flex items-center gap-1.5">
-            {item.isProSeller ? (
-              <TrustBadge size="sm" />
-            ) : (
-              <VerifiedBadge size="sm" />
-            )}
-            <div
-              className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold"
-              style={{
-                backgroundColor: 'var(--color-gold)',
-                color: '#FFFFFF',
-              }}
-            >
-              {sellerInitial}
-            </div>
-          </div>
+      <button onClick={handleOpen} className="px-3 pt-2.5 pb-3 flex flex-col gap-1 flex-1 text-left min-w-0">
+        <PriceBlock pi={item.priceInPi} />
+        <h3 className="text-[13.5px] leading-[18px] font-medium line-clamp-2 text-[#182026] min-h-[36px]">
+          {item.title}
+        </h3>
+        <div className="mt-0.5">
+          <SellerLine item={item} />
         </div>
-        <div className="mt-1">
-          <BuyerProtectionBadge tier="standard" />
-        </div>
-      </div>
-
-      {/* Quick Actions */}
-      <div className="flex gap-2 px-3 pb-3">
-        <button
-          onClick={handleOpen}
-          className="flex-1 py-2 rounded-lg text-xs font-medium transition-all hover:opacity-80 active:scale-95 bg-secondary-bg text-text-primary border border-border"
-        >
-          View Details
-        </button>
-        <button
-          onClick={handleBuy}
-          className="flex-1 py-2 rounded-lg text-xs font-bold transition-all hover:opacity-80 active:scale-95 bg-gold text-white"
-        >
-          Buy with π
-        </button>
-      </div>
-    </div>
+        {locationText === '' && item.category && <span className="sr-only">{item.category}</span>}
+      </button>
+    </motion.article>
   )
 }

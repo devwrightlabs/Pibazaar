@@ -27,7 +27,7 @@ interface OrderTrackerProps {
 const STATUS_META: Record<EscrowStatus, { label: string; color: string }> = {
   pending: { label: 'Pending Payment', color: 'var(--color-gold)' },
   funded: { label: 'Funded in Escrow', color: '#3B82F6' },
-  shipped: { label: 'Shipped', color: '#8B5CF6' },
+  shipped: { label: 'Shipped', color: '#C8643B' },
   delivered: { label: 'Delivered', color: '#14B8A6' },
   released: { label: 'Released', color: 'var(--color-success)' },
   completed: { label: 'Completed', color: 'var(--color-success)' },

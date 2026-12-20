@@ -1,233 +1,155 @@
+import { useState, useRef, useCallback, useEffect } from 'react'
+import { motion } from 'framer-motion'
+import { LayoutGrid, List, GalleryHorizontalEnd, Search, X, Sun, Moon, ArrowUpDown } from 'lucide-react'
 
-import React, { useCallback, useRef } from 'react'
-import { useUIStore, type ViewMode } from '@/store/useUIStore'
+import { useUIStore, type ViewMode, type ThemeMode } from '@/store/useUIStore'
 import type { SortOrder } from '@/hooks/useMarketplace'
 
-// ─── SVG icons ───────────────────────────────────────────────────────────────
-
-function GridIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-      <rect x="1" y="1" width="6" height="6" rx="1.5" fill="currentColor" />
-      <rect x="11" y="1" width="6" height="6" rx="1.5" fill="currentColor" />
-      <rect x="1" y="11" width="6" height="6" rx="1.5" fill="currentColor" />
-      <rect x="11" y="11" width="6" height="6" rx="1.5" fill="currentColor" />
-    </svg>
-  )
-}
-
-function ListIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-      <rect x="1" y="2" width="16" height="3" rx="1.5" fill="currentColor" />
-      <rect x="1" y="7.5" width="16" height="3" rx="1.5" fill="currentColor" />
-      <rect x="1" y="13" width="16" height="3" rx="1.5" fill="currentColor" />
-    </svg>
-  )
-}
-
-function SwipeIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-      <rect x="4" y="1" width="10" height="16" rx="2.5" fill="currentColor" />
-      <path d="M1 9H4M14 9H17" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  )
-}
-
-function MoonIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-      <path d="M14.5 10.5A6 6 0 1 1 7.5 3.5a4.5 4.5 0 0 0 7 7Z" fill="currentColor" />
-    </svg>
-  )
-}
-
-function SunIcon() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-      <circle cx="9" cy="9" r="3.5" fill="currentColor" />
-      <path
-        d="M9 1v2M9 15v2M1 9h2M15 9h2M3.22 3.22l1.41 1.41M13.36 13.36l1.41 1.41M3.22 14.78l1.41-1.41M13.36 4.64l1.41-1.41"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-    </svg>
-  )
-}
-
-function SearchIcon() {
-  return (
-    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-      <circle cx="7" cy="7" r="5" stroke="currentColor" strokeWidth="1.5" />
-      <path d="M11 11l3 3" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  )
-}
-
-function XIcon() {
-  return (
-    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
-      <path d="M2 2l10 10M12 2L2 12" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  )
-}
-
-// ─── View mode definition ─────────────────────────────────────────────────────
-
-const VIEW_BUTTONS: { mode: ViewMode; label: string; Icon: () => React.ReactElement }[] = [
-  { mode: 'grid', label: 'Grid view', Icon: GridIcon },
-  { mode: 'list', label: 'List view', Icon: ListIcon },
-  { mode: 'swipe', label: 'Swipe view', Icon: SwipeIcon },
-]
-
-const SORT_OPTIONS: { value: SortOrder; label: string }[] = [
-  { value: 'recent', label: 'Newest' },
-  { value: 'price_asc', label: 'Price ↑' },
-  { value: 'price_desc', label: 'Price ↓' },
-]
-
-// ─── Props ────────────────────────────────────────────────────────────────────
+/* ─── Types ──────────────────────────────────────────────────────────── */
 
 interface ControlBarProps {
-  /** Current search query string */
+  /** Current search query (optional — hides search input when omitted) */
   searchQuery?: string
-  /** Called when the user types in the search box */
   onSearch?: (q: string) => void
   /** Current sort order */
   sortOrder?: SortOrder
-  /** Called when the user picks a sort option */
-  onSort?: (sort: SortOrder) => void
+  onSort?: (s: SortOrder) => void
 }
 
-// ─── Component ────────────────────────────────────────────────────────────────
+/* ─── View mode buttons ──────────────────────────────────────────────── */
+
+const VIEW_BUTTONS: Array<{ mode: ViewMode; label: string; Icon: typeof LayoutGrid }> = [
+  { mode: 'grid', label: 'Grid view', Icon: LayoutGrid },
+  { mode: 'list', label: 'List view', Icon: List },
+  { mode: 'swipe', label: 'Swipe view', Icon: GalleryHorizontalEnd },
+]
+
+const SORT_OPTIONS: Array<{ value: SortOrder; label: string }> = [
+  { value: 'recent', label: 'Newest' },
+  { value: 'price_asc', label: 'Price: low to high' },
+  { value: 'price_desc', label: 'Price: high to low' },
+]
+
+/* ─── Component ──────────────────────────────────────────────────────── */
 
 export default function ControlBar({
-  searchQuery = '',
+  searchQuery,
   onSearch,
   sortOrder = 'recent',
   onSort,
 }: ControlBarProps) {
   const viewMode = useUIStore((s) => s.viewMode)
-  const themeMode = useUIStore((s) => s.themeMode)
   const setViewMode = useUIStore((s) => s.setViewMode)
+  const themeMode = useUIStore((s) => s.themeMode)
   const setThemeMode = useUIStore((s) => s.setThemeMode)
 
-  // Debounce timer ref so we don't hammer the API on every keystroke.
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const [localQuery, setLocalQuery] = useState(searchQuery ?? '')
+
+  useEffect(() => {
+    setLocalQuery(searchQuery ?? '')
+  }, [searchQuery])
 
   const handleSearchChange = useCallback(
     (e: React.ChangeEvent<HTMLInputElement>) => {
       const value = e.target.value
+      setLocalQuery(value)
       if (debounceRef.current) clearTimeout(debounceRef.current)
       debounceRef.current = setTimeout(() => {
         onSearch?.(value)
-      }, 300)
+      }, 250)
     },
     [onSearch],
   )
 
   const handleClear = useCallback(() => {
     if (debounceRef.current) clearTimeout(debounceRef.current)
+    setLocalQuery('')
     onSearch?.('')
   }, [onSearch])
 
+  const isDark = (themeMode as ThemeMode) === 'dark'
+
   return (
-    <div
-      role="toolbar"
-      aria-label="Browse controls"
-      className="sticky top-0 z-50 backdrop-blur-md border-b border-border"
-      style={{ backgroundColor: 'var(--color-control-bg, #12121A)' }}
-    >
-      {/* Row 1: view mode + theme */}
-      <div className="flex items-center justify-between px-4 py-2">
-        {/* View mode switcher */}
-        <div className="flex items-center gap-1">
+    <div role="toolbar" aria-label="Browse controls" className="px-4 space-y-3">
+      {/* Search bar */}
+      {onSearch && (
+        <div className="pb-search">
+          <Search className="w-[18px] h-[18px] text-[#5F6A73] shrink-0" />
+          <input
+            type="search"
+            placeholder="Search listings, brands, categories…"
+            value={localQuery}
+            onChange={handleSearchChange}
+            aria-label="Search listings"
+            className="flex-1 bg-transparent text-[15px] text-[#182026] placeholder:text-[#8A939B] focus:outline-none min-w-0"
+          />
+          {localQuery && (
+            <button
+              onClick={handleClear}
+              aria-label="Clear search"
+              className="shrink-0 w-7 h-7 rounded-full bg-[#F3EBDD] text-[#5F6A73] flex items-center justify-center active:scale-90 transition"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* View mode + sort */}
+      <div className="flex items-center justify-between gap-2">
+        <div className="inline-flex items-center gap-0.5 p-1 rounded-2xl bg-[#F3EBDD]">
           {VIEW_BUTTONS.map(({ mode, label, Icon }) => {
             const isActive = viewMode === mode
             return (
-              <button
+              <motion.button
                 key={mode}
+                whileTap={{ scale: 0.92 }}
                 onClick={() => setViewMode(mode)}
                 aria-label={label}
                 aria-pressed={isActive}
-                className={`p-2 rounded-lg transition-colors ${
-                  isActive
-                    ? 'text-gold bg-control-active'
-                    : 'text-text-sub bg-transparent hover:bg-control-bg'
-                }`}
+                className="relative w-10 h-8 rounded-xl flex items-center justify-center transition-colors"
+                style={{
+                  backgroundColor: isActive ? '#FFFFFF' : 'transparent',
+                  boxShadow: isActive ? '0 1px 3px rgba(74,52,25,0.14)' : 'none',
+                  color: isActive ? '#0F6B73' : '#6B7680',
+                }}
               >
-                <Icon />
-              </button>
+                <Icon className="w-[17px] h-[17px]" strokeWidth={isActive ? 2.4 : 2} />
+              </motion.button>
             )
           })}
         </div>
 
-        {/* Right: sort + theme */}
-        <div className="flex items-center gap-2">
-          {/* Sort selector */}
+        <div className="flex items-center gap-2 min-w-0">
           {onSort && (
-            <select
-              value={sortOrder}
-              onChange={(e) => onSort(e.target.value as SortOrder)}
-              aria-label="Sort listings"
-              className="text-xs font-semibold rounded-lg px-2 py-1.5 border border-border appearance-none cursor-pointer focus:outline-none focus:ring-1 focus:ring-gold"
-              style={{
-                backgroundColor: '#FFFFFF',
-                color: '#0F6B73',
-                borderColor: '#E2D7C5',
-              }}
-            >
-              {SORT_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+            <label className="relative inline-flex items-center min-w-0">
+              <ArrowUpDown className="w-3.5 h-3.5 text-[#0F6B73] absolute left-3 pointer-events-none" />
+              <select
+                value={sortOrder}
+                onChange={(e) => onSort(e.target.value as SortOrder)}
+                aria-label="Sort listings"
+                className="h-9 max-w-[150px] rounded-full pl-8 pr-3 text-[12px] font-bold bg-white text-[#0F6B73] border border-[#EADFCF] shadow-sm appearance-none cursor-pointer focus:outline-none truncate"
+              >
+                {SORT_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
 
-          {/* Theme switcher */}
-          <button
-            onClick={() => setThemeMode(themeMode === 'dark' ? 'light' : 'dark')}
-            aria-label={themeMode === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="p-2 rounded-lg transition-colors text-gold bg-control-active"
+          <motion.button
+            whileTap={{ scale: 0.9 }}
+            onClick={() => setThemeMode(isDark ? 'light' : 'dark')}
+            aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+            className="w-9 h-9 shrink-0 rounded-full bg-white border border-[#EADFCF] shadow-sm flex items-center justify-center text-[#0F6B73]"
           >
-            {themeMode === 'dark' ? <SunIcon /> : <MoonIcon />}
-          </button>
+            {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </motion.button>
         </div>
       </div>
-
-      {/* Row 2: search bar (only when wired) */}
-      {onSearch && (
-        <div className="px-4 pb-2">
-          <div
-            className="flex items-center gap-2 rounded-xl px-3 py-2 border"
-            style={{ backgroundColor: '#FFFFFF', borderColor: '#E2D7C5' }}
-          >
-            <span className="text-text-sub shrink-0">
-              <SearchIcon />
-            </span>
-            <input
-              type="search"
-              placeholder="Search listings…"
-              defaultValue={searchQuery}
-              onChange={handleSearchChange}
-              aria-label="Search listings"
-              className="flex-1 bg-transparent text-sm text-[#182026] placeholder:text-[#5A6570] focus:outline-none min-w-0"
-            />
-            {searchQuery && (
-              <button
-                onClick={handleClear}
-                aria-label="Clear search"
-                className="shrink-0 text-text-sub hover:text-text-primary transition-colors"
-              >
-                <XIcon />
-              </button>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   )
 }

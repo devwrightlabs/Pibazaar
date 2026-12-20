@@ -246,8 +246,14 @@ export default function CreateListingPage() {
 
   if (authLoading || !isAuthenticated) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-background text-foreground">
-        <Spinner className="size-6 text-primary" />
+      <main className="min-h-screen bg-background text-foreground pb-32">
+        <div className="mx-auto max-w-2xl px-4 pt-6 space-y-6" aria-busy="true" aria-label="Loading sell form">
+          <div className="skeleton-shimmer h-8 w-44 rounded-lg" />
+          <div className="skeleton-shimmer h-40 w-full rounded-[20px]" />
+          <div className="skeleton-shimmer h-12 w-full rounded-2xl" />
+          <div className="skeleton-shimmer h-12 w-full rounded-2xl" />
+          <div className="skeleton-shimmer h-28 w-full rounded-2xl" />
+        </div>
       </main>
     )
   }
@@ -261,7 +267,7 @@ export default function CreateListingPage() {
           <div className="flex h-6 items-center text-xs text-muted-foreground">
             {saveState === 'saving' && (
               <span className="flex items-center gap-1.5">
-                <Spinner className="size-3" /> Saving…
+                Saving…
               </span>
             )}
             {saveState === 'saved' && <span>Draft saved</span>}

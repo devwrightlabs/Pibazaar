@@ -9,7 +9,7 @@ import { Link } from 'wouter'
 export default function SiteFooter() {
   return (
     <footer
-      className="mt-8 border-t border-border px-4 pt-6 pb-32 text-center text-sm"
+      className="mt-8 mb-8 border-t border-border px-4 pt-6 pb-32 text-center text-sm"
       aria-label="Legal and support"
     >
       <nav className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2">

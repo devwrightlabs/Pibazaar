@@ -9,6 +9,8 @@ import GridFeed from './GridFeed'
 import ListFeed from './ListFeed'
 import SwipeFeed from './SwipeFeed'
 import PullToRefresh from './PullToRefresh'
+import ProductCardSkeleton from './ProductCardSkeleton'
+import { FeedEmptyState, FeedErrorState } from './FeedStates'
 
 const SKELETON_COUNT = 6
 
@@ -57,60 +59,28 @@ function FeedContent({ initialListings = [] }: MarketplaceFeedProps) {
           </div>
         )}
 
-        {/* Initial loading state */}
+        {/* Initial loading state — layout-matching shimmer skeletons */}
         {loading && listings.length === 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 px-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 px-4" aria-busy="true" aria-label="Loading listings">
             {Array.from({ length: SKELETON_COUNT }).map((_, i) => (
-              <div
-                key={i}
-                className="rounded-2xl overflow-hidden"
-                style={{ backgroundColor: 'var(--color-card-bg)', border: '1px solid var(--color-border)' }}
-              >
-                <div className="skeleton-shimmer w-full aspect-square" />
-                <div className="p-3 space-y-2">
-                  <div className="skeleton-shimmer h-3 rounded w-4/5" />
-                  <div className="skeleton-shimmer h-3 rounded w-3/5" />
-                  <div className="skeleton-shimmer h-4 rounded w-2/5" />
-                </div>
-                <div className="flex gap-2 px-3 pb-3">
-                  <div className="skeleton-shimmer h-8 rounded-lg flex-1" />
-                  <div className="skeleton-shimmer h-8 rounded-lg flex-1" />
-                </div>
-              </div>
+              <ProductCardSkeleton key={i} />
             ))}
           </div>
         )}
 
         {/* Error state */}
-        {error && listings.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-16 text-center px-4">
-            <p className="font-semibold mb-2 text-text-primary">
-              Couldn&apos;t load listings
-            </p>
-            <p className="text-sm mb-4 text-text-sub">
-              {error}
-            </p>
-            <button
-              onClick={retry}
-              className="px-6 py-3 rounded-xl font-semibold text-sm transition-all active:scale-95 bg-gold text-white"
-            >
-              Try Again
-            </button>
-          </div>
-        )}
+        {error && listings.length === 0 && <FeedErrorState message={error} onRetry={retry} />}
 
         {/* Empty state */}
         {!loading && !error && listings.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-16 text-center px-4">
-            <p className="font-semibold mb-2 text-text-primary">
-              {searchQuery ? 'No results found' : 'No listings found'}
-            </p>
-            <p className="text-sm text-text-sub">
-              {searchQuery
-                ? `No listings match "${searchQuery}". Try different keywords.`
-                : 'Try a different category or expand your search radius.'}
-            </p>
-          </div>
+          <FeedEmptyState
+            filtered={Boolean(searchQuery) || activeCategory !== 'All'}
+            query={searchQuery || undefined}
+            onClear={() => {
+              setQ('')
+              setCategory('All')
+            }}
+          />
         )}
 
         {/* Feed — routed by viewMode */}

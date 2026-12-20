@@ -1,5 +1,18 @@
-
-
+import { motion } from 'framer-motion'
+import {
+  LayoutGrid,
+  Package,
+  Download,
+  Briefcase,
+  Smartphone,
+  Shirt,
+  Sofa,
+  Car,
+  Dumbbell,
+  BookOpen,
+  Shapes,
+} from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { MARKETPLACE_CATEGORIES } from '@/lib/categories'
 
 interface CategoryNavProps {
@@ -7,27 +20,43 @@ interface CategoryNavProps {
   onSelect: (category: string) => void
 }
 
-const CATEGORIES = MARKETPLACE_CATEGORIES
+const ICONS: Record<string, LucideIcon> = {
+  All: LayoutGrid,
+  'Physical Goods': Package,
+  'Digital Assets': Download,
+  'Professional Services': Briefcase,
+  Electronics: Smartphone,
+  Fashion: Shirt,
+  Home: Sofa,
+  Vehicles: Car,
+  Sports: Dumbbell,
+  Books: BookOpen,
+  Other: Shapes,
+}
 
 export default function CategoryNav({ activeCategory, onSelect }: CategoryNavProps) {
   return (
-    <div className="overflow-x-auto scrollbar-hide">
-      <div className="flex gap-2 pb-1" style={{ minWidth: 'max-content' }}>
-        {CATEGORIES.map((category) => {
+    <div className="overflow-x-auto scrollbar-hide -mx-4 px-4 pb-fade-edge" role="tablist" aria-label="Categories">
+      <div className="flex gap-2 pb-1 pr-6" style={{ minWidth: 'max-content' }}>
+        {MARKETPLACE_CATEGORIES.map((category, i) => {
           const isActive = category === activeCategory
+          const Icon = ICONS[category] ?? Shapes
           return (
-            <button
+            <motion.button
               key={category}
+              role="tab"
+              aria-selected={isActive}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25, delay: Math.min(i, 8) * 0.03 }}
+              whileTap={{ scale: 0.95 }}
               onClick={() => onSelect(category)}
-              className="px-4 py-2 rounded-full text-sm font-medium whitespace-nowrap transition-colors"
-              style={{
-                backgroundColor: isActive ? 'var(--color-gold)' : 'var(--color-card-bg)',
-                color: isActive ? '#000' : 'var(--color-text)',
-                border: isActive ? 'none' : '1px solid var(--color-secondary-bg)',
-              }}
+              className="pb-chip"
+              data-active={isActive ? 'true' : 'false'}
             >
+              <Icon className="w-3.5 h-3.5" strokeWidth={2.2} />
               {category}
-            </button>
+            </motion.button>
           )
         })}
       </div>

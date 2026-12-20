@@ -1,3 +1,4 @@
+import SignInGate from '@/components/mobile/SignInGate'
 import { useState } from 'react'
 import { Link, useLocation } from 'wouter'
 import { useAuth } from '@/components/providers/PiAuthProvider'
@@ -19,7 +20,7 @@ type Tab = 'listings' | 'orders'
 const ESCROW_META: Record<EscrowStatus, { label: string; color: string }> = {
   pending: { label: 'Pending', color: 'var(--color-gold)' },
   funded: { label: 'Funded', color: '#3B82F6' },
-  shipped: { label: 'Shipped', color: '#8B5CF6' },
+  shipped: { label: 'Shipped', color: '#C8643B' },
   delivered: { label: 'Delivered', color: '#14B8A6' },
   released: { label: 'Released', color: 'var(--color-success)' },
   completed: { label: 'Completed', color: 'var(--color-success)' },
@@ -218,21 +219,21 @@ export default function DashboardPage() {
 
   if (!isAuthenticated || !user) {
     return (
-      <main className="min-h-screen flex flex-col items-center justify-center px-6 pb-24" style={{ backgroundColor: 'var(--color-bg)' }}>
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia>🔒</EmptyMedia>
-            <EmptyTitle>Sign in required</EmptyTitle>
-            <EmptyDescription>Log in to view your seller dashboard.</EmptyDescription>
-          </EmptyHeader>
-          <Button variant="default" onClick={() => navigate('/login')}>
-            Log In
-          </Button>
-        </Empty>
-        <div className="mt-6 flex flex-wrap justify-center gap-2">
-          <Link href="/saved" className="inline-flex items-center h-10 px-4 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold">Saved</Link>
-          <Link href="/saved-searches" className="inline-flex items-center h-10 px-4 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold">Saved searches</Link>
-          <Link href="/settings" className="inline-flex items-center h-10 px-4 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold">Settings</Link>
+      <main className="min-h-screen pb-32" style={{ backgroundColor: 'var(--color-bg)' }}>
+        <div className="px-4 pt-4 max-w-lg mx-auto">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#C8643B]">Seller hub</p>
+          <h1 className="text-[26px] leading-[32px] font-bold font-heading tracking-tight mb-4 text-[#182026]">
+            Dashboard
+          </h1>
+          <SignInGate
+            title="Sign in to open your dashboard"
+            description="Manage your listings, track sales and escrow, and see how your shop is performing."
+          />
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            <Link href="/saved" className="pb-chip !h-10 justify-center">Saved</Link>
+            <Link href="/saved-searches" className="pb-chip !h-10 justify-center !px-2 text-center">Searches</Link>
+            <Link href="/settings" className="pb-chip !h-10 justify-center">Settings</Link>
+          </div>
         </div>
       </main>
     )
@@ -255,8 +256,8 @@ export default function DashboardPage() {
         {/* Header */}
         <div className="flex items-center gap-4">
           <div
-            className="w-16 h-16 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center text-2xl"
-            style={{ backgroundColor: 'var(--color-card-bg)' }}
+            className="w-16 h-16 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center text-2xl font-bold text-[#0F6B73] border border-[#EADFCF]"
+            style={{ backgroundColor: '#F5EDE0' }}
           >
             {user.avatarUrl ? (
               <img src={user.avatarUrl} alt={user.username} className="w-full h-full object-cover" />
@@ -287,10 +288,10 @@ export default function DashboardPage() {
           </div>
         ) : summary ? (
           <div className="grid grid-cols-2 gap-3">
-            <BentoCard label="Revenue" value={`${summary.revenuePi.toFixed(2)} π`} icon="💰" accent="#F0C040" />
-            <BentoCard label="Sales" value={summary.sales} icon="🛍️" accent="#8B5CF6" />
+            <BentoCard label="Revenue" value={`${summary.revenuePi.toFixed(2)} π`} icon="💰" accent="#D9922E" />
+            <BentoCard label="Sales" value={summary.sales} icon="🛍️" accent="#C8643B" />
             <BentoCard label="Active Listings" value={summary.activeListings} icon="🏪" accent="#14B8A6" />
-            <BentoCard label="Active Escrows" value={summary.activeEscrows} icon="🔒" accent="#3B82F6" />
+            <BentoCard label="Active Escrows" value={summary.activeEscrows} icon="🔒" accent="#0F6B73" />
           </div>
         ) : null}
 

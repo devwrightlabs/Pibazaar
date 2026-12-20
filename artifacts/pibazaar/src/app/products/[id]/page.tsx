@@ -1,17 +1,64 @@
 import { useEffect, useState } from 'react'
 import { useParams, useLocation } from 'wouter'
-import { Package } from 'lucide-react'
+import { motion, AnimatePresence } from 'framer-motion'
+import {
+  Package,
+  MessageCircle,
+  Lock,
+  ShieldCheck,
+  Truck,
+  Handshake,
+  Download,
+  MapPin,
+  ImageOff,
+  BadgeCheck,
+  Zap,
+  ChevronLeft,
+  ChevronRight,
+} from 'lucide-react'
 import { useListing, useStartConversation } from '@/lib/api/hooks'
 import { marketplaceFeaturesApi } from '@/lib/api/client'
 import { useAuth } from '@/components/providers/PiAuthProvider'
 import {
   PhoneScreen,
   EmptyStateCard,
-  SkeletonList,
   ErrorStateCard,
   VerifiedPioneerPill,
 } from '@/components/mobile/PhonePrimitives'
 import { ShareListingButton } from '@/components/placeholders/ShareListingButton'
+import { usePiUsdPrice, formatUsd, formatPi } from '@/hooks/usePiUsdPrice'
+
+const CONDITION_LABELS: Record<string, string> = {
+  new: 'New',
+  like_new: 'Like New',
+  good: 'Good',
+  fair: 'Fair',
+}
+
+function DetailSkeleton() {
+  return (
+    <div className="space-y-4" aria-busy="true" aria-label="Loading listing">
+      <div className="skeleton-shimmer w-full aspect-[4/3] rounded-[24px]" />
+      <div className="space-y-2">
+        <div className="skeleton-shimmer h-8 w-2/5 rounded-lg" />
+        <div className="skeleton-shimmer h-5 w-4/5 rounded-lg" />
+        <div className="skeleton-shimmer h-4 w-3/5 rounded-lg" />
+      </div>
+      <div className="pb-card p-4 flex items-center gap-3">
+        <div className="skeleton-shimmer w-12 h-12 rounded-full" />
+        <div className="flex-1 space-y-2">
+          <div className="skeleton-shimmer h-4 w-1/2 rounded-md" />
+          <div className="skeleton-shimmer h-3 w-1/3 rounded-md" />
+        </div>
+      </div>
+      <div className="pb-card p-4 space-y-3">
+        <div className="skeleton-shimmer h-4 w-2/5 rounded-md" />
+        <div className="skeleton-shimmer h-3 w-full rounded-md" />
+        <div className="skeleton-shimmer h-3 w-5/6 rounded-md" />
+      </div>
+    </div>
+  )
+}
 
 export default function ProductDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -20,6 +67,8 @@ export default function ProductDetailPage() {
   const { data, isLoading, error, refetch } = useListing(id)
   const startConversation = useStartConversation()
   const [activeImg, setActiveImg] = useState(0)
+  const [imgErrors, setImgErrors] = useState<Record<number, boolean>>({})
+  const usdPerPi = usePiUsdPrice()
 
   useEffect(() => {
     if (id) {
@@ -51,7 +100,7 @@ export default function ProductDetailPage() {
   if (isLoading) {
     return (
       <PhoneScreen title="Listing" backHref="/marketplace">
-        <SkeletonList rows={4} />
+        <DetailSkeleton />
       </PhoneScreen>
     )
   }
@@ -84,7 +133,19 @@ export default function ProductDetailPage() {
 
   const sellerName = seller?.username || 'Pioneer'
   const isOwner = Boolean(user && user.id === listing.sellerId)
-  const priceStr = `${listing.priceInPi} Pi`
+  const piText = `${formatPi(listing.priceInPi)} π`
+  const usdText = formatUsd(listing.priceInPi, usdPerPi)
+  const images = listing.images ?? []
+  const currentImg = images[activeImg]
+  const showImg = Boolean(currentImg) && !imgErrors[activeImg]
+  const conditionLabel = CONDITION_LABELS[listing.condition] ?? listing.condition
+  const locationText = [listing.city, listing.country].filter(Boolean).join(', ')
+  const isDigital = listing.productType === 'digital'
+
+  const step = (dir: number) => {
+    if (images.length < 2) return
+    setActiveImg((i) => (i + dir + images.length) % images.length)
+  }
 
   return (
     <PhoneScreen
@@ -93,51 +154,120 @@ export default function ProductDetailPage() {
       rightSlot={<ShareListingButton listingId={listing.id} />}
       bottomBar={
         !isOwner ? (
-          <div className="space-y-2">
-            <button
+          <div className="flex items-center gap-3">
+            <div className="min-w-0 shrink-0 pl-1">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5F6A73]">Total</p>
+              <p className="text-[18px] leading-[22px] font-bold font-heading text-[#182026] whitespace-nowrap">
+                {piText}
+              </p>
+              {usdText && <p className="text-[11px] font-semibold text-[#5F6A73]">≈ {usdText}</p>}
+            </div>
+            <motion.button
+              whileTap={{ scale: 0.97 }}
               type="button"
               onClick={handleMessageSeller}
               disabled={startConversation.isPending}
-              className="w-full py-1.5 text-center text-[14px] font-semibold text-[#5A6570] hover:text-[#182026] transition"
+              aria-label={`Message @${sellerName}`}
+              className="w-12 h-12 shrink-0 rounded-2xl bg-[#F5EDE0] text-[#0F6B73] flex items-center justify-center disabled:opacity-60"
             >
-              Message @{sellerName}
-            </button>
-            <button
+              <MessageCircle className="w-5 h-5" />
+            </motion.button>
+            <motion.button
+              whileTap={{ scale: 0.97 }}
               type="button"
               onClick={() => setLocation(`/checkout/${listing.id}`)}
-              className="w-full h-12 rounded-full bg-[#0F6B73] hover:bg-[#0B555C] text-[#FFFFFF] text-[15px] font-semibold transition active:scale-[0.98]"
+              className="pb-cta flex-1 min-w-0 !px-3 text-[15px]"
             >
-              Buy for {priceStr}
-            </button>
-            <p className="w-full py-1 text-center text-[13px] font-medium text-[#5A6570]">
-              Pi Wallet or PiPeg settlement at checkout
-            </p>
+              <Lock className="w-4 h-4 shrink-0" />
+              <span className="truncate">Buy with Escrow</span>
+            </motion.button>
           </div>
         ) : undefined
       }
     >
-      {/* Clean Photo Surface */}
-      <div className="w-full aspect-[4/3] rounded-2xl bg-[#F5EDE0] overflow-hidden flex items-center justify-center">
-        {listing.images[activeImg] ? (
-          <img
-            src={listing.images[activeImg]}
-            alt={listing.title}
-            className="w-full h-full object-cover"
-          />
-        ) : (
-          <span className="text-[14px] text-[#5A6570]">No photo uploaded</span>
+      {/* Gallery */}
+      <div className="relative w-full aspect-[4/3] rounded-[24px] overflow-hidden bg-[#F5EDE0] shadow-[0_12px_32px_-18px_rgba(74,52,25,0.45)]">
+        <AnimatePresence mode="wait" initial={false}>
+          {showImg ? (
+            <motion.img
+              key={currentImg}
+              src={currentImg}
+              alt={listing.title}
+              initial={{ opacity: 0, scale: 1.02 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.25 }}
+              drag={images.length > 1 ? 'x' : false}
+              dragConstraints={{ left: 0, right: 0 }}
+              dragElastic={0.15}
+              onDragEnd={(_, info) => {
+                if (info.offset.x < -40) step(1)
+                else if (info.offset.x > 40) step(-1)
+              }}
+              onError={() => setImgErrors((m) => ({ ...m, [activeImg]: true }))}
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+          ) : (
+            <div
+              className="absolute inset-0 flex flex-col items-center justify-center gap-2"
+              style={{ background: 'linear-gradient(145deg, #F8EFDF 0%, #EEDFC8 100%)' }}
+            >
+              <div className="w-14 h-14 rounded-2xl bg-white/80 flex items-center justify-center shadow-sm">
+                <ImageOff className="w-6 h-6 text-[#0F6B73]" />
+              </div>
+              <span className="text-[13px] font-medium text-[#5F6A73]">No photo uploaded yet</span>
+            </div>
+          )}
+        </AnimatePresence>
+
+        <div className="absolute top-3 left-3 flex gap-1.5">
+          {listing.isProSeller && (
+            <span className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-[#0F6B73] text-white text-[11px] font-bold uppercase tracking-wide shadow-sm">
+              <BadgeCheck className="w-3.5 h-3.5" /> Pro seller
+            </span>
+          )}
+          {listing.isBoosted && (
+            <span className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-[#C8643B] text-white text-[11px] font-bold uppercase tracking-wide shadow-sm">
+              <Zap className="w-3.5 h-3.5 fill-current" /> Boosted
+            </span>
+          )}
+        </div>
+
+        {images.length > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={() => step(-1)}
+              aria-label="Previous photo"
+              className="absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/85 text-[#182026] flex items-center justify-center shadow-sm backdrop-blur active:scale-90 transition"
+            >
+              <ChevronLeft className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => step(1)}
+              aria-label="Next photo"
+              className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/85 text-[#182026] flex items-center justify-center shadow-sm backdrop-blur active:scale-90 transition"
+            >
+              <ChevronRight className="w-5 h-5" />
+            </button>
+            <span className="absolute bottom-3 right-3 h-6 px-2 rounded-full bg-[#182026]/70 text-white text-[11px] font-semibold flex items-center backdrop-blur">
+              {activeImg + 1} / {images.length}
+            </span>
+          </>
         )}
       </div>
 
-      {listing.images.length > 1 && (
-        <div className="flex gap-2 overflow-x-auto scrollbar-hide">
-          {listing.images.map((img, i) => (
+      {images.length > 1 && (
+        <div className="flex gap-2 overflow-x-auto scrollbar-hide -mt-1">
+          {images.map((img, i) => (
             <button
               key={img + i}
               type="button"
               onClick={() => setActiveImg(i)}
-              className={`w-14 h-14 rounded-xl overflow-hidden shrink-0 border-2 ${
-                i === activeImg ? 'border-[#0F6B73]' : 'border-transparent'
+              aria-label={`Show photo ${i + 1}`}
+              className={`w-16 h-16 rounded-2xl overflow-hidden shrink-0 border-2 transition ${
+                i === activeImg ? 'border-[#0F6B73] shadow-md' : 'border-transparent opacity-80'
               }`}
             >
               <img src={img} alt="" className="w-full h-full object-cover" />
@@ -147,36 +277,111 @@ export default function ProductDetailPage() {
       )}
 
       {/* Price-first hierarchy */}
-      <section className="space-y-1">
-        <p className="text-[28px] leading-[34px] font-bold font-heading text-[#182026]">
-          {priceStr}
-        </p>
+      <section className="space-y-2">
+        <div className="flex items-baseline gap-2 flex-wrap">
+          <p className="text-[32px] leading-[36px] font-bold font-heading tracking-tight text-[#182026]">
+            {formatPi(listing.priceInPi)} <span className="text-[#0F6B73]">π</span>
+          </p>
+          {usdText && (
+            <span className="text-[15px] font-semibold text-[#5F6A73]">≈ {usdText} USD</span>
+          )}
+        </div>
         <h2 className="text-[20px] leading-[26px] font-semibold font-heading text-[#182026]">
           {listing.title}
         </h2>
-        <p className="text-[13px] text-[#5A6570]">
-          {listing.condition.replace('_', ' ')} · {listing.productType}
-          {listing.city || listing.country ? ` · ${[listing.city, listing.country].filter(Boolean).join(', ')}` : ''}
-        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center h-7 px-2.5 rounded-full bg-white border border-[#EADFCF] text-[12px] font-semibold text-[#182026]">
+            {conditionLabel}
+          </span>
+          <span className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-white border border-[#EADFCF] text-[12px] font-semibold text-[#182026] capitalize">
+            {isDigital ? <Download className="w-3.5 h-3.5 text-[#0F6B73]" /> : <Package className="w-3.5 h-3.5 text-[#0F6B73]" />}
+            {listing.productType}
+          </span>
+          {locationText && (
+            <span className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-white border border-[#EADFCF] text-[12px] font-semibold text-[#182026]">
+              <MapPin className="w-3.5 h-3.5 text-[#C8643B]" />
+              {locationText}
+            </span>
+          )}
+          {listing.allowOffers && (
+            <span className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-[#FBEFD9] text-[12px] font-semibold text-[#9A6416]">
+              <Handshake className="w-3.5 h-3.5" />
+              Offers welcome
+            </span>
+          )}
+        </div>
       </section>
 
-      {/* Seller row with Verified Pioneer badge + rating */}
-      <section className="p-4 rounded-2xl bg-[#F5EDE0] flex items-center justify-between gap-3">
-        <div className="min-w-0 space-y-1">
+      {/* Seller card */}
+      <section className="pb-card p-4 flex items-center gap-3">
+        <div
+          className="w-12 h-12 rounded-full flex items-center justify-center text-[18px] font-bold text-white shrink-0"
+          style={{ background: 'linear-gradient(160deg, #17808A 0%, #0B555C 100%)' }}
+        >
+          {sellerName.charAt(0).toUpperCase()}
+        </div>
+        <div className="min-w-0 flex-1 space-y-1">
           <p className="text-[15px] font-semibold text-[#182026] truncate">@{sellerName}</p>
           <VerifiedPioneerPill
             isVerified={Boolean(seller?.isVerified || seller?.isKycVerified)}
             trustScore={seller?.trustScore ?? 0}
             reviewCount={(seller as { reviewCount?: number } | null)?.reviewCount ?? 0}
           />
+          {typeof seller?.totalSales === 'number' && seller.totalSales > 0 && (
+            <p className="text-[12px] text-[#5F6A73]">{seller.totalSales} completed sales</p>
+          )}
         </div>
+        {!isOwner && (
+          <motion.button
+            whileTap={{ scale: 0.95 }}
+            type="button"
+            onClick={handleMessageSeller}
+            disabled={startConversation.isPending}
+            className="shrink-0 h-10 px-3.5 rounded-xl bg-[#F5EDE0] text-[#0F6B73] text-[13px] font-bold disabled:opacity-60"
+          >
+            Message
+          </motion.button>
+        )}
       </section>
 
-      {/* Concise description */}
+      {/* Pi Escrow protection breakdown */}
+      <section className="rounded-[20px] border border-[#CFE3E2] bg-[#F1F8F7] p-4 space-y-3">
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded-xl bg-[#0F6B73] text-white flex items-center justify-center">
+            <ShieldCheck className="w-4.5 h-4.5" />
+          </div>
+          <div>
+            <h3 className="text-[15px] font-bold font-heading text-[#182026]">Pi Escrow Protection</h3>
+            <p className="text-[12px] text-[#5F6A73]">Your payment stays protected until you confirm.</p>
+          </div>
+        </div>
+        <ol className="space-y-2.5">
+          {[
+            { Icon: Lock, title: 'You pay into escrow', text: `Your ${piText} is held safely — the seller can't withdraw it yet.` },
+            { Icon: isDigital ? Download : Truck, title: isDigital ? 'Seller delivers digitally' : 'Seller ships or meets you', text: isDigital ? 'You receive the digital item and check it matches the listing.' : 'Track shipping or arrange a local meetup with the seller.' },
+            { Icon: ShieldCheck, title: 'You confirm, funds release', text: 'Release payment only when you are happy. Open a dispute if something is wrong.' },
+          ].map(({ Icon, title, text }, i) => (
+            <li key={title} className="flex gap-3">
+              <div className="flex flex-col items-center">
+                <span className="w-7 h-7 rounded-full bg-white border border-[#CFE3E2] text-[#0F6B73] flex items-center justify-center shrink-0">
+                  <Icon className="w-3.5 h-3.5" />
+                </span>
+                {i < 2 && <span className="w-px flex-1 bg-[#CFE3E2] mt-1" />}
+              </div>
+              <div className="pb-1">
+                <p className="text-[13px] font-semibold text-[#182026]">{title}</p>
+                <p className="text-[12.5px] leading-[18px] text-[#5F6A73]">{text}</p>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* Description */}
       {listing.description && (
-        <section className="space-y-1.5">
-          <h3 className="text-[14px] font-semibold text-[#182026]">Description</h3>
-          <p className="text-[15px] leading-[22px] text-[#5A6570] whitespace-pre-line">
+        <section className="pb-card p-4 space-y-2">
+          <h3 className="text-[14px] font-bold font-heading text-[#182026]">Description</h3>
+          <p className="text-[15px] leading-[22px] text-[#3F4A52] whitespace-pre-line">
             {listing.description}
           </p>
         </section>
