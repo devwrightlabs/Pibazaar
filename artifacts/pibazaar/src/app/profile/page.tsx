@@ -1,5 +1,5 @@
 /**
- * Profile — PiBazaar
+ * Profile — BazaarNet
  *
  * Reads the authenticated user from `useAuth()` and lets them edit
  * username / bio / avatar / country via `useUpdateProfile()` (then `refresh()`).

@@ -1,4 +1,4 @@
-# PiBazaar API Contract
+# BazaarNet API Contract
 
 Base URL (dev): `http://localhost:8080/api` — in production behind the artifact path prefix.
 All JSON. Auth via `Authorization: Bearer <JWT>` (also accepted as `token` cookie).
@@ -104,7 +104,7 @@ New messages are pushed in realtime (see WebSocket) and create a notification fo
 | DELETE | `/addresses/:id` | yes (owner) | — | `{ ok: true }` |
 
 ## Shipping Directory — `/shipping`
-**Informational only.** PiBazaar does not manage, track, or facilitate shipping. Couriers are surfaced as outbound links grouped by coverage; all fulfillment/handling is arranged offline between buyer and seller. Clients MUST render the returned `disclaimer` prominently.
+**Informational only.** BazaarNet does not manage, track, or facilitate shipping. Couriers are surfaced as outbound links grouped by coverage; all fulfillment/handling is arranged offline between buyer and seller. Clients MUST render the returned `disclaimer` prominently.
 
 | Method | Path | Auth | Query / Body | Response |
 |---|---|---|---|---|

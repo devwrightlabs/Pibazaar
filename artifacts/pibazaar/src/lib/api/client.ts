@@ -1,4 +1,4 @@
-// Self-contained typed API client for the PiBazaar Express backend.
+// Self-contained typed API client for the BazaarNet Express backend.
 // All requests go through the dev proxy at `/api/*` (→ localhost:8080).
 // Auth is a Bearer JWT persisted in localStorage.
 

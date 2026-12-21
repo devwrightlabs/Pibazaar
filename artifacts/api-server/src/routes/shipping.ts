@@ -51,7 +51,7 @@ router.get(
       carriers: rows,
       grouped,
       disclaimer:
-        "This directory is informational only. PiBazaar does not manage, track, or facilitate shipping. All fulfillment and handling are arranged and completed offline, directly between buyer and seller.",
+        "This directory is informational only. BazaarNet does not manage, track, or facilitate shipping. All fulfillment and handling are arranged and completed offline, directly between buyer and seller.",
     });
   }),
 );

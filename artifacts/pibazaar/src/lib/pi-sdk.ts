@@ -109,10 +109,10 @@ export async function waitForPiSdk(timeoutMs = 4000): Promise<PiSDK | null> {
 export function describePiSdkUnavailable(): string {
   const loadError = getPiSdkLoadError()
   if (loadError) {
-    return `${loadError}. Check your connection and reload, or open PiBazaar inside the Pi Browser.`
+    return `${loadError}. Check your connection and reload, or open BazaarNet inside the Pi Browser.`
   }
   return (
-    'Pi SDK not detected (window.Pi is undefined). Open PiBazaar inside the ' +
+    'Pi SDK not detected (window.Pi is undefined). Open BazaarNet inside the ' +
     'Pi Browser (or the Pi Sandbox) — Pi login is only available there.'
   )
 }
@@ -155,7 +155,7 @@ export function isPiDebugEnabled(): boolean {
 export function piDebugAlert(message: string): void {
   if (typeof window === 'undefined' || !isPiDebugEnabled()) return
   try {
-    window.alert(`[PiBazaar debug] ${message}`)
+    window.alert(`[BazaarNet debug] ${message}`)
   } catch {
     /* alert blocked */
   }
@@ -330,7 +330,7 @@ export const LISTING_FEE_PI = 0.5
 export function payListingFee(listingId: string): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     if (!(typeof window !== 'undefined' && window.Pi)) {
-      reject(new Error('Pi SDK not available — open PiBazaar in the Pi Browser.'))
+      reject(new Error('Pi SDK not available — open BazaarNet in the Pi Browser.'))
       return
     }
 
@@ -342,7 +342,7 @@ export function payListingFee(listingId: string): Promise<void> {
     window.Pi.createPayment(
       {
         amount: LISTING_FEE_PI,
-        memo: 'PiBazaar listing fee',
+        memo: 'BazaarNet listing fee',
         metadata: { type: 'listing_fee', listingId },
       },
       {

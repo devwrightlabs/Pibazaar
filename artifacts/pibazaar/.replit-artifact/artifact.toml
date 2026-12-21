@@ -1,6 +1,6 @@
 kind = "web"
 previewPath = "/"
-title = "PiBazaar"
+title = "BazaarNet"
 version = "1.0.0"
 id = "artifacts/pibazaar"
 router = "path"

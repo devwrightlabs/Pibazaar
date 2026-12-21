@@ -50,7 +50,7 @@ export function BoldCommerce() {
             <div className="w-8 h-8 rounded-full bg-[#F0C040] flex items-center justify-center font-black text-black text-sm">π</div>
             <div>
               <p className="text-[10px] text-gray-500 leading-none">Good morning 👋</p>
-              <p className="text-sm font-bold text-white leading-tight">PiBazaar</p>
+              <p className="text-sm font-bold text-white leading-tight">BazaarNet</p>
             </div>
           </div>
           <div className="flex items-center gap-3">

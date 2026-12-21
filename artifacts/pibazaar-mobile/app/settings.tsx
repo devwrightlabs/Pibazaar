@@ -427,7 +427,7 @@ export default function SettingsScreen() {
         </Pressable>
 
         <Text style={[styles.version, { color: colors.mutedForeground }]}>
-          PiBazaar · v1.0.0 · Powered by Pi Network
+          BazaarNet · v1.0.0 · Powered by Pi Network
         </Text>
       </ScrollView>
     </>

@@ -18,10 +18,10 @@ author = "agent"
 
 [[workflows.workflow.tasks]]
 task = "workflow.run"
-args = "artifacts/pibazaar-mobile: PiBazaar Mobile"
+args = "artifacts/pibazaar-mobile: BazaarNet Mobile"
 
 [[workflows.workflow]]
-name = "artifacts/pibazaar-mobile: PiBazaar Mobile"
+name = "artifacts/pibazaar-mobile: BazaarNet Mobile"
 author = "agent"
 
 [workflows.workflow.metadata]

@@ -47,7 +47,7 @@ export function Scene1() {
           className="mb-8 flex items-center gap-4"
         >
           <div className="w-16 h-16 rounded-full bg-[var(--color-primary)] flex items-center justify-center font-display font-bold text-4xl text-black shadow-lg shadow-[var(--color-primary)]/40">π</div>
-          <span className="font-display text-5xl font-bold tracking-tight">PiBazaar</span>
+          <span className="font-display text-5xl font-bold tracking-tight">BazaarNet</span>
         </motion.div>
 
         <motion.h1 

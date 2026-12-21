@@ -1,6 +1,6 @@
 kind = "mobile"
 previewPath = "/pibazaar-mobile"
-title = "PiBazaar Mobile"
+title = "BazaarNet Mobile"
 version = "1.0.0"
 id = "artifacts/pibazaar-mobile"
 router = "path"

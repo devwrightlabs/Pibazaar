@@ -25,7 +25,7 @@ export default function NotFound() {
           fontFamily: 'Sora, sans-serif',
         }}
       >
-        Back to PiBazaar
+        Back to BazaarNet
       </Link>
     </main>
   )

@@ -331,7 +331,7 @@ export default function CheckoutPage() {
           <PiPayButton
             escrowId={escrow.id}
             amount={escrow.amountPi}
-            memo={`PiBazaar: ${listing.title}`}
+            memo={`BazaarNet: ${listing.title}`}
             metadata={{ listingId: listing.id }}
             onComplete={() => navigate(`/orders/${escrow.id}`)}
             onCancel={() =>

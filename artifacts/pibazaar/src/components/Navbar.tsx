@@ -29,7 +29,7 @@ export default function Navbar() {
             <span className="font-bold text-black text-sm">π</span>
           </div>
           <span className="text-lg font-bold font-heading text-text-primary whitespace-nowrap">
-            Pi Bazaar
+            BazaarNet
           </span>
         </Link>
 

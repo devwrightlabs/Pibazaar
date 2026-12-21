@@ -1,5 +1,5 @@
 /**
- * Pi SDK payment wrapper — PiBazaar Mobile
+ * Pi SDK payment wrapper — BazaarNet Mobile
  *
  * window.Pi is only present inside the Pi Browser (web). React Native cannot
  * call it directly, so callers should check isPiAvailable() first and degrade

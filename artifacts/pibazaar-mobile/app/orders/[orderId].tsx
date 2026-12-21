@@ -1,5 +1,5 @@
 /**
- * Order Detail — PiBazaar Mobile
+ * Order Detail — BazaarNet Mobile
  *
  * Escrow detail + lifecycle actions over the Express api-server.
  * Lifecycle: pending → funded → shipped → delivered → released/completed
@@ -232,7 +232,7 @@ export default function OrderDetailScreen() {
     if (!isPiAvailable()) {
       Alert.alert(
         "Pi Browser required",
-        "Funding an order with Pi is only available inside the Pi Browser. Open PiBazaar in your Pi Browser to complete this payment."
+        "Funding an order with Pi is only available inside the Pi Browser. Open BazaarNet in your Pi Browser to complete this payment."
       );
       return;
     }
@@ -240,7 +240,7 @@ export default function OrderDetailScreen() {
     createPiPayment(
       {
         amount: escrow.amountPi,
-        memo: `PiBazaar order ${escrow.id.slice(0, 8).toUpperCase()}`,
+        memo: `BazaarNet order ${escrow.id.slice(0, 8).toUpperCase()}`,
         metadata: { escrowId: escrow.id },
       },
       {
