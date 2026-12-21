@@ -58,3 +58,16 @@ Last updated: 2026-12-19 (America/Nassau, UTC-5)
 - **CI:** `.github/workflows/ci.yml` now runs on push to `main` and `feat/**` and on pull requests: pnpm install → worker unit tests → build workspace libs → frontend typecheck → frontend build. No deploy steps or secrets.
 - **Verification:** worker tests **29/29 passing** (21 existing + 8 PiPeg), frontend typecheck **0 errors**, root typecheck **0 errors**, production build **OK**, CI YAML parses cleanly, secret scan clean.
 - **Not done (needs Brenden's explicit approval):** no push, no merge to `main`, no Supabase migrations, no Cloudflare deploy.
+
+## 2026-12-21 — Dedicated /refund Refund Policy page + footer link (`feat/marketplace-8-features`, local only)
+- **Problem (QA pass 2026-12-21):** `/refund` rendered the soft 404 ("This page doesn't exist yet") and no footer linked to a Refund Policy.
+- **Fix:**
+  - New `artifacts/pibazaar/src/app/refund/page.tsx`: phone-native Refund Policy page (`< Back` context header, centered `.phone-shell`, crisp white `#FFFFFF` surface, warm sand `#F5EDE0` "Customer refund rule" callout quoting Terms §6 verbatim, charcoal `#182026` ink, 8pt spacing, `pb-32` to clear the 5-tab bottom nav). Sections: when you can get a refund, escrow protection, delivery proof & buyer confirmation before escrow release, how to request a refund (order chat → dispute before confirming receipt → Dispute Resolution Center timeline), how refunds are paid, fees (0.5 π flat seller listing fee, 2% platform fee from seller payout), contact `support@pibazaar.app`.
+  - `App.tsx`: registered `/refund` and alias `/refunds`.
+  - Added a `Refund Policy` (`/refund`) link to `SiteFooter` (shared by `/` and `/browse`) and to the footers on `/terms`, `/privacy`, and `/support`. `/marketplace` previously had no legal footer, so it now renders `SiteFooter`.
+- **Verification (local build served on 127.0.0.1:4391, headless Chrome):**
+  - `pnpm --filter @workspace/pibazaar run typecheck`: 0 errors. `pnpm --filter @workspace/pibazaar run build`: OK. `node --test deploy/cloudflare/_worker.test.mjs`: 29/29 passing.
+  - `/refund` and `/refunds` render the "Refund Policy" heading (not the 404) at 390×844 and 375×812, with the customer refund rule, fees, and support email present.
+  - `Refund Policy` footer link present on `/`, `/marketplace`, `/browse`, `/terms`, `/privacy`, `/support`.
+  - All checked routes: `scrollWidth === innerWidth`, `centerDiff = 0`, 0 uncaught JS errors. Temp server stopped afterward.
+- **Not done:** local only — no Cloudflare deploy, no Supabase migrations, no GitHub push, no merge to `main`. Live `/refund` on `pibazaar-j7v.pages.dev` stays a soft 404 until the next approved deploy.

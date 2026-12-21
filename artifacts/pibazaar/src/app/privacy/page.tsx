@@ -138,6 +138,10 @@ export default function PrivacyPage() {
             Support
           </Link>
           <span className="mx-2 text-muted-foreground">·</span>
+          <Link href="/refund" className="text-primary hover:underline">
+            Refund Policy
+          </Link>
+          <span className="mx-2 text-muted-foreground">·</span>
           <Link href="/login" className="text-primary hover:underline">
             Back to login
           </Link>

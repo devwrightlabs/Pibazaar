@@ -21,6 +21,10 @@ export default function SiteFooter() {
           Privacy Policy
         </Link>
         <span className="text-muted-foreground" aria-hidden="true">·</span>
+        <Link href="/refund" className="text-primary hover:underline">
+          Refund Policy
+        </Link>
+        <span className="text-muted-foreground" aria-hidden="true">·</span>
         <Link href="/support" className="text-primary hover:underline">
           Support
         </Link>

@@ -75,6 +75,10 @@ export default function SupportPage() {
             Privacy Policy
           </Link>
           <span className="mx-2 text-muted-foreground">·</span>
+          <Link href="/refund" className="text-primary hover:underline">
+            Refund Policy
+          </Link>
+          <span className="mx-2 text-muted-foreground">·</span>
           <Link href="/" className="text-primary hover:underline">
             Back to PiBazaar
           </Link>

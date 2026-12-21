@@ -37,6 +37,7 @@ import EscrowPage from "@/app/transactions/escrow/[transactionId]/page";
 import NotFound from "@/app/not-found";
 import SavedPage from "@/app/saved/page";
 import SupportPage from "@/app/support/page";
+import RefundPage from "@/app/refund/page";
 import SavedSearchesPage from "@/app/saved-searches/page";
 import DiscoveryPage from "@/app/discovery/page";
 import SellerAnalyticsPage from "@/app/seller/analytics/page";
@@ -85,6 +86,8 @@ function AppRoutes() {
         <Route path="/terms" component={TermsPage} />
         <Route path="/support" component={SupportPage} />
         <Route path="/help" component={SupportPage} />
+        <Route path="/refund" component={RefundPage} />
+        <Route path="/refunds" component={RefundPage} />
         <Route path="/shipping" component={ShippingPage} />
         <Route path="/transactions/escrow/:transactionId" component={EscrowPage} />
         <Route path="/saved" component={SavedPage} />
