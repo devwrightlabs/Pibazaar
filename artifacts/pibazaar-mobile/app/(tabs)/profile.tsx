@@ -80,7 +80,7 @@ export default function ProfileScreen() {
             <Feather name="user" size={40} color={colors.mutedForeground} />
           </View>
           <Text style={[styles.heading, { color: colors.text }]}>
-            Welcome to PiBazaar
+            Welcome to BazaarNet
           </Text>
           <Text
             style={[styles.subtitle, { color: colors.mutedForeground }]}

@@ -56,7 +56,7 @@ export default function HomeScreen() {
       >
         <View style={styles.headerRow}>
           <View>
-            <Text style={[styles.brand, { color: colors.gold }]}>PiBazaar</Text>
+            <Text style={[styles.brand, { color: colors.gold }]}>BazaarNet</Text>
             <Text style={[styles.tagline, { color: colors.mutedForeground }]}>
               Pi Network Marketplace
             </Text>
@@ -138,7 +138,7 @@ export default function HomeScreen() {
             <EmptyState
               icon="package"
               title="No listings yet"
-              subtitle="Be the first to sell on PiBazaar!"
+              subtitle="Be the first to sell on BazaarNet!"
             />
           }
           renderItem={({ item }) => <ListingCard listing={item} />}

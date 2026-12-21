@@ -1,5 +1,5 @@
 /**
- * Login — PiBazaar
+ * Login — BazaarNet
  *
  * Single-step authentication: one "Login with Pi" button that runs the Pi SDK
  * (`username` scope) via the shared auth provider. The provider awaits Pi.init()
@@ -54,7 +54,7 @@ export default function LoginPage() {
           <div className="inline-flex items-center justify-center w-12 h-12 rounded-full mb-4 bg-primary">
             <span className="font-bold text-primary-foreground text-xl">π</span>
           </div>
-          <h1 className="text-2xl font-bold mb-1 font-heading text-foreground">PiBazaar</h1>
+          <h1 className="text-2xl font-bold mb-1 font-heading text-foreground">BazaarNet</h1>
           <p className="text-sm text-muted-foreground">
             The decentralized marketplace for Pioneers.
           </p>

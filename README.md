@@ -1,4 +1,4 @@
-# Pibazaar 🛍️
+# BazaarNet 🛍️
 
 **Decentralized peer-to-peer marketplace powered by Pi Network.**
 

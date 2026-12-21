@@ -1,4 +1,4 @@
-// Self-contained typed API client for the PiBazaar Express backend (mobile).
+// Self-contained typed API client for the BazaarNet Express backend (mobile).
 // Requests target an absolute base URL (Expo bundles run outside the web proxy),
 // derived from EXPO_PUBLIC_DOMAIN. Auth is a Bearer JWT persisted in AsyncStorage.
 

@@ -1,5 +1,5 @@
 /**
- * Login — PiBazaar Mobile
+ * Login — BazaarNet Mobile
  *
  * Pi Network compliance: Pi Authentication SDK is the ONLY sign-in method.
  * There is no username/password account and no manual credential entry.
@@ -46,7 +46,7 @@ export default function LoginScreen() {
     } catch {
       // Gentle, non-blocking notice — never a destructive error on the web.
       setPiNotice(
-        "Pi login is only available inside the Pi Browser. Open PiBazaar in the Pi Browser to sign in.",
+        "Pi login is only available inside the Pi Browser. Open BazaarNet in the Pi Browser to sign in.",
       );
     } finally {
       setBusy(false);
@@ -76,7 +76,7 @@ export default function LoginScreen() {
           >
             <Text style={[styles.logoText, { color: colors.gold }]}>π</Text>
           </View>
-          <Text style={[styles.appName, { color: colors.text }]}>PiBazaar</Text>
+          <Text style={[styles.appName, { color: colors.text }]}>BazaarNet</Text>
           <Text style={[styles.tagline, { color: colors.mutedForeground }]}>
             The Pi Network marketplace
           </Text>
