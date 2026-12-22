@@ -19,9 +19,9 @@ export default function ThemeProvider({ children }: { children: React.ReactNode 
   const hasHydrated = useUIStore((state) => state._hasHydrated)
   const themeVars = useStore((state) => state.themeVars)
 
-  // On very first render (before hydration), apply the safe default
+  // On very first render (before hydration), apply the warm light default
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', 'dark')
+    document.documentElement.setAttribute('data-theme', 'light')
   }, [])
 
   // After hydration, sync the persisted preset

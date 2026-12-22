@@ -9,6 +9,7 @@ import VerifiedBadge from '@/components/VerifiedBadge'
 import TrustBadge from '@/components/marketplace/TrustBadge'
 import BuyerProtectionBadge from '@/components/ui/BuyerProtectionBadge'
 import StarRating from '@/components/ui/StarRating'
+import { useStore } from '@/store/useStore'
 
 export type CardLayout = 'grid' | 'list' | 'swipe'
 
@@ -22,6 +23,22 @@ const CONDITION_LABELS: Record<Listing['condition'], string> = {
 interface ProductCardProps {
   item: Listing
   layout?: CardLayout
+}
+
+function UsdLine({ priceInPi }: { priceInPi: number }) {
+  const piPriceUsd = useStore((s) => s.piPriceUsd)
+  if (piPriceUsd == null) {
+    return (
+      <p className="text-xs" style={{ color: 'var(--color-subtext)' }}>
+        USD shown at checkout
+      </p>
+    )
+  }
+  return (
+    <p className="text-xs" style={{ color: 'var(--color-subtext)' }}>
+      ≈ ${(priceInPi * piPriceUsd).toFixed(2)}
+    </p>
+  )
 }
 
 export default function ProductCard({ item, layout = 'grid' }: ProductCardProps) {
@@ -194,109 +211,68 @@ export default function ProductCard({ item, layout = 'grid' }: ProductCardProps)
 
   // ----- GRID layout (default) -----
   return (
-    <div
-      className="rounded-2xl overflow-hidden flex flex-col"
+    <article
+      className="flex flex-col overflow-hidden rounded-2xl shadow-card"
       style={{
-        border: item.isProSeller
-          ? '2px solid var(--color-gold)'
-          : '1px solid var(--color-border)',
         backgroundColor: 'var(--color-card-bg)',
+        border: '1px solid var(--color-border-token)',
       }}
     >
-      {/* Square image */}
-      <button onClick={handleOpen} className="relative w-full aspect-square overflow-hidden">
+      <button onClick={handleOpen} className="relative aspect-[4/3] w-full overflow-hidden text-left">
         {hasImage ? (
-          <img src={imageUrl} alt={item.title} className="w-full h-full object-cover" loading="lazy" onError={() => setImgError(true)} />
+          <img
+            src={imageUrl}
+            alt={item.title}
+            className="h-full w-full object-cover"
+            loading="lazy"
+            onError={() => setImgError(true)}
+          />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-4xl bg-secondary-bg" />
-        )}
-
-        {/* Pro-Seller badge */}
-        {item.isProSeller && (
-          <div className="absolute top-2 left-2 z-10">
-            <TrustBadge size="sm" />
+          <div
+            className="flex h-full w-full items-center justify-center text-sm font-semibold"
+            style={{ backgroundColor: 'var(--color-secondary-bg)', color: 'var(--color-subtext)' }}
+          >
+            Photo coming
           </div>
         )}
 
-        {/* Boosted badge */}
-        {item.isBoosted && !item.isProSeller && (
-          <span className="absolute top-2 left-2 text-xs font-bold px-2 py-0.5 rounded-full z-10 bg-gold text-black">
-            BOOSTED
-          </span>
-        )}
-
-        {/* Category badge + Favorite */}
-        <div className="absolute top-2 right-2 z-20 flex flex-col items-end gap-1">
-          {item.category && (
-            <span className="text-xs px-2 py-0.5 rounded-full backdrop-blur-md bg-backdrop text-text-primary">
-              {item.category}
-            </span>
-          )}
+        <div className="absolute right-2 top-2 z-20">
           <FavoriteButton listingId={item.id} size="sm" />
         </div>
 
-        {/* Floating pills — condition */}
-        <div className="absolute bottom-2 left-2 right-2 flex gap-1 flex-wrap z-10">
-          {conditionLabel && (
-            <span className="text-xs px-2 py-0.5 rounded-full backdrop-blur-md bg-backdrop text-text-primary leading-tight">
-              {conditionLabel}
-            </span>
-          )}
-        </div>
+        {locationText && (
+          <span
+            className="absolute bottom-2 left-2 max-w-[80%] truncate rounded-full px-2 py-1 text-[11px] font-semibold"
+            style={{ backgroundColor: 'rgba(255,255,255,0.92)', color: 'var(--color-text)' }}
+          >
+            {locationText}
+          </span>
+        )}
       </button>
 
-      {/* Content */}
-      <div className="p-3 flex flex-col gap-1 flex-1">
+      <div className="flex flex-1 flex-col gap-1 p-3">
+        <p className="text-lg font-bold leading-none" style={{ color: 'var(--color-text)' }}>
+          {item.priceInPi.toFixed(2)} π
+        </p>
+        <UsdLine priceInPi={item.priceInPi} />
         <button onClick={handleOpen} className="text-left">
-          <h3 className="font-semibold text-sm leading-tight line-clamp-2 font-heading text-text-primary">
+          <h3 className="line-clamp-2 text-sm font-medium leading-snug" style={{ color: 'var(--color-text)' }}>
             {item.title}
           </h3>
         </button>
-
-        <p className="font-bold text-lg text-gold">{item.priceInPi.toFixed(2)} π</p>
-
-        <p className="text-xs text-text-sub">{locationText}</p>
-
-        {/* Seller avatar */}
-        <div className="flex items-center justify-between gap-1.5 mt-1">
-          <StarRating score={4.0} size={10} />
-          <div className="flex items-center gap-1.5">
-            {item.isProSeller ? (
-              <TrustBadge size="sm" />
-            ) : (
-              <VerifiedBadge size="sm" />
-            )}
-            <div
-              className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold"
-              style={{
-                backgroundColor: 'var(--color-gold)',
-                color: '#000',
-              }}
+        <div className="mt-1 flex items-center justify-between gap-2">
+          {item.showcase ? (
+            <span
+              className="rounded-full px-2 py-0.5 text-[10px] font-semibold"
+              style={{ backgroundColor: 'var(--color-secondary-bg)', color: 'var(--color-subtext)' }}
             >
-              {sellerInitial}
-            </div>
-          </div>
-        </div>
-        <div className="mt-1">
-          <BuyerProtectionBadge tier="standard" />
+              Showcase
+            </span>
+          ) : (
+            <VerifiedBadge size="sm" />
+          )}
         </div>
       </div>
-
-      {/* Quick Actions */}
-      <div className="flex gap-2 px-3 pb-3">
-        <button
-          onClick={handleOpen}
-          className="flex-1 py-2 rounded-lg text-xs font-medium transition-all hover:opacity-80 active:scale-95 bg-secondary-bg text-text-primary border border-border"
-        >
-          View Details
-        </button>
-        <button
-          onClick={handleBuy}
-          className="flex-1 py-2 rounded-lg text-xs font-bold transition-all hover:opacity-80 active:scale-95 bg-gold text-black"
-        >
-          Buy with π
-        </button>
-      </div>
-    </div>
+    </article>
   )
 }

@@ -7,6 +7,7 @@ import Navbar from "@/components/Navbar";
 import RootErrorBoundary from "@/components/RootErrorBoundary";
 import GlobalModal from "@/components/GlobalModal";
 import BottomNav from "@/components/BottomNav";
+import LegalFooter from "@/components/LegalFooter";
 import ErrorBoundary from "@/components/ErrorBoundary";
 
 // Pages
@@ -36,6 +37,9 @@ import ShippingPage from "@/app/shipping/page";
 import EscrowPage from "@/app/transactions/escrow/[transactionId]/page";
 import NotFound from "@/app/not-found";
 import SavedPage from "@/app/saved/page";
+import HelpPage from "@/app/help/page";
+import SupportPage from "@/app/support/page";
+import RefundPage from "@/app/refund/page";
 
 const queryClient = new QueryClient();
 
@@ -68,6 +72,9 @@ function AppRoutes() {
         <Route path="/shipping" component={ShippingPage} />
         <Route path="/transactions/escrow/:transactionId" component={EscrowPage} />
         <Route path="/saved" component={SavedPage} />
+        <Route path="/help" component={HelpPage} />
+        <Route path="/support" component={SupportPage} />
+        <Route path="/refund" component={RefundPage} />
         <Route component={NotFound} />
       </Switch>
     </ErrorBoundary>
@@ -86,6 +93,7 @@ function App() {
               <AppRoutes />
             </RootErrorBoundary>
             <GlobalModal />
+            <LegalFooter />
             <BottomNav />
           </PiAuthProvider>
         </ThemeProvider>

@@ -160,6 +160,21 @@ export default function ProfilePage() {
     <main className="min-h-screen bg-background pb-24">
       <div className="max-w-2xl mx-auto px-4 pt-6 space-y-6">
         <h1 className="text-2xl font-bold font-heading text-foreground">Profile</h1>
+        <div className="grid grid-cols-3 gap-2">
+          {[
+            { href: '/orders', label: 'Orders' },
+            { href: '/dashboard', label: 'Listings' },
+            { href: '/settings', label: 'Settings' },
+          ].map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              className="flex h-11 items-center justify-center rounded-xl text-sm font-semibold border border-border bg-card text-foreground"
+            >
+              {item.label}
+            </Link>
+          ))}
+        </div>
 
         {/* Profile card */}
         <section className="rounded-2xl border border-border bg-card p-5">

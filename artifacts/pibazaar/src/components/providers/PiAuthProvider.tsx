@@ -5,7 +5,7 @@
  * Express backend (`/api/auth/*`). There is no manual username/password flow:
  * the sole entry point is "Login with Pi", which runs the Pi SDK inside the Pi
  * Browser, then exchanges the access token with the backend, which validates it
- * via GET https://api.minepi.com/v2/me (Bearer, no API key) before issuing our
+ * via POST to the Pi auth login endpoint (sessionToken, uid, username only) before issuing our
  * JWT. The JWT is the single source of truth, persisted via the API client's
  * token helpers. On mount we restore the session from GET /auth/me.
  */

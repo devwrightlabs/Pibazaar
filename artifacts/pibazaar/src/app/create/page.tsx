@@ -214,7 +214,7 @@ export default function CreateListingPage() {
       await payListingFee(id)
 
       clearDraft()
-      navigate(`/products/${id}`)
+      navigate(`/products/${id}?published=1`)
     } catch (err) {
       const msg =
         err instanceof ApiError || err instanceof Error

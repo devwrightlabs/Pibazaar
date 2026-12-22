@@ -47,10 +47,10 @@ export const useUIStore = create<UIState>()(
       viewMode: 'grid',
       setViewMode: (mode) => set({ viewMode: mode }),
 
-      themeMode: 'dark',
+      themeMode: 'light',
       setThemeMode: (mode) => set({ themeMode: mode, themePreset: mode }),
 
-      themePreset: 'dark',
+      themePreset: 'light',
       setThemePreset: (preset) => {
         // Sync themeMode for components that still read it
         const mode: ThemeMode = preset === 'light' ? 'light' : 'dark'
@@ -70,7 +70,7 @@ export const useUIStore = create<UIState>()(
       setHasHydrated: (state) => set({ _hasHydrated: state }),
     }),
     {
-      name: 'pibazaar-ui-preferences',
+      name: 'bazaarnet-ui-preferences',
       storage: createJSONStorage(() => localStorage),
 
       // Only persist these keys — exclude _hasHydrated and actions

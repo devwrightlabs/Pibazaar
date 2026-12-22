@@ -66,8 +66,10 @@ export default defineConfig({
     // Allow the app to be framed inside the Pi Browser sandbox. Vite does not
     // emit X-Frame-Options, so a frame-ancestors CSP is all that is required.
     headers: {
+      // Vite injects an inline React preamble in development. Production CSP
+      // (preview + public/_headers) stays strict and does not allow inline script.
       "Content-Security-Policy":
-        "frame-ancestors 'self' https://*.minepi.com https://*.pi https://*.replit.app https://*.replit.dev",
+        "frame-ancestors 'self' https://*.pinet.com https://*.minepi.com",
     },
     fs: {
       strict: true,
@@ -87,7 +89,7 @@ export default defineConfig({
     allowedHosts: true,
     headers: {
       "Content-Security-Policy":
-        "frame-ancestors 'self' https://*.minepi.com https://*.pi https://*.replit.app https://*.replit.dev",
+        "frame-ancestors 'self' https://*.pinet.com https://*.minepi.com; script-src 'self' https://sdk.minepi.com; connect-src 'self' https://socialchain.app https://api.minepi.com https://*.minepi.com; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com",
     },
   },
 });

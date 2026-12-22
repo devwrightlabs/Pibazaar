@@ -11,7 +11,7 @@ declare global {
 interface PiSDK {
   // Pi SDK 2.0 returns a Promise from init(); older builds returned void. Treat
   // it as a Promise and await it fully before any authenticate()/payment call.
-  init: (config: { version: string; sandbox: boolean }) => Promise<void> | void
+  init: (config: { version: string; sandbox?: boolean }) => Promise<void> | void
   authenticate: (scopes: string[], onIncompletePaymentFound: (payment: PiPayment) => void) => Promise<PiAuthResult>
   createPayment: (paymentData: PiPaymentData, callbacks: PiPaymentCallbacks) => void
   openShareDialog: (title: string, message: string) => void
@@ -235,15 +235,15 @@ export async function initPiSdk(): Promise<boolean> {
     return false
   }
 
-  const sandbox = resolvePiSandboxMode()
-  resolvedSandboxMode = sandbox
+  // PiNet: initialise with version only. Passing `sandbox` is not allowed.
+  resolvedSandboxMode = null
 
   piInitPromise = (async () => {
     try {
       // Pi.init() returns a Promise in SDK 2.0 — await it fully before auth.
-      await pi.init({ version: '2.0', sandbox })
+      await pi.init({ version: '2.0' })
       piSdkInitialised = true
-      console.info(`[pi-sdk] Initialized successfully (sandbox: ${sandbox})`)
+      console.info('[pi-sdk] Initialized successfully')
       return true
     } catch (error) {
       console.error('[pi-sdk] Initialization failed:', error)
@@ -266,7 +266,7 @@ export async function authenticateWithPi(): Promise<PiAuthResult | null> {
       return null
     }
 
-    const scopes = ['username', 'payments', 'wallet_address']
+    const scopes = ['username']
 
     // Handle any payment that was started but not finished (e.g. app crashed
     // mid-flow). We relay it to the backend which approves + completes it so
@@ -469,10 +469,10 @@ export async function completePaymentOnServer(
 
 export async function fetchPiPrice(): Promise<number | null> {
   try {
-    const response = await fetch('https://api.minepi.com/v2/prices/pi')
+    const response = await fetch('/api/pi-price')
     if (!response.ok) throw new Error('Failed to fetch Pi price')
-    const data = await response.json() as { price?: number }
-    return data.price ?? null
+    const data = await response.json() as { price?: number | null }
+    return typeof data.price === 'number' ? data.price : null
   } catch (error) {
     console.error('Failed to fetch Pi price:', error)
     return null

@@ -173,11 +173,12 @@ function BrowseContent() {
         ) : listings.length === 0 ? (
           <Empty className="border border-border">
             <EmptyHeader>
-              <EmptyTitle>No listings found</EmptyTitle>
+              <EmptyTitle>Be the first to list in your area</EmptyTitle>
               <EmptyDescription>
-                Try a different category, condition, or search term.
+                Nothing matches this search yet. Post a photo and a Pi price to start the marketplace here.
               </EmptyDescription>
             </EmptyHeader>
+            <Button onClick={() => navigate('/create')}>List an item</Button>
           </Empty>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">

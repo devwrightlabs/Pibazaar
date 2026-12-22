@@ -137,11 +137,11 @@ export default function ControlBar({
     <div
       role="toolbar"
       aria-label="Browse controls"
-      className="sticky top-0 z-50 backdrop-blur-md border-b border-border"
-      style={{ backgroundColor: 'var(--color-control-bg, #12121A)' }}
+      className="border-b"
+      style={{ backgroundColor: 'var(--color-bg)', borderColor: 'var(--color-border-token)' }}
     >
       {/* Row 1: view mode + theme */}
-      <div className="flex items-center justify-between px-4 py-2">
+      <div className="flex items-center justify-between gap-2 px-4 py-2">
         {/* View mode switcher */}
         <div className="flex items-center gap-1">
           {VIEW_BUTTONS.map(({ mode, label, Icon }) => {
@@ -174,8 +174,8 @@ export default function ControlBar({
               aria-label="Sort listings"
               className="text-xs font-semibold rounded-lg px-2 py-1.5 border border-border appearance-none cursor-pointer focus:outline-none focus:ring-1 focus:ring-gold"
               style={{
-                backgroundColor: 'var(--color-surface, #1A1A24)',
-                color: 'var(--color-gold, #F0C040)',
+                backgroundColor: 'var(--color-card-bg)',
+                color: 'var(--color-text)',
               }}
             >
               {SORT_OPTIONS.map((o) => (
@@ -202,7 +202,7 @@ export default function ControlBar({
         <div className="px-4 pb-2">
           <div
             className="flex items-center gap-2 rounded-xl px-3 py-2 border border-border"
-            style={{ backgroundColor: 'var(--color-surface, #1A1A24)' }}
+            style={{ backgroundColor: 'var(--color-card-bg)' }}
           >
             <span className="text-text-sub shrink-0">
               <SearchIcon />

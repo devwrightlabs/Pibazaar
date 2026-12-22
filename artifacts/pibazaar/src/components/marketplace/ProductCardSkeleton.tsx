@@ -5,7 +5,7 @@ export default function ProductCardSkeleton() {
       style={{ backgroundColor: 'var(--color-card-bg)', border: '1px solid var(--color-border)' }}
     >
       {/* Image placeholder */}
-      <div className="skeleton-shimmer w-full aspect-square" />
+      <div className="skeleton-shimmer w-full aspect-[4/3]" />
 
       {/* Content placeholder */}
       <div className="p-3 space-y-2">
@@ -19,10 +19,8 @@ export default function ProductCardSkeleton() {
         <div className="skeleton-shimmer h-3 rounded" style={{ width: '50%' }} />
       </div>
 
-      {/* Action bar placeholder */}
-      <div className="flex gap-2 px-3 pb-3">
-        <div className="skeleton-shimmer h-8 rounded-lg flex-1" />
-        <div className="skeleton-shimmer h-8 rounded-lg flex-1" />
+      <div className="px-3 pb-3">
+        <div className="skeleton-shimmer h-4 w-16 rounded-full" />
       </div>
     </div>
   )
