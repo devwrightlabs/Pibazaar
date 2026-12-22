@@ -66,7 +66,14 @@ app.use(
 app.use((_req, res, next) => {
   res.setHeader(
     "Content-Security-Policy",
-    "frame-ancestors 'self' https://*.minepi.com https://*.pi https://*.replit.app https://*.replit.dev",
+    [
+      "frame-ancestors 'self' https://*.pinet.com https://*.minepi.com",
+      "script-src 'self' https://sdk.minepi.com",
+      "connect-src 'self' https://socialchain.app https://api.minepi.com https://*.minepi.com",
+      "img-src 'self' data: blob: https:",
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' data: https://fonts.gstatic.com",
+    ].join("; "),
   );
   res.removeHeader("X-Frame-Options");
   next();

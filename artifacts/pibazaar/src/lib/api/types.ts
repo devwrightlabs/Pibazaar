@@ -69,6 +69,8 @@ export interface Listing {
   deletedAt?: string | null
   createdAt: string
   updatedAt: string
+  /** True for labeled community showcase samples, never a live Pioneer listing. */
+  showcase?: boolean
 }
 
 export type EscrowStatus =

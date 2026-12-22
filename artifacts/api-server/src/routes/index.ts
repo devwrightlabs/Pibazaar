@@ -12,6 +12,8 @@ import shippingRouter from "./shipping";
 import storageRouter from "./storage";
 import paymentsRouter from "./payments";
 import favoritesRouter from "./favorites";
+import ordersRouter from "./orders";
+import piPriceRouter from "./piPrice";
 
 const router: IRouter = Router();
 
@@ -28,5 +30,7 @@ router.use(shippingRouter);
 router.use(storageRouter);
 router.use(paymentsRouter);
 router.use(favoritesRouter);
+router.use(ordersRouter);
+router.use(piPriceRouter);
 
 export default router;

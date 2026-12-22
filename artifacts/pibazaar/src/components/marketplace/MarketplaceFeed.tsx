@@ -52,7 +52,7 @@ function FeedContent({ initialListings = [] }: MarketplaceFeedProps) {
 
         {/* Category navigation */}
         {viewMode !== 'swipe' && (
-          <div className="px-4 mt-3 mb-4">
+          <div className="mt-3 mb-4 pl-4">
             <CategoryNav activeCategory={activeCategory} onSelect={setCategory} />
           </div>
         )}
@@ -83,33 +83,41 @@ function FeedContent({ initialListings = [] }: MarketplaceFeedProps) {
 
         {/* Error state */}
         {error && listings.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-16 text-center px-4">
-            <p className="font-semibold mb-2 text-text-primary">
-              Something went wrong
+          <div className="mx-4 flex flex-col items-center justify-center rounded-2xl px-4 py-16 text-center" style={{ backgroundColor: 'var(--color-card-bg)' }}>
+            <p className="mb-2 font-semibold" style={{ color: 'var(--color-text)' }}>
+              Listings did not load
             </p>
-            <p className="text-sm mb-4 text-text-sub">
-              {error}
+            <p className="mb-4 text-sm" style={{ color: 'var(--color-subtext)' }}>
+              The marketplace is still here. Try again in a moment.
             </p>
             <button
               onClick={retry}
-              className="px-6 py-3 rounded-xl font-semibold text-sm transition-all active:scale-95 bg-gold text-black"
+              className="rounded-full px-6 py-3 text-sm font-semibold"
+              style={{ backgroundColor: 'var(--color-gold)', color: '#FFF8F2' }}
             >
-              Try Again
+              Try again
             </button>
           </div>
         )}
 
         {/* Empty state */}
         {!loading && !error && listings.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-16 text-center px-4">
-            <p className="font-semibold mb-2 text-text-primary">
-              {searchQuery ? 'No results found' : 'No listings found'}
+          <div className="mx-4 flex flex-col items-center justify-center rounded-2xl px-4 py-16 text-center" style={{ backgroundColor: 'var(--color-card-bg)' }}>
+            <p className="mb-2 font-semibold" style={{ color: 'var(--color-text)' }}>
+              {searchQuery ? 'No results found' : 'Be the first to list in your area'}
             </p>
-            <p className="text-sm text-text-sub">
+            <p className="mb-4 text-sm" style={{ color: 'var(--color-subtext)' }}>
               {searchQuery
                 ? `No listings match "${searchQuery}". Try different keywords.`
-                : 'Try a different category or expand your search radius.'}
+                : 'Neighbors have not posted here yet. A photo and a Pi price is enough to start.'}
             </p>
+            <a
+              href="/create"
+              className="rounded-full px-6 py-3 text-sm font-semibold"
+              style={{ backgroundColor: 'var(--color-gold)', color: '#FFF8F2' }}
+            >
+              List an item
+            </a>
           </div>
         )}
 

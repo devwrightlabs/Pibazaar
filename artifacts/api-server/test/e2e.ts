@@ -125,6 +125,32 @@ console.log("\n[c] GET /api/auth/me (seller)");
   );
 }
 
+// ── [c2] Empty live catalog serves the labeled showcase, and orders stay empty ─
+
+console.log("\n[c2] Empty catalog + empty orders");
+{
+  const listingsRes = await request(app).get("/api/listings");
+  assertStatus("GET /api/listings (empty live catalog) → 200", listingsRes, 200);
+  const showcaseRows: { id: string; showcase?: boolean }[] = listingsRes.body?.listings ?? [];
+  assert("showcase catalog is not empty", showcaseRows.length > 0, JSON.stringify(listingsRes.body).slice(0, 200));
+  assert(
+    "showcase rows are labeled",
+    showcaseRows.every((row) => row.showcase === true),
+    JSON.stringify(showcaseRows[0]),
+  );
+
+  const ordersRes = await buyerAs.get("/api/orders");
+  assertStatus("GET /api/orders (no orders yet) → 200", ordersRes, 200);
+  assert(
+    "orders is an empty array",
+    Array.isArray(ordersRes.body?.orders) && ordersRes.body.orders.length === 0,
+    JSON.stringify(ordersRes.body),
+  );
+
+  const health = await request(app).get("/api/healthz");
+  assertStatus("GET /api/healthz still 200", health, 200);
+}
+
 // ── [d] Seller creates a listing ──────────────────────────────────────────────
 
 console.log("\n[d] POST /api/listings (seller creates listing)");
@@ -169,6 +195,11 @@ console.log("\n[f] GET /api/listings (buyer browses)");
   assertStatus("GET /api/listings → 200", res, 200);
   const ids: string[] = (res.body?.listings ?? []).map((l: { id: string }) => l.id);
   assert("new listing is visible", ids.includes(listingId), JSON.stringify(ids));
+  assert(
+    "showcase listings hide once a Pioneer listing exists",
+    !(res.body?.listings ?? []).some((row: { showcase?: boolean }) => row.showcase === true),
+    JSON.stringify(res.body?.listings ?? []).slice(0, 200),
+  );
 }
 
 // ── [g] GET listing detail ────────────────────────────────────────────────────

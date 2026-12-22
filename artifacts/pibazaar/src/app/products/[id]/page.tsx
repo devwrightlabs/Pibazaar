@@ -1,7 +1,7 @@
 
 
-import { useState } from 'react'
-import { useParams, useLocation } from 'wouter'
+import { useEffect, useState } from 'react'
+import { useParams, useLocation, useSearch } from 'wouter'
 
 import { useListing, useStartConversation } from '@/lib/api/hooks'
 import { useAuth } from '@/components/providers/PiAuthProvider'
@@ -25,6 +25,17 @@ function ProductDetailContent({ productId }: { productId: string }) {
   const { user } = useAuth()
   const { data, isLoading, isError, error, refetch } = useListing(productId)
   const startConversation = useStartConversation()
+  const search = useSearch()
+  const [publishedToast, setPublishedToast] = useState(false)
+
+  useEffect(() => {
+    if (new URLSearchParams(search).get('published') === '1') {
+      setPublishedToast(true)
+      const timer = window.setTimeout(() => setPublishedToast(false), 3200)
+      return () => window.clearTimeout(timer)
+    }
+    return undefined
+  }, [search])
 
   const [activeImage, setActiveImage] = useState(0)
   const [imgError, setImgError] = useState(false)
@@ -57,7 +68,7 @@ function ProductDetailContent({ productId }: { productId: string }) {
             {error instanceof Error ? error.message : 'Product not found'}
           </p>
           <p className="text-sm mb-4 text-muted-foreground">
-            This listing may have been removed or is no longer available.
+            This listing may have been removed. You can try again or browse other items.
           </p>
           <div className="flex gap-3">
             <Button variant="outline" onClick={() => refetch()}>Try Again</Button>
@@ -95,8 +106,8 @@ function ProductDetailContent({ productId }: { productId: string }) {
   }
 
   return (
-    <main className="min-h-screen bg-background pb-24">
-      <div className="px-4 pt-6 max-w-2xl mx-auto space-y-5">
+      <main className="min-h-screen bg-background pb-40">
+        <div className="px-4 pt-6 max-w-2xl mx-auto space-y-5">
         {/* Header */}
         <div className="flex items-center gap-3">
           <button
@@ -228,8 +239,40 @@ function ProductDetailContent({ productId }: { productId: string }) {
           </div>
         )}
 
+        <div className="rounded-xl p-4 space-y-2 bg-card border border-border">
+          <h3 className="font-semibold text-sm font-heading text-foreground">Fee breakdown</h3>
+          <div className="flex justify-between text-sm">
+            <span className="text-muted-foreground">Item</span>
+            <span className="font-semibold text-foreground">{listing.priceInPi.toFixed(2)} π</span>
+          </div>
+          <div className="flex justify-between text-sm">
+            <span className="text-muted-foreground">Platform fee (2%, from seller payout)</span>
+            <span className="text-foreground">{(listing.priceInPi * 0.02).toFixed(2)} π</span>
+          </div>
+          <div className="flex justify-between text-sm border-t border-border pt-2">
+            <span className="font-semibold text-foreground">You pay</span>
+            <span className="font-bold text-foreground">{listing.priceInPi.toFixed(2)} π</span>
+          </div>
+        </div>
+
+        <div className="rounded-xl p-4 bg-card border border-border">
+          <p className="text-sm font-semibold text-foreground">BazaarNet never asks for your passphrase</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            Pi Wallet confirms payment inside the Pi Browser. If anything asks you to type a passphrase, stop.
+          </p>
+        </div>
+
+        {listing.showcase && (
+          <div className="rounded-xl p-4 bg-card border border-border">
+            <p className="text-sm font-semibold text-foreground">Community showcase</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              This is a sample listing so the marketplace is browsable. It is not a live offer and cannot be purchased.
+            </p>
+          </div>
+        )}
+
         {/* Actions */}
-        {!isOwnListing && (
+        {!isOwnListing && !listing.showcase && (
           <div className="space-y-3">
             <Button
               size="lg"
@@ -300,6 +343,39 @@ function ProductDetailContent({ productId }: { productId: string }) {
               </button>
               .
             </p>
+          </div>
+        )}
+
+        {!isOwnListing && !listing.showcase && (
+          <div
+            className="fixed left-0 right-0 z-30 border-t px-4 py-3"
+            style={{
+              bottom: 'calc(64px + env(safe-area-inset-bottom, 0px))',
+              backgroundColor: 'var(--color-card-bg)',
+              borderColor: 'var(--color-border-token)',
+            }}
+          >
+            <button
+              onClick={() => navigate(`/checkout/${listing.id}`)}
+              className="flex h-12 w-full items-center justify-center rounded-2xl text-base font-bold"
+              style={{ backgroundColor: 'var(--color-gold)', color: '#FFF8F2' }}
+            >
+              Buy with {listing.priceInPi.toFixed(2)} π
+            </button>
+          </div>
+        )}
+
+        {publishedToast && (
+          <div
+            className="fixed left-1/2 z-50 -translate-x-1/2 rounded-full px-4 py-2 text-sm font-semibold shadow-card"
+            style={{
+              bottom: 'calc(140px + env(safe-area-inset-bottom, 0px))',
+              backgroundColor: 'var(--color-text)',
+              color: 'var(--color-card-bg)',
+            }}
+            role="status"
+          >
+            Your listing is live on BazaarNet.
           </div>
         )}
       </div>

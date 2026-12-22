@@ -39,7 +39,7 @@ function DeleteModal({ onClose }: { onClose: () => void }) {
         </h3>
         <p className="text-sm" style={{ color: 'var(--color-subtext)' }}>
           Contact support to delete your account. Please reach out to{' '}
-          <span style={{ color: 'var(--color-gold)' }}>support@pibazaar.app</span> and we will process your request within 7 business days.
+          the Support page and we will process your request within 7 business days.
         </p>
         <Button variant="default" onClick={onClose} className="w-full">
           Got it
@@ -287,6 +287,31 @@ function SettingsInner(props: InnerProps) {
                 )
               })}
             </div>
+          </Card>
+        </section>
+
+        <section>
+          <SectionLabel>Help and policies</SectionLabel>
+          <Card>
+            {[
+              { href: '/help', label: 'Help' },
+              { href: '/support', label: 'Support' },
+              { href: '/refund', label: 'Refunds' },
+              { href: '/terms', label: 'Terms' },
+              { href: '/privacy', label: 'Privacy' },
+            ].map((item, index) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="flex items-center justify-between px-4 py-4 text-sm font-semibold"
+                style={{
+                  color: 'var(--color-text)',
+                  borderTop: index === 0 ? undefined : DIVIDER,
+                }}
+              >
+                {item.label}
+              </a>
+            ))}
           </Card>
         </section>
 

@@ -100,7 +100,7 @@ function FavRow({ entry }: { entry: FavoriteEntry }) {
 
 function SavedContent() {
   const user = useStore((s) => s.currentUser)
-  const { data, isLoading, isError, error } = useFavorites()
+  const { data, isLoading, isError, error, refetch } = useFavorites()
 
   if (!user) {
     return (
@@ -132,10 +132,17 @@ function SavedContent() {
   if (isError) {
     return (
       <div className="flex flex-col items-center justify-center py-16 text-center px-4">
-        <p className="font-semibold text-text-primary mb-2">Failed to load saved listings</p>
-        <p className="text-sm text-text-sub">
-          {error instanceof Error ? error.message : 'Please try again.'}
+        <p className="font-semibold text-text-primary mb-2">Saved listings did not load</p>
+        <p className="text-sm text-text-sub mb-4">
+          Your wishlist is safe. Try again in a moment.
         </p>
+        <button
+          onClick={() => void refetch()}
+          className="px-6 py-3 rounded-xl font-semibold text-sm"
+          style={{ backgroundColor: 'var(--color-gold)', color: '#FFF8F2' }}
+        >
+          Try again
+        </button>
       </div>
     )
   }

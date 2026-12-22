@@ -13,28 +13,29 @@
   --color-border: var(--color-border-token);
   --color-card: var(--color-card-bg);
   --color-primary: var(--color-gold);
-  --color-primary-foreground: #000000;
+  --color-primary-foreground: #FFF8F2;
+  --color-ink: var(--color-text);
   --color-muted: var(--color-secondary-bg);
   --color-muted-foreground: var(--color-subtext);
 }
 
 /* ===================================================================
-   THEME TOKENS — Dark (default fallback on :root)
+   THEME TOKENS — Warm light marketplace (default)
    =================================================================== */
 :root {
-  --color-bg: #0A0A0F;
-  --color-secondary-bg: #1A1A2E;
-  --color-card-bg: #16213E;
-  --color-gold: #F0C040;
-  --color-royal-purple: #4B0082;
-  --color-text: #FFFFFF;
-  --color-subtext: #888888;
-  --color-success: #22C55E;
-  --color-error: #EF4444;
-  --color-border-token: rgba(255, 255, 255, 0.05);
-  --color-control-bg: rgba(255, 255, 255, 0.1);
-  --color-control-active: rgba(255, 255, 255, 0.15);
-  --color-backdrop: rgba(0, 0, 0, 0.5);
+  --color-bg: #F6F1EA;
+  --color-secondary-bg: #EFE6DA;
+  --color-card-bg: #FFFFFF;
+  --color-gold: #C4622D;
+  --color-royal-purple: #C4622D;
+  --color-text: #241C16;
+  --color-subtext: #6F6256;
+  --color-success: #1F7A4D;
+  --color-error: #B42318;
+  --color-border-token: rgba(36, 28, 22, 0.08);
+  --color-control-bg: rgba(36, 28, 22, 0.06);
+  --color-control-active: rgba(196, 98, 45, 0.14);
+  --color-backdrop: rgba(36, 28, 22, 0.45);
 
   /* Tailwind-compat aliases */
   --background: var(--color-bg);
@@ -63,19 +64,19 @@
    LIGHT THEME
    =================================================================== */
 [data-theme="light"] {
-  --color-bg: #F5F5F7;
-  --color-secondary-bg: #E8E8ED;
+  --color-bg: #F6F1EA;
+  --color-secondary-bg: #EFE6DA;
   --color-card-bg: #FFFFFF;
-  --color-gold: #D4A017;
-  --color-royal-purple: #4B0082;
-  --color-text: #1A1A1A;
-  --color-subtext: #4B5563;
-  --color-success: #16A34A;
-  --color-error: #DC2626;
-  --color-border-token: rgba(0, 0, 0, 0.08);
-  --color-control-bg: rgba(0, 0, 0, 0.06);
-  --color-control-active: rgba(0, 0, 0, 0.1);
-  --color-backdrop: rgba(0, 0, 0, 0.4);
+  --color-gold: #C4622D;
+  --color-royal-purple: #C4622D;
+  --color-text: #241C16;
+  --color-subtext: #6F6256;
+  --color-success: #1F7A4D;
+  --color-error: #B42318;
+  --color-border-token: rgba(36, 28, 22, 0.08);
+  --color-control-bg: rgba(36, 28, 22, 0.06);
+  --color-control-active: rgba(196, 98, 45, 0.14);
+  --color-backdrop: rgba(36, 28, 22, 0.45);
 }
 
 /* ===================================================================
@@ -185,4 +186,23 @@ a {
 /* Tailwind compat for background utility */
 .bg-background {
   background-color: var(--color-bg);
+}
+
+.bg-gold { background-color: var(--color-gold); }
+.text-gold { color: var(--color-gold); }
+.text-text-primary { color: var(--color-text); }
+.text-text-sub { color: var(--color-subtext); }
+.bg-secondary-bg { background-color: var(--color-secondary-bg); }
+.bg-card-bg { background-color: var(--color-card-bg); }
+.border-border { border-color: var(--color-border-token); }
+.bg-control-bg { background-color: var(--color-control-bg); }
+.bg-control-active { background-color: var(--color-control-active); }
+.bg-backdrop { background-color: var(--color-backdrop); }
+
+.shadow-card {
+  box-shadow: 0 8px 24px rgba(36, 28, 22, 0.08);
+}
+
+.safe-bottom {
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
 }
