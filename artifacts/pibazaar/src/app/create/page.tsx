@@ -202,7 +202,7 @@ export default function CreateListingPage() {
       if (!ready) {
         openModal({
           title: 'Pi SDK unavailable',
-          message: 'Open PiBazaar inside the Pi Browser to pay the listing fee.',
+          message: 'Open BazaarNet inside the Pi Browser to pay the listing fee.',
           variant: 'alert',
         })
         setPublishing(false)

@@ -1,7 +1,7 @@
 /**
  * AuthProvider
  *
- * Pi-only authentication for the PiBazaar web app against the self-contained
+ * Pi-only authentication for the BazaarNet web app against the self-contained
  * Express backend (`/api/auth/*`). There is no manual username/password flow:
  * the sole entry point is "Login with Pi", which runs the Pi SDK inside the Pi
  * Browser, then exchanges the access token with the backend, which validates it
@@ -196,7 +196,7 @@ export default function PiAuthProvider({ children }: { children: React.ReactNode
         if (typeof window === 'undefined' || !window.Pi) {
           const diagnostic = describePiSdkUnavailable()
           try {
-            window.alert(`[PiBazaar] ${diagnostic}`)
+            window.alert(`[BazaarNet] ${diagnostic}`)
           } catch {
             /* alert blocked */
           }

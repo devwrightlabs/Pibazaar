@@ -88,7 +88,7 @@ export default function ChatInterface({
         <div className="flex-1 min-w-0">
           <p className="font-heading font-bold text-[15px] truncate text-[#182026]">{otherUserName}</p>
           <p className="text-[11px] font-semibold text-[#1D6F42] inline-flex items-center gap-1">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#1D6F42]" /> Pi Bazaar chat
+            <span className="w-1.5 h-1.5 rounded-full bg-[#1D6F42]" /> BazaarNet chat
           </p>
         </div>
       </header>

@@ -71,3 +71,10 @@ Last updated: 2026-12-19 (America/Nassau, UTC-5)
   - `Refund Policy` footer link present on `/`, `/marketplace`, `/browse`, `/terms`, `/privacy`, `/support`.
   - All checked routes: `scrollWidth === innerWidth`, `centerDiff = 0`, 0 uncaught JS errors. Temp server stopped afterward.
 - **Not done:** local only — no Cloudflare deploy, no Supabase migrations, no GitHub push, no merge to `main`. Live `/refund` on `pibazaar-j7v.pages.dev` stays a soft 404 until the next approved deploy.
+
+## 2026-12-24 — Overnight Upgrade Cycle (`feat/bazaarnet-overnight-cycle`)
+- **Branding:** Rebranded all user-facing surfaces to **BazaarNet** (no "Pi" prefix in UI/title/meta/footer) and replaced the app logo and favicon with an original geometric woven-grid market-bag SVG emblem (`#0F6B73` / `#F5EDE0`).
+- **Problem-First & Proactive Mobile UX:** Upgraded Home with a problem-first hero (*"Buy and sell locally for Pi without guessing who to trust."*), single `Sign in with Pi` CTA (App Studio `/pi/auth/v1/login`, no `sandbox` flag), and proactive quick-action / next-step cards. Fixed signed-out 401 console noise on `/saved-searches`, `/analytics`, and `/disputes`.
+- **Portable Support & Feedback Hub (`/support`):** Added idempotent `deploy/supabase/003_support_hub_and_seller_tiers.sql`, Worker APIs (`/api/support/items`, `/upvote`, `/comments`, fail-closed `SUPPORT_ADMIN_TOKEN` triage with `503` when unset / `403` on mismatch), strict private ticket `403` ownership guard, and full phone-native UI.
+- **Non-Custodial Seller Add-Ons:** Added `seller_addon_orders` (`NUMERIC(18,4)`), `/api/seller/addons/catalog`, `/api/seller/addons`, and `/api/seller/addons/purchase` (exact Pi math, listing ownership check, idempotency, simulated fallback) wired into `/analytics`.
+- **Verification (Local Only):** 36/36 worker unit tests PASS; `typecheck:libs`, `pibazaar`, and `api-server` typechecks 0 errors; production build 0 errors; 24/24 Playwright checks across `375×812`, `390×844`, and `430×932` PASS (0 console errors, 0 failed asset loads, 0 horizontal overflow). Ready for DevWright CTO Ship Gate & DevWright Legal review.

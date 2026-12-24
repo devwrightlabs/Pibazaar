@@ -508,3 +508,67 @@ export interface DisputeTimelineEvent {
   summary: string
   createdAt: string
 }
+
+// ─── Portable Support & Feedback Hub ─────────────────────────────────────────
+
+export type SupportItemKind = 'bug' | 'feature' | 'ticket'
+export type SupportItemVisibility = 'public' | 'private'
+export type SupportItemStatus = 'open' | 'triaged' | 'in_progress' | 'resolved' | 'closed'
+
+export interface SupportItem {
+  id: string
+  userId: string
+  kind: SupportItemKind
+  visibility: SupportItemVisibility
+  title: string
+  description: string
+  category: string
+  status: SupportItemStatus
+  upvoteCount: number
+  hasUpvoted: boolean
+  adminNote: string | null
+  triagedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SupportComment {
+  id: string
+  itemId: string
+  authorId: string | null
+  isAdmin: boolean
+  body: string
+  createdAt: string
+}
+
+// ─── Non-Custodial Seller / Listing Add-Ons ──────────────────────────────────
+
+export type SellerAddonCode = 'featured_boost_7d' | 'pro_seller_monthly'
+export type SellerAddonRail = 'pi_u2a' | 'pipeg' | 'simulated'
+export type SellerAddonStatus = 'pending' | 'active' | 'expired' | 'canceled'
+
+export interface SellerAddonCatalogItem {
+  code: SellerAddonCode
+  name: string
+  description: string
+  amountPi: string
+  durationDays: number
+  requiresListing: boolean
+  nonCustodial: true
+}
+
+export interface SellerAddonOrder {
+  id: string
+  sellerId: string
+  listingId: string | null
+  addonCode: SellerAddonCode | string
+  addonName: string
+  amountPi: string
+  paymentRail: SellerAddonRail | string
+  paymentId: string
+  status: SellerAddonStatus | string
+  expiresAt: string | null
+  nonCustodial: true
+  createdAt: string
+  updatedAt: string
+}

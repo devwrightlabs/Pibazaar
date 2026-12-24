@@ -267,8 +267,8 @@ export default function CheckoutPage() {
       {/* Plain reassurance */}
       <p className="text-[13px] leading-[19px] text-[#5F6A73] px-1">
         {rail === 'pipeg'
-          ? `You're sending ${priceText} to @${sellerName} through PiPeg settlement into Pi Bazaar escrow. Funds release only after you confirm delivery.`
-          : `You're sending ${priceText} to @${sellerName} via Pi Bazaar escrow. You'll confirm it in your Pi Wallet, and funds release only after you confirm delivery.`}
+          ? `You're sending ${priceText} to @${sellerName} through PiPeg settlement into BazaarNet escrow. Funds release only after you confirm delivery.`
+          : `You're sending ${priceText} to @${sellerName} via BazaarNet escrow. You'll confirm it in your Pi Wallet, and funds release only after you confirm delivery.`}
         {rail === 'pipeg' && pipegStatus?.mode === 'simulated' && (
           <span className="block mt-1">PiPeg is running in simulated mode until live PiPeg credentials are configured. No Pi leaves your wallet.</span>
         )}

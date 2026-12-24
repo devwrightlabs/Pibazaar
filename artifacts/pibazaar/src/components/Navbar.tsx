@@ -8,6 +8,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { useAuth } from '@/components/providers/PiAuthProvider'
 import NotificationBell from '@/components/NotificationBell'
 import ProfileDrawer from '@/components/ProfileDrawer'
+import BazaarNetLogo from '@/components/BazaarNetLogo'
 
 export default function Navbar() {
   const { currentUser, isAuthenticated } = useStore()
@@ -22,26 +23,23 @@ export default function Navbar() {
       className="sticky top-0 z-50 w-full border-b border-[#EADFCF]/80"
       style={{
         paddingTop: 'env(safe-area-inset-top)',
-        backgroundColor: 'rgba(251,247,241,0.86)',
+        backgroundColor: 'rgba(251,247,241,0.88)',
         backdropFilter: 'saturate(180%) blur(16px)',
         WebkitBackdropFilter: 'saturate(180%) blur(16px)',
       }}
     >
       <div className="phone-shell flex items-center justify-between gap-2 h-14">
-        {/* Logo — links home */}
-        <Link href="/" className="flex shrink-0 items-center gap-2" aria-label="Go home">
+        {/* Original geometric BazaarNet logo — links home */}
+        <Link href="/" className="flex shrink-0 items-center gap-2" aria-label="BazaarNet home">
           <motion.div
             whileTap={{ scale: 0.92 }}
-            className="w-9 h-9 rounded-[12px] flex items-center justify-center shrink-0"
-            style={{
-              background: 'linear-gradient(160deg, #17808A 0%, #0F6B73 55%, #0B555C 100%)',
-              boxShadow: '0 6px 14px -6px rgba(15,107,115,0.7)',
-            }}
+            className="shrink-0 rounded-[12px]"
+            style={{ boxShadow: '0 6px 14px -6px rgba(15,107,115,0.55)' }}
           >
-            <span className="font-bold text-[#FFFFFF] text-[17px] leading-none">π</span>
+            <BazaarNetLogo size={36} />
           </motion.div>
           <span className="text-[18px] font-bold font-heading tracking-tight text-[#182026] whitespace-nowrap">
-            Pi Bazaar
+            BazaarNet
           </span>
         </Link>
 
@@ -88,7 +86,7 @@ export default function Navbar() {
               aria-label="Sign in"
               className="inline-flex items-center justify-center gap-1 h-9 px-3.5 rounded-full bg-[#FFFFFF] text-[#0F6B73] border border-[#0F6B73]/25 text-[13px] font-bold shadow-sm transition-all active:scale-95"
             >
-              <span aria-hidden="true">π</span> Sign in
+              Sign in
             </Link>
           )}
         </div>

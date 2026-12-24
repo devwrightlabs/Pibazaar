@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
+import { useStore } from '@/store/useStore'
 import { ShieldAlert, Plus, Paperclip, Clock } from 'lucide-react'
 import { marketplaceFeaturesApi } from '@/lib/api/client'
 import type {
@@ -25,6 +26,7 @@ const STATUS_BADGE: Record<string, string> = {
 }
 
 export default function DisputesPage() {
+  const { isAuthenticated } = useStore()
   const [disputes, setDisputes] = useState<Dispute[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -50,6 +52,12 @@ export default function DisputesPage() {
   }
 
   const loadList = useCallback(async () => {
+    if (!isAuthenticated) {
+      setDisputes([])
+      setLoading(false)
+      setError(null)
+      return
+    }
     setLoading(true)
     setError(null)
     try {
@@ -65,7 +73,7 @@ export default function DisputesPage() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [isAuthenticated])
 
   useEffect(() => {
     void loadList()

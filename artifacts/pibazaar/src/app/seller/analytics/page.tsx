@@ -1,7 +1,9 @@
 import { useEffect, useState, useCallback } from 'react'
+import { useStore } from '@/store/useStore'
 import { BarChart3, Eye, Heart, ShoppingBag, TrendingUp } from 'lucide-react'
 import { marketplaceFeaturesApi } from '@/lib/api/client'
 import type { SellerAnalyticsResponse } from '@/lib/api/types'
+import SellerAddonsPanel from '@/components/seller/SellerAddonsPanel'
 import {
   PhoneScreen,
   EmptyStateCard,
@@ -10,12 +12,19 @@ import {
 } from '@/components/mobile/PhonePrimitives'
 
 export default function SellerAnalyticsPage() {
+  const { isAuthenticated } = useStore()
   const [analytics, setAnalytics] = useState<SellerAnalyticsResponse | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [unauth, setUnauth] = useState(false)
 
   const load = useCallback(async () => {
+    if (!isAuthenticated) {
+      setUnauth(true)
+      setLoading(false)
+      setError(null)
+      return
+    }
     setLoading(true)
     setError(null)
     setUnauth(false)
@@ -32,7 +41,7 @@ export default function SellerAnalyticsPage() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [isAuthenticated])
 
   useEffect(() => {
     void load()
@@ -153,6 +162,9 @@ export default function SellerAnalyticsPage() {
           </section>
         </div>
       )}
+          <div className="mt-5">
+        <SellerAddonsPanel listings={analytics?.listings ?? []} />
+      </div>
     </PhoneScreen>
   )
 }

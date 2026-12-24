@@ -1270,3 +1270,467 @@ test('PiPeg: live mode authenticates to PiPeg, requires txid on confirm, and sur
   const down = await pipegCall('/quote?listingId=' + LISTING_1, { token: tokB, env: PIPEG_LIVE_ENV, fetchImpl: pipegMock({ pipegDown: true }) })
   assert.equal(down.status, 502)
 })
+
+
+// ─── Support & Feedback Hub (PegPay Cycle 3 parity) ──────────────────────────
+
+const SUPPORT_PUBLIC_ID = '55555555-5555-4555-8555-555555555551'
+const SUPPORT_PRIVATE_ID = '55555555-5555-4555-8555-555555555552'
+const COMMENT_1 = '66666666-6666-4666-8666-666666666661'
+const ADDON_ORDER_1 = '77777777-7777-4777-8777-777777777771'
+
+async function cookieFor(userId, username = 'PioneerA') {
+  const tok = await signSessionToken({ sub: userId, piUid: 'pi-' + userId, username }, SECRET)
+  return SESSION_COOKIE_NAME + '=' + tok
+}
+
+function makeUserRow(id, username = 'PioneerA') {
+  return {
+    id,
+    pi_uid: 'pi-' + id,
+    username,
+    is_suspended: false,
+    is_verified_seller: true,
+    created_at: '2026-12-20T00:00:00.000Z',
+    updated_at: '2026-12-20T00:00:00.000Z',
+  }
+}
+
+test('Support Hub: GET /api/support/items lists public items and scopes private tickets to owner', async () => {
+  const seenUrls = []
+  const mockFetch = async (url) => {
+    const u = String(url)
+    seenUrls.push(u)
+    if (u.includes('/rest/v1/users?')) return jsonResp([makeUserRow(USER_A)])
+    if (u.includes('/rest/v1/support_items?')) {
+      return jsonResp([
+        {
+          id: SUPPORT_PUBLIC_ID,
+          user_id: USER_A,
+          kind: 'feature',
+          visibility: 'public',
+          title: 'Add Nassau pickup filter',
+          description: 'Filter listings by island pickup zone',
+          category: 'discovery',
+          status: 'open',
+          upvote_count: 4,
+          admin_note: null,
+          triaged_at: null,
+          created_at: '2026-12-24T00:00:00.000Z',
+          updated_at: '2026-12-24T00:00:00.000Z',
+        },
+      ])
+    }
+    if (u.includes('/rest/v1/support_upvotes?')) return jsonResp([])
+    return jsonResp([])
+  }
+
+  // Public anonymous listing
+  const pubRes = await handleRequest(
+    new Request('https://bazaarnet.app/api/support/items?kind=feature'),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(pubRes.status, 200)
+  const pubData = await pubRes.json()
+  assert.equal(pubData.items.length, 1)
+  assert.equal(pubData.items[0].title, 'Add Nassau pickup filter')
+  assert.ok(seenUrls.some((u) => u.includes('visibility=eq.public')))
+
+  // Private scope requires auth
+  const anonPriv = await handleRequest(
+    new Request('https://bazaarnet.app/api/support/items?scope=mine&visibility=private'),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(anonPriv.status, 401)
+
+  // Signed-in owner private scope filters strictly by user_id
+  const cookieA = await cookieFor(USER_A)
+  const mineRes = await handleRequest(
+    new Request('https://bazaarnet.app/api/support/items?scope=mine&visibility=private', {
+      headers: { cookie: cookieA },
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(mineRes.status, 200)
+  assert.ok(seenUrls.some((u) => u.includes('user_id=eq.' + USER_A) && u.includes('visibility=eq.private')))
+})
+
+test('Support Hub: POST /api/support/items validates input and creates item for signed-in user', async () => {
+  const cookieA = await cookieFor(USER_A)
+  const mockFetch = async (url, opts = {}) => {
+    const u = String(url)
+    if (u.includes('/rest/v1/users?')) return jsonResp([makeUserRow(USER_A)])
+    if (u.includes('/rest/v1/support_items') && opts.method === 'POST') {
+      const body = JSON.parse(opts.body)
+      return jsonResp([{ id: SUPPORT_PRIVATE_ID, ...body }], 201)
+    }
+    return jsonResp([])
+  }
+
+  // Signed out rejected
+  const unauth = await handleRequest(
+    new Request('https://bazaarnet.app/api/support/items', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ kind: 'bug', title: 'Short', description: 'Valid description here' }),
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(unauth.status, 401)
+
+  // Invalid title rejected
+  const bad = await handleRequest(
+    new Request('https://bazaarnet.app/api/support/items', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: cookieA },
+      body: JSON.stringify({ kind: 'ticket', title: 'Hi', description: 'Escrow question details' }),
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(bad.status, 400)
+
+  // Valid ticket defaults to visibility=private
+  const ok = await handleRequest(
+    new Request('https://bazaarnet.app/api/support/items', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: cookieA },
+      body: JSON.stringify({ kind: 'ticket', title: 'Escrow payout help', description: 'Need help confirming delivery proof' }),
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(ok.status, 201)
+  const data = await ok.json()
+  assert.equal(data.item.kind, 'ticket')
+  assert.equal(data.item.visibility, 'private')
+})
+
+test('Support Hub: private ticket enforces strict 403 ownership guard for non-owners on read, upvote, and comment', async () => {
+  const cookieA = await cookieFor(USER_A, 'OwnerA')
+  const cookieB = await cookieFor(USER_B, 'OtherB')
+  const privateTicket = {
+    id: SUPPORT_PRIVATE_ID,
+    user_id: USER_A,
+    kind: 'ticket',
+    visibility: 'private',
+    title: 'Private billing issue',
+    description: 'Order #42 details',
+    category: 'escrow',
+    status: 'open',
+    upvote_count: 0,
+    admin_note: null,
+    triaged_at: null,
+    created_at: '2026-12-24T00:00:00.000Z',
+    updated_at: '2026-12-24T00:00:00.000Z',
+  }
+
+  const mockFetch = async (url, opts = {}) => {
+    const u = String(url)
+    if (u.includes('/rest/v1/users?') && u.includes(USER_A)) return jsonResp([makeUserRow(USER_A, 'OwnerA')])
+    if (u.includes('/rest/v1/users?') && u.includes(USER_B)) return jsonResp([makeUserRow(USER_B, 'OtherB')])
+    if (u.includes('/rest/v1/support_items?')) return jsonResp([privateTicket])
+    if (u.includes('/rest/v1/support_comments') && opts.method === 'POST') {
+      const b = JSON.parse(opts.body)
+      return jsonResp([{ id: COMMENT_1, ...b }], 201)
+    }
+    return jsonResp([])
+  }
+
+  // Anonymous GET -> 403
+  const anonGet = await handleRequest(
+    new Request('https://bazaarnet.app/api/support/items/' + SUPPORT_PRIVATE_ID),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(anonGet.status, 403)
+
+  // Non-owner USER_B GET -> 403
+  const otherGet = await handleRequest(
+    new Request('https://bazaarnet.app/api/support/items/' + SUPPORT_PRIVATE_ID, { headers: { cookie: cookieB } }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(otherGet.status, 403)
+
+  // Non-owner USER_B upvote -> 403
+  const otherUp = await handleRequest(
+    new Request('https://bazaarnet.app/api/support/items/' + SUPPORT_PRIVATE_ID + '/upvote', {
+      method: 'POST',
+      headers: { cookie: cookieB },
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(otherUp.status, 403)
+
+  // Non-owner USER_B comment -> 403
+  const otherComment = await handleRequest(
+    new Request('https://bazaarnet.app/api/support/items/' + SUPPORT_PRIVATE_ID + '/comments', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: cookieB },
+      body: JSON.stringify({ body: 'Snooping' }),
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(otherComment.status, 403)
+
+  // Owner USER_A GET -> 200
+  const ownerGet = await handleRequest(
+    new Request('https://bazaarnet.app/api/support/items/' + SUPPORT_PRIVATE_ID, { headers: { cookie: cookieA } }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(ownerGet.status, 200)
+  const ownerData = await ownerGet.json()
+  assert.equal(ownerData.item.id, SUPPORT_PRIVATE_ID)
+
+  // Owner USER_A comment -> 201
+  const ownerComment = await handleRequest(
+    new Request('https://bazaarnet.app/api/support/items/' + SUPPORT_PRIVATE_ID + '/comments', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: cookieA },
+      body: JSON.stringify({ body: 'Attached delivery photo' }),
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(ownerComment.status, 201)
+})
+
+test('Support Hub: upvote toggles cleanly on public items', async () => {
+  const cookieA = await cookieFor(USER_A)
+  let upvoted = false
+  let count = 2
+
+  const mockFetch = async (url, opts = {}) => {
+    const u = String(url)
+    if (u.includes('/rest/v1/users?')) return jsonResp([makeUserRow(USER_A)])
+    if (u.includes('/rest/v1/support_items?') && (!opts.method || opts.method === 'GET')) {
+      return jsonResp([{
+        id: SUPPORT_PUBLIC_ID,
+        user_id: USER_B,
+        kind: 'feature',
+        visibility: 'public',
+        title: 'Dark mode toggle',
+        description: 'Optional night palette',
+        category: 'ui',
+        status: 'open',
+        upvote_count: count,
+        created_at: '2026-12-24T00:00:00.000Z',
+        updated_at: '2026-12-24T00:00:00.000Z',
+      }])
+    }
+    if (u.includes('/rest/v1/support_upvotes?') && (!opts.method || opts.method === 'GET')) {
+      return jsonResp(upvoted ? [{ id: 'u1' }] : [])
+    }
+    if (u.includes('/rest/v1/support_upvotes') && opts.method === 'POST') {
+      upvoted = true
+      return jsonResp([{ id: 'u1' }], 201)
+    }
+    if (u.includes('/rest/v1/support_upvotes?') && opts.method === 'DELETE') {
+      upvoted = false
+      return jsonResp([], 200)
+    }
+    if (u.includes('/rest/v1/support_items?') && opts.method === 'PATCH') {
+      const b = JSON.parse(opts.body)
+      count = b.upvote_count
+      return jsonResp([{ id: SUPPORT_PUBLIC_ID, upvote_count: count }])
+    }
+    return jsonResp([])
+  }
+
+  const up1 = await handleRequest(
+    new Request('https://bazaarnet.app/api/support/items/' + SUPPORT_PUBLIC_ID + '/upvote', {
+      method: 'POST',
+      headers: { cookie: cookieA },
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(up1.status, 200)
+  assert.deepEqual(await up1.json(), { upvoted: true, upvoteCount: 3 })
+
+  const up2 = await handleRequest(
+    new Request('https://bazaarnet.app/api/support/items/' + SUPPORT_PUBLIC_ID + '/upvote', {
+      method: 'POST',
+      headers: { cookie: cookieA },
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(up2.status, 200)
+  assert.deepEqual(await up2.json(), { upvoted: false, upvoteCount: 2 })
+})
+
+test('Support Hub: admin triage fails closed (503 when unset, 403 on bad token, 200 on valid token)', async () => {
+  const mockFetch = async (url, opts = {}) => {
+    const u = String(url)
+    if (u.includes('/rest/v1/support_items?') && opts.method === 'PATCH') {
+      const b = JSON.parse(opts.body)
+      return jsonResp([{
+        id: SUPPORT_PUBLIC_ID,
+        user_id: USER_A,
+        kind: 'bug',
+        visibility: 'public',
+        title: 'Bug report',
+        description: 'Details',
+        category: 'general',
+        status: b.status,
+        upvote_count: 1,
+        admin_note: b.admin_note,
+        triaged_at: b.triaged_at,
+        created_at: '2026-12-24T00:00:00.000Z',
+        updated_at: b.updated_at,
+      }])
+    }
+    return jsonResp([])
+  }
+
+  // 1. Unset SUPPORT_ADMIN_TOKEN -> 503 fail closed
+  const r503 = await handleRequest(
+    new Request('https://bazaarnet.app/api/support/admin/items/' + SUPPORT_PUBLIC_ID, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', 'x-support-admin-token': 'anything' },
+      body: JSON.stringify({ status: 'triaged', adminNote: 'Looking into it' }),
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(r503.status, 503)
+
+  // 2. Wrong token -> 403
+  const r403 = await handleRequest(
+    new Request('https://bazaarnet.app/api/support/admin/items/' + SUPPORT_PUBLIC_ID, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', 'x-support-admin-token': 'wrong-token' },
+      body: JSON.stringify({ status: 'triaged' }),
+    }),
+    baseEnv({ SUPPORT_ADMIN_TOKEN: 'super-secret-admin-token-xyz' }),
+    mockFetch,
+  )
+  assert.equal(r403.status, 403)
+
+  // 3. Valid token -> 200
+  const r200 = await handleRequest(
+    new Request('https://bazaarnet.app/api/support/admin/items/' + SUPPORT_PUBLIC_ID, {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json', 'x-support-admin-token': 'super-secret-admin-token-xyz' },
+      body: JSON.stringify({ status: 'in_progress', adminNote: 'Scheduled for next release' }),
+    }),
+    baseEnv({ SUPPORT_ADMIN_TOKEN: 'super-secret-admin-token-xyz' }),
+    mockFetch,
+  )
+  assert.equal(r200.status, 200)
+  const data = await r200.json()
+  assert.equal(data.item.status, 'in_progress')
+  assert.equal(data.item.adminNote, 'Scheduled for next release')
+  assert.ok(data.item.triagedAt)
+})
+
+// ─── Non-Custodial Seller / Listing Add-Ons ──────────────────────────────────
+
+test('Seller Add-ons: public catalog returns exact Pi prices and non-custodial flag', async () => {
+  const res = await handleRequest(
+    new Request('https://bazaarnet.app/api/seller/addons/catalog'),
+    baseEnv(),
+  )
+  assert.equal(res.status, 200)
+  const data = await res.json()
+  assert.equal(data.nonCustodial, true)
+  assert.equal(data.currency, 'PI')
+  assert.equal(data.addons.length, 2)
+  assert.equal(data.addons[0].code, 'featured_boost_7d')
+  assert.equal(data.addons[0].amountPi, '1.0000')
+  assert.equal(data.addons[1].code, 'pro_seller_monthly')
+  assert.equal(data.addons[1].amountPi, '5.0000')
+})
+
+test('Seller Add-ons: purchase validates listing ownership, uses exact Pi math, and is idempotent', async () => {
+  const cookieA = await cookieFor(USER_A, 'SellerA')
+  const cookieB = await cookieFor(USER_B, 'OtherB')
+  const storedOrders = new Map()
+
+  const mockFetch = async (url, opts = {}) => {
+    const u = String(url)
+    if (u.includes('/rest/v1/users?') && u.includes(USER_A)) return jsonResp([makeUserRow(USER_A, 'SellerA')])
+    if (u.includes('/rest/v1/users?') && u.includes(USER_B)) return jsonResp([makeUserRow(USER_B, 'OtherB')])
+    if (u.includes('/rest/v1/listings?')) {
+      return jsonResp([{ id: LISTING_1, seller_id: USER_A, status: 'active' }])
+    }
+    if (u.includes('/rest/v1/seller_addon_orders?') && (!opts.method || opts.method === 'GET')) {
+      if (u.includes('payment_id=eq.')) {
+        const pid = decodeURIComponent(u.split('payment_id=eq.')[1].split('&')[0])
+        return jsonResp(storedOrders.has(pid) ? [storedOrders.get(pid)] : [])
+      }
+      return jsonResp([...storedOrders.values()].filter((o) => u.includes(o.seller_id)))
+    }
+    if (u.includes('/rest/v1/seller_addon_orders') && opts.method === 'POST') {
+      const b = JSON.parse(opts.body)
+      const row = { id: ADDON_ORDER_1, ...b }
+      storedOrders.set(b.payment_id, row)
+      return jsonResp([row], 201)
+    }
+    return jsonResp([])
+  }
+
+  // Non-owner cannot boost USER_A's listing -> 403
+  const forbidden = await handleRequest(
+    new Request('https://bazaarnet.app/api/seller/addons/purchase', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: cookieB },
+      body: JSON.stringify({ addonCode: 'featured_boost_7d', listingId: LISTING_1 }),
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(forbidden.status, 403)
+
+  // Owner boosts own listing with explicit paymentId -> 201
+  const created = await handleRequest(
+    new Request('https://bazaarnet.app/api/seller/addons/purchase', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: cookieA },
+      body: JSON.stringify({ addonCode: 'featured_boost_7d', listingId: LISTING_1, paymentId: 'pay-boost-001' }),
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(created.status, 201)
+  const d1 = await created.json()
+  assert.equal(d1.idempotent, false)
+  assert.equal(d1.nonCustodial, true)
+  assert.equal(d1.simulated, true)
+  assert.equal(d1.order.amountPi, '1.0000')
+  assert.equal(d1.order.status, 'active')
+
+  // Retry with same paymentId -> 200 idempotent
+  const retry = await handleRequest(
+    new Request('https://bazaarnet.app/api/seller/addons/purchase', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: cookieA },
+      body: JSON.stringify({ addonCode: 'featured_boost_7d', listingId: LISTING_1, paymentId: 'pay-boost-001' }),
+    }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(retry.status, 200)
+  const d2 = await retry.json()
+  assert.equal(d2.idempotent, true)
+  assert.equal(d2.order.id, ADDON_ORDER_1)
+
+  // List seller's own add-ons -> returns 1 order
+  const listRes = await handleRequest(
+    new Request('https://bazaarnet.app/api/seller/addons', { headers: { cookie: cookieA } }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(listRes.status, 200)
+  const listData = await listRes.json()
+  assert.equal(listData.orders.length, 1)
+})

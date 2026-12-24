@@ -1885,7 +1885,7 @@ async function handleListingShareCard(env, url, id, fetchImpl) {
     listing.title + ' — ' + priceFormatted,
     'Category: ' + listing.category + ' | Seller: @' + sellerUsername + badgeTag,
     canonicalUrl,
-    '#PiBazaar #PiNetwork #PiFireside',
+    '#BazaarNet #PiNetwork #PiFireside',
   ].join('\n')
 
   const ogDescription = (listing.description || listing.title).slice(0, 160)
@@ -1901,7 +1901,7 @@ async function handleListingShareCard(env, url, id, fetchImpl) {
       canonicalUrl,
       firesideText,
       ogMeta: {
-        title: listing.title + ' (' + priceFormatted + ') — Pi Bazaar',
+        title: listing.title + ' (' + priceFormatted + ') — BazaarNet',
         description: ogDescription,
         image: listing.images[0] || null,
         url: canonicalUrl,
@@ -2615,6 +2615,569 @@ async function handlePiPegConfirm(request, env, user, fetchImpl) {
 
 // ─── Main API router ──────────────────────────────────────────────────────────
 
+
+// ─── Portable Support & Feedback Hub (Ported from PegPay Cycle 3) ─────────────
+
+const SUPPORT_KINDS = new Set(['bug', 'feature', 'ticket'])
+const SUPPORT_VISIBILITIES = new Set(['public', 'private'])
+const SUPPORT_STATUSES = new Set(['open', 'triaged', 'in_progress', 'resolved', 'closed'])
+
+export function constantTimeEqualStr(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string') return false
+  const enc = new TextEncoder()
+  const ba = enc.encode(a)
+  const bb = enc.encode(b)
+  if (ba.length !== bb.length) return false
+  let diff = 0
+  for (let i = 0; i < ba.length; i++) {
+    diff |= ba[i] ^ bb[i]
+  }
+  return diff === 0
+}
+
+export function verifySupportAdminToken(request, env) {
+  const configured = typeof env?.SUPPORT_ADMIN_TOKEN === 'string' ? env.SUPPORT_ADMIN_TOKEN.trim() : ''
+  if (!configured) {
+    return { ok: false, status: 503, error: 'Support admin triage is not configured' }
+  }
+  let provided = (request.headers.get('x-support-admin-token') || '').trim()
+  if (!provided) {
+    const auth = (request.headers.get('authorization') || '').trim()
+    if (auth.toLowerCase().startsWith('bearer ')) {
+      provided = auth.slice(7).trim()
+    }
+  }
+  if (!provided || !constantTimeEqualStr(provided, configured)) {
+    return { ok: false, status: 403, error: 'Forbidden' }
+  }
+  return { ok: true }
+}
+
+function serializeSupportItem(row, hasUpvoted = false) {
+  return {
+    id: row.id,
+    userId: row.user_id,
+    kind: row.kind,
+    visibility: row.visibility,
+    title: row.title,
+    description: row.description,
+    category: row.category || 'general',
+    status: row.status || 'open',
+    upvoteCount: Number(row.upvote_count ?? 0),
+    hasUpvoted: Boolean(hasUpvoted),
+    adminNote: row.admin_note ?? null,
+    triagedAt: row.triaged_at ?? null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+function serializeSupportComment(row) {
+  return {
+    id: row.id,
+    itemId: row.item_id,
+    authorId: row.author_id ?? null,
+    isAdmin: Boolean(row.is_admin),
+    body: row.body,
+    createdAt: row.created_at,
+  }
+}
+
+async function handleListSupportItems(env, url, user, fetchImpl) {
+  const kind = (url.searchParams.get('kind') || '').trim().toLowerCase()
+  const scope = (url.searchParams.get('scope') || '').trim().toLowerCase()
+  const visibility = (url.searchParams.get('visibility') || '').trim().toLowerCase()
+
+  if (kind && !SUPPORT_KINDS.has(kind)) {
+    return json({ error: 'Invalid kind filter' }, 400)
+  }
+
+  const wantsPrivate = scope === 'mine' || visibility === 'private'
+  if (wantsPrivate) {
+    if (!user) return json({ error: 'Authentication required to view private tickets' }, 401)
+    if (user.is_suspended) return json({ error: 'Account suspended' }, 403)
+  }
+
+  const params = ['select=*']
+  if (wantsPrivate) {
+    params.push('user_id=eq.' + encodeURIComponent(user.id))
+    if (visibility === 'private') params.push('visibility=eq.private')
+  } else {
+    params.push('visibility=eq.public')
+  }
+  if (kind) params.push('kind=eq.' + encodeURIComponent(kind))
+  params.push('order=upvote_count.desc,created_at.desc')
+  params.push('limit=100')
+
+  const res = await sbFetch(env, 'support_items?' + params.join('&'), { privileged: true }, fetchImpl)
+  if (!res.ok) return json({ error: 'Database unavailable' }, 503)
+
+  const rows = Array.isArray(res.data) ? res.data : []
+  let upvotedIds = new Set()
+  if (user && rows.length > 0) {
+    const upRes = await sbFetch(
+      env,
+      'support_upvotes?select=item_id&user_id=eq.' + encodeURIComponent(user.id) + '&limit=500',
+      { privileged: true },
+      fetchImpl,
+    )
+    if (upRes.ok && Array.isArray(upRes.data)) {
+      upvotedIds = new Set(upRes.data.map((r) => r.item_id))
+    }
+  }
+
+  return json({
+    items: rows.map((r) => serializeSupportItem(r, upvotedIds.has(r.id))),
+  })
+}
+
+async function handleGetSupportItem(request, env, id, user, fetchImpl) {
+  if (!UUID_RE.test(id)) return json({ error: 'Support item not found' }, 404)
+  const res = await sbFetch(
+    env,
+    'support_items?select=*&id=eq.' + encodeURIComponent(id) + '&limit=1',
+    { privileged: true },
+    fetchImpl,
+  )
+  const item = res.ok && Array.isArray(res.data) ? res.data[0] : null
+  if (!item) return json({ error: 'Support item not found' }, 404)
+
+  if (item.visibility === 'private') {
+    const isOwner = Boolean(user && item.user_id === user.id)
+    const isAdmin = verifySupportAdminToken(request, env).ok
+    if (!isOwner && !isAdmin) {
+      return json({ error: 'Forbidden: private support ticket' }, 403)
+    }
+  }
+
+  const cRes = await sbFetch(
+    env,
+    'support_comments?select=*&item_id=eq.' + encodeURIComponent(id) + '&order=created_at.asc&limit=100',
+    { privileged: true },
+    fetchImpl,
+  )
+  let hasUpvoted = false
+  if (user) {
+    const uRes = await sbFetch(
+      env,
+      'support_upvotes?select=id&item_id=eq.' + encodeURIComponent(id) + '&user_id=eq.' + encodeURIComponent(user.id) + '&limit=1',
+      { privileged: true },
+      fetchImpl,
+    )
+    hasUpvoted = Boolean(uRes.ok && Array.isArray(uRes.data) && uRes.data.length > 0)
+  }
+
+  return json({
+    item: serializeSupportItem(item, hasUpvoted),
+    comments: cRes.ok && Array.isArray(cRes.data) ? cRes.data.map(serializeSupportComment) : [],
+  })
+}
+
+async function handleCreateSupportItem(request, env, user, fetchImpl) {
+  const body = await readJsonBody(request)
+  if (!body || typeof body !== 'object') return json({ error: 'Invalid JSON body' }, 400)
+
+  const kind = typeof body.kind === 'string' ? body.kind.trim().toLowerCase() : ''
+  if (!SUPPORT_KINDS.has(kind)) {
+    return json({ error: 'kind must be bug, feature, or ticket' }, 400)
+  }
+
+  const defaultVis = kind === 'ticket' ? 'private' : 'public'
+  const visibility = typeof body.visibility === 'string' && body.visibility.trim()
+    ? body.visibility.trim().toLowerCase()
+    : defaultVis
+  if (!SUPPORT_VISIBILITIES.has(visibility)) {
+    return json({ error: 'visibility must be public or private' }, 400)
+  }
+
+  const title = typeof body.title === 'string' ? body.title.trim() : ''
+  const description = typeof body.description === 'string' ? body.description.trim() : ''
+  const category = typeof body.category === 'string' && body.category.trim()
+    ? body.category.trim().slice(0, 60)
+    : 'general'
+
+  if (title.length < 3 || title.length > 160) {
+    return json({ error: 'title must be 3-160 characters' }, 400)
+  }
+  if (description.length < 5 || description.length > 4000) {
+    return json({ error: 'description must be 5-4000 characters' }, 400)
+  }
+
+  const nowIso = new Date().toISOString()
+  const ins = await sbFetch(
+    env,
+    'support_items',
+    {
+      method: 'POST',
+      privileged: true,
+      prefer: 'return=representation',
+      body: {
+        user_id: user.id,
+        kind,
+        visibility,
+        title,
+        description,
+        category,
+        status: 'open',
+        upvote_count: 0,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+    },
+    fetchImpl,
+  )
+  if (!ins.ok || !Array.isArray(ins.data) || !ins.data[0]) {
+    return json({ error: 'Failed to create support item' }, 503)
+  }
+  return json({ item: serializeSupportItem(ins.data[0], false) }, 201)
+}
+
+async function handleToggleSupportUpvote(env, id, user, fetchImpl) {
+  if (!UUID_RE.test(id)) return json({ error: 'Support item not found' }, 404)
+  const itemRes = await sbFetch(
+    env,
+    'support_items?select=*&id=eq.' + encodeURIComponent(id) + '&limit=1',
+    { privileged: true },
+    fetchImpl,
+  )
+  const item = itemRes.ok && Array.isArray(itemRes.data) ? itemRes.data[0] : null
+  if (!item) return json({ error: 'Support item not found' }, 404)
+
+  if (item.visibility === 'private') {
+    if (item.user_id !== user.id) {
+      return json({ error: 'Forbidden: private support ticket' }, 403)
+    }
+    return json({ error: 'Private tickets cannot be upvoted' }, 400)
+  }
+
+  const existing = await sbFetch(
+    env,
+    'support_upvotes?select=id&item_id=eq.' + encodeURIComponent(id) + '&user_id=eq.' + encodeURIComponent(user.id) + '&limit=1',
+    { privileged: true },
+    fetchImpl,
+  )
+  const already = existing.ok && Array.isArray(existing.data) && existing.data.length > 0
+  const currentCount = Number(item.upvote_count ?? 0)
+  const nowIso = new Date().toISOString()
+
+  if (already) {
+    await sbFetch(
+      env,
+      'support_upvotes?item_id=eq.' + encodeURIComponent(id) + '&user_id=eq.' + encodeURIComponent(user.id),
+      { method: 'DELETE', privileged: true },
+      fetchImpl,
+    )
+    const nextCount = Math.max(0, currentCount - 1)
+    await sbFetch(
+      env,
+      'support_items?id=eq.' + encodeURIComponent(id),
+      { method: 'PATCH', privileged: true, body: { upvote_count: nextCount, updated_at: nowIso } },
+      fetchImpl,
+    )
+    return json({ upvoted: false, upvoteCount: nextCount })
+  }
+
+  const ins = await sbFetch(
+    env,
+    'support_upvotes',
+    {
+      method: 'POST',
+      privileged: true,
+      prefer: 'return=representation',
+      body: { item_id: id, user_id: user.id, created_at: nowIso },
+    },
+    fetchImpl,
+  )
+  if (!ins.ok) return json({ error: 'Failed to record upvote' }, 503)
+
+  const nextCount = currentCount + 1
+  await sbFetch(
+    env,
+    'support_items?id=eq.' + encodeURIComponent(id),
+    { method: 'PATCH', privileged: true, body: { upvote_count: nextCount, updated_at: nowIso } },
+    fetchImpl,
+  )
+  return json({ upvoted: true, upvoteCount: nextCount })
+}
+
+async function handleCreateSupportComment(request, env, id, user, fetchImpl) {
+  if (!UUID_RE.test(id)) return json({ error: 'Support item not found' }, 404)
+  const adminCheck = verifySupportAdminToken(request, env)
+  const isAdmin = adminCheck.ok
+  if (!user && !isAdmin) return json({ error: 'Unauthorized' }, 401)
+  if (user && user.is_suspended && !isAdmin) return json({ error: 'Account suspended' }, 403)
+
+  const itemRes = await sbFetch(
+    env,
+    'support_items?select=*&id=eq.' + encodeURIComponent(id) + '&limit=1',
+    { privileged: true },
+    fetchImpl,
+  )
+  const item = itemRes.ok && Array.isArray(itemRes.data) ? itemRes.data[0] : null
+  if (!item) return json({ error: 'Support item not found' }, 404)
+
+  if (item.visibility === 'private') {
+    const isOwner = Boolean(user && item.user_id === user.id)
+    if (!isOwner && !isAdmin) {
+      return json({ error: 'Forbidden: private support ticket' }, 403)
+    }
+  }
+
+  const body = await readJsonBody(request)
+  const text = body && typeof body.body === 'string' ? body.body.trim() : ''
+  if (!text || text.length > 2000) {
+    return json({ error: 'Comment body must be 1-2000 characters' }, 400)
+  }
+
+  const nowIso = new Date().toISOString()
+  const ins = await sbFetch(
+    env,
+    'support_comments',
+    {
+      method: 'POST',
+      privileged: true,
+      prefer: 'return=representation',
+      body: {
+        item_id: id,
+        author_id: user ? user.id : null,
+        is_admin: isAdmin,
+        body: text,
+        created_at: nowIso,
+      },
+    },
+    fetchImpl,
+  )
+  if (!ins.ok || !Array.isArray(ins.data) || !ins.data[0]) {
+    return json({ error: 'Failed to add comment' }, 503)
+  }
+  return json({ comment: serializeSupportComment(ins.data[0]) }, 201)
+}
+
+async function handleAdminTriageSupportItem(request, env, itemIdFromPath, fetchImpl) {
+  const auth = verifySupportAdminToken(request, env)
+  if (!auth.ok) return json({ error: auth.error }, auth.status)
+
+  const body = await readJsonBody(request)
+  if (!body || typeof body !== 'object') return json({ error: 'Invalid JSON body' }, 400)
+
+  const id = itemIdFromPath || (typeof body.itemId === 'string' ? body.itemId.trim() : '')
+  if (!UUID_RE.test(id)) return json({ error: 'Support item not found' }, 404)
+
+  const status = typeof body.status === 'string' ? body.status.trim().toLowerCase() : ''
+  if (!SUPPORT_STATUSES.has(status)) {
+    return json({ error: 'Invalid status' }, 400)
+  }
+
+  const adminNote = typeof body.adminNote === 'string' ? body.adminNote.trim().slice(0, 2000) : null
+  const nowIso = new Date().toISOString()
+
+  const patchRes = await sbFetch(
+    env,
+    'support_items?id=eq.' + encodeURIComponent(id),
+    {
+      method: 'PATCH',
+      privileged: true,
+      prefer: 'return=representation',
+      body: {
+        status,
+        admin_note: adminNote,
+        triaged_at: nowIso,
+        updated_at: nowIso,
+      },
+    },
+    fetchImpl,
+  )
+  if (!patchRes.ok || !Array.isArray(patchRes.data) || !patchRes.data[0]) {
+    return json({ error: 'Support item not found' }, 404)
+  }
+  return json({ item: serializeSupportItem(patchRes.data[0], false) })
+}
+
+// ─── Non-Custodial Seller / Listing Add-Ons ──────────────────────────────────
+
+export const SELLER_ADDON_CATALOG = Object.freeze([
+  Object.freeze({
+    code: 'featured_boost_7d',
+    name: 'Featured Listing Boost (7 days)',
+    description: 'Pin one active listing near the top of local & category feeds for 7 days. Direct one-time Pi payment — BazaarNet never holds wallet balances.',
+    amountPi: '1.0000',
+    durationDays: 7,
+    requiresListing: true,
+    nonCustodial: true,
+  }),
+  Object.freeze({
+    code: 'pro_seller_monthly',
+    name: 'Pro Seller Storefront Pass (30 days)',
+    description: 'Unlock priority discovery placement, expanded conversion insights, and a Pro Storefront badge for 30 days. Direct one-time Pi payment — no auto-debit or custodial balance.',
+    amountPi: '5.0000',
+    durationDays: 30,
+    requiresListing: false,
+    nonCustodial: true,
+  }),
+])
+
+const SELLER_ADDON_MAP = new Map(SELLER_ADDON_CATALOG.map((a) => [a.code, a]))
+const ALLOWED_ADDON_RAILS = new Set(['pi_u2a', 'pipeg', 'simulated'])
+
+function serializeSellerAddonOrder(row) {
+  const catalog = SELLER_ADDON_MAP.get(row.addon_code)
+  return {
+    id: row.id,
+    sellerId: row.seller_id,
+    listingId: row.listing_id ?? null,
+    addonCode: row.addon_code,
+    addonName: catalog ? catalog.name : row.addon_code,
+    amountPi: toPiDecimalString(Number(row.amount_pi)),
+    paymentRail: row.payment_rail,
+    paymentId: row.payment_id,
+    status: row.status,
+    expiresAt: row.expires_at ?? null,
+    nonCustodial: true,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+function handleGetSellerAddonCatalog() {
+  return json({
+    addons: SELLER_ADDON_CATALOG,
+    nonCustodial: true,
+    currency: 'PI',
+    disclosure: 'Direct one-time Pi payments only. BazaarNet never holds user wallets, deposits, or custodial balances.',
+  })
+}
+
+async function handleListSellerAddons(env, user, fetchImpl) {
+  const res = await sbFetch(
+    env,
+    'seller_addon_orders?select=*&seller_id=eq.' + encodeURIComponent(user.id) + '&order=created_at.desc&limit=50',
+    { privileged: true },
+    fetchImpl,
+  )
+  if (!res.ok) return json({ error: 'Database unavailable' }, 503)
+  const rows = Array.isArray(res.data) ? res.data : []
+  return json({
+    orders: rows.map(serializeSellerAddonOrder),
+    nonCustodial: true,
+  })
+}
+
+async function handlePurchaseSellerAddon(request, env, user, fetchImpl) {
+  const body = await readJsonBody(request)
+  if (!body || typeof body !== 'object') return json({ error: 'Invalid JSON body' }, 400)
+
+  const addonCode = typeof body.addonCode === 'string' ? body.addonCode.trim() : ''
+  const addon = SELLER_ADDON_MAP.get(addonCode)
+  if (!addon) {
+    return json({ error: 'Unknown add-on code' }, 400)
+  }
+
+  let listingId = null
+  if (addon.requiresListing) {
+    const rawListingId = typeof body.listingId === 'string' ? body.listingId.trim() : ''
+    if (!UUID_RE.test(rawListingId)) {
+      return json({ error: 'A valid listingId is required for Featured Listing Boost' }, 400)
+    }
+    const lRes = await sbFetch(
+      env,
+      'listings?select=id,seller_id,status&id=eq.' + encodeURIComponent(rawListingId) + '&deleted_at=is.null&limit=1',
+      { privileged: true },
+      fetchImpl,
+    )
+    const listing = lRes.ok && Array.isArray(lRes.data) ? lRes.data[0] : null
+    if (!listing) return json({ error: 'Listing not found' }, 404)
+    if (listing.seller_id !== user.id) {
+      return json({ error: 'Forbidden: you can only boost your own listing' }, 403)
+    }
+    listingId = listing.id
+  }
+
+  const requestedRail = typeof body.paymentRail === 'string' && body.paymentRail.trim()
+    ? body.paymentRail.trim().toLowerCase()
+    : 'pi_u2a'
+  if (!ALLOWED_ADDON_RAILS.has(requestedRail)) {
+    return json({ error: 'paymentRail must be pi_u2a, pipeg, or simulated' }, 400)
+  }
+
+  const hasLivePiKey = Boolean(typeof env?.PI_API_KEY === 'string' && env.PI_API_KEY.trim())
+  const hasLivePiPeg = resolvePiPegMode(env) === 'live'
+  const effectiveRail =
+    requestedRail === 'pi_u2a' && !hasLivePiKey
+      ? 'simulated'
+      : requestedRail === 'pipeg' && !hasLivePiPeg
+        ? 'simulated'
+        : requestedRail
+  const simulated = effectiveRail === 'simulated'
+
+  const rawPaymentId = typeof body.paymentId === 'string' ? body.paymentId.trim().slice(0, 120) : ''
+  const paymentId = rawPaymentId || ('addon_' + crypto.randomUUID().replace(/-/g, '').slice(0, 20))
+
+  // Idempotency check on payment_id
+  if (rawPaymentId) {
+    const existingRes = await sbFetch(
+      env,
+      'seller_addon_orders?select=*&payment_id=eq.' + encodeURIComponent(paymentId) + '&limit=1',
+      { privileged: true },
+      fetchImpl,
+    )
+    const existing = existingRes.ok && Array.isArray(existingRes.data) ? existingRes.data[0] : null
+    if (existing) {
+      if (existing.seller_id !== user.id) {
+        return json({ error: 'Forbidden' }, 403)
+      }
+      return json({
+        idempotent: true,
+        simulated: existing.payment_rail === 'simulated',
+        nonCustodial: true,
+        order: serializeSellerAddonOrder(existing),
+      })
+    }
+  }
+
+  // Exact integer-scaled Pi amount (no float drift)
+  const amountPi = toPiDecimalString(Number(addon.amountPi))
+  const now = Date.now()
+  const nowIso = new Date(now).toISOString()
+  const expiresAt = new Date(now + addon.durationDays * 86_400_000).toISOString()
+  const initialStatus = simulated ? 'active' : 'pending'
+
+  const ins = await sbFetch(
+    env,
+    'seller_addon_orders',
+    {
+      method: 'POST',
+      privileged: true,
+      prefer: 'return=representation',
+      body: {
+        seller_id: user.id,
+        listing_id: listingId,
+        addon_code: addon.code,
+        amount_pi: amountPi,
+        payment_rail: effectiveRail,
+        payment_id: paymentId,
+        status: initialStatus,
+        expires_at: expiresAt,
+        created_at: nowIso,
+        updated_at: nowIso,
+      },
+    },
+    fetchImpl,
+  )
+  if (!ins.ok || !Array.isArray(ins.data) || !ins.data[0]) {
+    return json({ error: 'Failed to create seller add-on order' }, 503)
+  }
+
+  return json(
+    {
+      idempotent: false,
+      simulated,
+      nonCustodial: true,
+      order: serializeSellerAddonOrder(ins.data[0]),
+    },
+    201,
+  )
+}
+
 export async function handleApi(request, env, url, fetchImpl = fetch) {
   const method = request.method.toUpperCase()
   let path = url.pathname.replace(/^\/api/, '') || '/'
@@ -3073,6 +3636,49 @@ export async function handleApi(request, env, url, fetchImpl = fetch) {
   if (path === '/payments/pipeg/confirm' && method === 'POST') {
     const denied = requireUser(); if (denied) return denied
     return handlePiPegConfirm(request, env, user, fetchImpl)
+  }
+
+
+  // Portable Support & Feedback Hub
+  if (path === '/support/items' && (method === 'GET' || method === 'HEAD')) {
+    return handleListSupportItems(env, url, user, fetchImpl)
+  }
+  if (path === '/support/items' && method === 'POST') {
+    const denied = requireUser(); if (denied) return denied
+    return handleCreateSupportItem(request, env, user, fetchImpl)
+  }
+  m = path.match(/^\/support\/items\/([^/]+)$/)
+  if (m && (method === 'GET' || method === 'HEAD')) {
+    return handleGetSupportItem(request, env, decodeURIComponent(m[1]), user, fetchImpl)
+  }
+  m = path.match(/^\/support\/items\/([^/]+)\/upvote$/)
+  if (m && method === 'POST') {
+    const denied = requireUser(); if (denied) return denied
+    return handleToggleSupportUpvote(env, decodeURIComponent(m[1]), user, fetchImpl)
+  }
+  m = path.match(/^\/support\/items\/([^/]+)\/comments$/)
+  if (m && method === 'POST') {
+    return handleCreateSupportComment(request, env, decodeURIComponent(m[1]), user, fetchImpl)
+  }
+  m = path.match(/^\/support\/admin\/items\/([^/]+)$/)
+  if (m && (method === 'PATCH' || method === 'POST')) {
+    return handleAdminTriageSupportItem(request, env, decodeURIComponent(m[1]), fetchImpl)
+  }
+  if (path === '/support/admin/triage' && method === 'POST') {
+    return handleAdminTriageSupportItem(request, env, null, fetchImpl)
+  }
+
+  // Non-Custodial Seller / Listing Add-Ons
+  if (path === '/seller/addons/catalog' && (method === 'GET' || method === 'HEAD')) {
+    return handleGetSellerAddonCatalog()
+  }
+  if (path === '/seller/addons' && (method === 'GET' || method === 'HEAD')) {
+    const denied = requireUser(); if (denied) return denied
+    return handleListSellerAddons(env, user, fetchImpl)
+  }
+  if (path === '/seller/addons/purchase' && method === 'POST') {
+    const denied = requireUser(); if (denied) return denied
+    return handlePurchaseSellerAddon(request, env, user, fetchImpl)
   }
 
   // Pi U2A Listing Fee Payment handlers

@@ -38,7 +38,7 @@ export default function DiscoveryPage() {
   return (
     <PhoneScreen
       title="Discover"
-      subtitle={data?.personalized ? 'Picked from your activity' : 'Popular on Pi Bazaar'}
+      subtitle={data?.personalized ? 'Picked from your activity' : 'Popular on BazaarNet'}
       backHref="/"
     >
       {loading ? (

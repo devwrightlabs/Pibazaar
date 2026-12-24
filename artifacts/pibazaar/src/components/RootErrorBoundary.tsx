@@ -19,7 +19,7 @@ function RootFallback() {
         className="text-sm mb-6 max-w-md"
         style={{ fontFamily: 'DM Sans, sans-serif', color: '#888888' }}
       >
-        PiBazaar encountered an unexpected error. Please try reloading the app.
+        BazaarNet encountered an unexpected error. Please try reloading the app.
       </p>
       <button
         onClick={() => window.location.reload()}

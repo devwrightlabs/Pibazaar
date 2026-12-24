@@ -1,7 +1,7 @@
 /**
- * Login — PiBazaar
+ * Login — BazaarNet
  *
- * Single-step authentication: one "Login with Pi" button that runs the Pi SDK
+ * Single-step authentication: one "Sign in with Pi" button that runs the Pi SDK
  * (`username` scope) via the shared auth provider. The provider awaits Pi.init()
  * fully before authenticating, sends the access token to the backend, and the
  * backend exchanges it server-side via Pi App Studio POST /pi/auth/v1/login (no Pi API key)
@@ -17,6 +17,7 @@ import { motion } from 'framer-motion'
 import { ShieldCheck, Lock, Store } from 'lucide-react'
 import { useAuth } from '@/components/providers/PiAuthProvider'
 import { piDebugAlert } from '@/lib/pi-sdk'
+import BazaarNetLogo from '@/components/BazaarNetLogo'
 
 export default function LoginPage() {
   const [, navigate] = useLocation()
@@ -57,10 +58,10 @@ export default function LoginPage() {
       >
         <section className="pb-hero text-center">
           <div className="relative z-10 flex flex-col items-center">
-            <div className="w-16 h-16 rounded-[20px] bg-white/15 backdrop-blur flex items-center justify-center mb-4 border border-white/20">
-              <span className="font-bold text-white text-[30px] leading-none">π</span>
+            <div className="mb-4 rounded-[18px] p-1 bg-white/15 backdrop-blur border border-white/20">
+              <BazaarNetLogo size={56} />
             </div>
-            <h1 className="text-[26px] leading-[32px] font-bold font-heading tracking-tight text-white">Welcome to Pi Bazaar</h1>
+            <h1 className="text-[26px] leading-[32px] font-bold font-heading tracking-tight text-white">Welcome to BazaarNet</h1>
             <p className="mt-1 text-[14px] leading-[20px] text-white/80 max-w-[280px]">
               The escrow-protected marketplace for Pioneers.
             </p>
@@ -90,7 +91,7 @@ export default function LoginPage() {
             className="w-full h-[52px] rounded-2xl bg-white text-[#0B555C] border-[1.5px] border-[#0F6B73]/30 font-bold text-[16px] flex items-center justify-center gap-2 shadow-[0_10px_24px_-14px_rgba(15,107,115,0.7)] disabled:opacity-60"
           >
             <span className="w-6 h-6 rounded-full bg-[#0F6B73] text-white flex items-center justify-center text-[13px]" aria-hidden="true">π</span>
-            <span>{piLoading ? 'Connecting to Pi Browser…' : 'Login with Pi'}</span>
+            <span>{piLoading ? 'Connecting to Pi Browser…' : 'Sign in with Pi'}</span>
           </motion.button>
 
           <div className="grid grid-cols-3 gap-2 pt-1">

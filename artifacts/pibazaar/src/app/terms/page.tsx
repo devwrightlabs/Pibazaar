@@ -1,5 +1,5 @@
 /**
- * Terms of Service — PiBazaar
+ * Terms of Service — BazaarNet
  *
  * Static, self-contained legal page. Linked from the login footer and used as the
  * Terms of Service URL in the Pi Developer Portal app registration.
@@ -20,22 +20,22 @@ export default function TermsPage() {
 
         <div className="space-y-6 text-sm leading-relaxed text-muted-foreground">
           <p>
-            Welcome to PiBazaar, a decentralized peer-to-peer marketplace for the
+            Welcome to BazaarNet, a decentralized peer-to-peer marketplace for the
             Pi Network community. These Terms of Service ("Terms") govern your use
-            of the app. By signing in or using PiBazaar, you agree to these Terms.
+            of the app. By signing in or using BazaarNet, you agree to these Terms.
           </p>
 
           <Section title="1. Eligibility">
             <p>
               You must have a valid Pi Network account and sign in through Pi to use
-              PiBazaar. You are responsible for keeping your account secure and for
+              BazaarNet. You are responsible for keeping your account secure and for
               all activity that happens under it.
             </p>
           </Section>
 
           <Section title="2. The marketplace">
             <p>
-              PiBazaar is a platform that connects buyers and sellers. We are not a
+              BazaarNet is a platform that connects buyers and sellers. We are not a
               party to transactions between users. Sellers are responsible for the
               accuracy of their listings and for delivering items; buyers are
               responsible for reviewing listings before purchasing.
@@ -55,7 +55,7 @@ export default function TermsPage() {
 
           <Section title="4. Payments and fees">
             <p>
-              Payments are made in Pi through the Pi Network platform. PiBazaar
+              Payments are made in Pi through the Pi Network platform. BazaarNet
               charges the following fees:
             </p>
             <ul className="list-disc space-y-1 pl-5">
@@ -71,7 +71,7 @@ export default function TermsPage() {
               </li>
             </ul>
             <p>
-              There are no other PiBazaar fees. You are responsible for any taxes
+              There are no other BazaarNet fees. You are responsible for any taxes
               that apply to your transactions.
             </p>
           </Section>
@@ -80,7 +80,7 @@ export default function TermsPage() {
             <p>
               Buyers and sellers are expected to communicate honestly and complete
               transactions in good faith. While we may provide tools to help resolve
-              disputes, you acknowledge that PiBazaar is not responsible for the
+              disputes, you acknowledge that BazaarNet is not responsible for the
               conduct of other users or the quality of items exchanged.
             </p>
           </Section>
@@ -118,7 +118,7 @@ export default function TermsPage() {
 
           <Section title="9. Disclaimer of warranties">
             <p>
-              PiBazaar is provided "as is" without warranties of any kind. We do not
+              BazaarNet is provided "as is" without warranties of any kind. We do not
               guarantee that the service will be uninterrupted, error-free, or that
               items listed will meet your expectations.
             </p>
@@ -126,7 +126,7 @@ export default function TermsPage() {
 
           <Section title="10. Limitation of liability">
             <p>
-              To the maximum extent permitted by law, PiBazaar and its operators are
+              To the maximum extent permitted by law, BazaarNet and its operators are
               not liable for any indirect, incidental, or consequential damages
               arising from your use of the app or transactions with other users.
             </p>
@@ -135,7 +135,7 @@ export default function TermsPage() {
           <Section title="11. Changes to these Terms">
             <p>
               We may update these Terms from time to time. When we do, we will revise
-              the "Last updated" date above. Continued use of PiBazaar after changes
+              the "Last updated" date above. Continued use of BazaarNet after changes
               means you accept the updated Terms.
             </p>
           </Section>

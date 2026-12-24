@@ -1,5 +1,5 @@
 /**
- * Refund Policy — PiBazaar
+ * Refund Policy — BazaarNet
  *
  * Dedicated /refund page (also served at /refunds). Mirrors Terms of Service
  * §6 "Refunds" and the §4 fee disclosure. Static legal page, phone-native layout.
@@ -129,7 +129,7 @@ export default function RefundPage() {
             </Section>
 
             <Section title="Fees">
-              <p>PiBazaar charges the following fees:</p>
+              <p>BazaarNet charges the following fees:</p>
               <ul className="list-disc space-y-1 pl-5">
                 <li>
                   <strong className="text-[#182026]">Listing fee:</strong> sellers pay a flat fee of 0.5 π to
@@ -141,7 +141,7 @@ export default function RefundPage() {
                   buyer's total, so the buyer pays the item price shown at checkout.
                 </li>
               </ul>
-              <p>There are no other PiBazaar fees.</p>
+              <p>There are no other BazaarNet fees.</p>
             </Section>
 
             <Section title="Contact">

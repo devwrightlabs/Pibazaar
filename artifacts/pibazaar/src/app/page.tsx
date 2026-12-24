@@ -77,9 +77,9 @@ export default function HomePage() {
   return (
     <main className="min-h-screen min-w-[320px] bg-background">
       <PullToRefresh onRefresh={handleRefresh}>
-        {/* ── Editorial hero (unauthenticated) ─────────────────────────── */}
+        {/* ── Problem-first hero (unauthenticated) ─────────────────────── */}
         {!isAuthenticated && (
-          <section className="px-4 pt-4 pb-1">
+          <section className="phone-shell pt-4 pb-2 space-y-3">
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
@@ -89,15 +89,13 @@ export default function HomePage() {
               <div className="relative z-10">
                 <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-white/15 text-[11px] font-bold uppercase tracking-[0.08em] text-white/95 backdrop-blur">
                   <Sparkles className="w-3.5 h-3.5" />
-                  Pi Network marketplace
+                  BazaarNet · Peer-to-peer Pi trades
                 </span>
-                <h1 className="mt-3 text-[28px] leading-[32px] font-bold font-heading tracking-tight text-white">
-                  Buy &amp; sell locally,
-                  <br />
-                  paid in <span className="text-[#F6C879]">Pi</span>.
+                <h1 className="mt-3 text-[25px] leading-[31px] font-bold font-heading tracking-tight text-white">
+                  Buy and sell locally for <span className="text-[#F6C879]">Pi</span> without guessing who to trust.
                 </h1>
-                <p className="mt-2 text-[14px] leading-[20px] text-white/80 max-w-[300px]">
-                  Escrow-protected trades with Pioneers near you and around the world.
+                <p className="mt-2 text-[14px] leading-[20px] text-white/85 max-w-[330px]">
+                  Upfront Pi escrow, photo proof of delivery, and Verified Pioneer reviews — built for real everyday trades.
                 </p>
 
                 <motion.button
@@ -106,8 +104,8 @@ export default function HomePage() {
                   disabled={loggingIn}
                   className="mt-4 w-full h-[52px] rounded-2xl bg-white text-[#0B555C] font-bold text-[16px] flex items-center justify-center gap-2 shadow-[0_10px_24px_-12px_rgba(0,0,0,0.45)] disabled:opacity-60"
                 >
-                  <span className="w-6 h-6 rounded-full bg-[#0F6B73] text-white flex items-center justify-center text-[13px]" aria-hidden="true">π</span>
-                  <span>{loggingIn ? 'Connecting…' : 'Login with Pi'}</span>
+                  <span className="w-6 h-6 rounded-full bg-[#0F6B73] text-white flex items-center justify-center text-[13px] font-bold" aria-hidden="true">π</span>
+                  <span>{loggingIn ? 'Connecting…' : 'Sign in with Pi'}</span>
                 </motion.button>
 
                 {authError && (
@@ -118,18 +116,55 @@ export default function HomePage() {
 
                 <div className="mt-3 grid grid-cols-3 gap-2">
                   {[
-                    { Icon: Lock, label: 'Pi Escrow' },
-                    { Icon: ShieldCheck, label: 'Verified sellers' },
-                    { Icon: MapPin, label: 'Local pickup' },
+                    { Icon: Lock, label: 'Upfront escrow' },
+                    { Icon: ShieldCheck, label: 'Delivery proof' },
+                    { Icon: MapPin, label: 'Verified reviews' },
                   ].map(({ Icon, label }) => (
                     <div key={label} className="flex flex-col items-center gap-1 rounded-xl bg-white/10 py-2 px-1 text-center backdrop-blur">
                       <Icon className="w-4 h-4 text-[#F6C879]" />
-                      <span className="text-[11px] font-semibold leading-[14px] text-white/90">{label}</span>
+                      <span className="text-[11px] font-semibold leading-[14px] text-white/95">{label}</span>
                     </div>
                   ))}
                 </div>
               </div>
             </motion.div>
+
+            {/* Proactive one-tap next steps */}
+            <div className="p-3 rounded-2xl bg-[#F5EDE0] border border-[#E2D7C5]/80">
+              <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#5A6570] mb-2">
+                Quick actions
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  href="/marketplace"
+                  className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-white text-[#182026] text-[13px] font-semibold border border-[#E2D7C5] active:scale-[0.98] transition-transform"
+                >
+                  <span>Browse local</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#0F6B73]" />
+                </Link>
+                <Link
+                  href="/create"
+                  className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-white text-[#182026] text-[13px] font-semibold border border-[#E2D7C5] active:scale-[0.98] transition-transform"
+                >
+                  <span>Post an item</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#0F6B73]" />
+                </Link>
+                <Link
+                  href="/saved-searches"
+                  className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-white text-[#182026] text-[13px] font-semibold border border-[#E2D7C5] active:scale-[0.98] transition-transform"
+                >
+                  <span>Price-drop alerts</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#0F6B73]" />
+                </Link>
+                <Link
+                  href="/support"
+                  className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-white text-[#182026] text-[13px] font-semibold border border-[#E2D7C5] active:scale-[0.98] transition-transform"
+                >
+                  <span>Support hub</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#0F6B73]" />
+                </Link>
+              </div>
+            </div>
           </section>
         )}
 
@@ -196,6 +231,37 @@ export default function HomePage() {
                 <MapPin className="w-4 h-4 text-[#C8643B]" />
                 <span>Location</span>
               </motion.button>
+            </div>
+          </section>
+        )}
+
+        {isAuthenticated && (
+          <section className="phone-shell pt-2 pb-1">
+            <div className="p-3.5 rounded-2xl bg-[#F5EDE0] border border-[#E2D7C5]/80 space-y-2">
+              <div className="flex items-center justify-between">
+                <p className="text-[12px] font-bold uppercase tracking-[0.06em] text-[#0F6B73]">
+                  Suggested next step
+                </p>
+                <Link href="/analytics" className="text-[12px] font-semibold text-[#0F6B73] hover:underline">
+                  Seller hub →
+                </Link>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  href="/create"
+                  className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-[#0F6B73] text-white text-[13px] font-semibold active:scale-[0.98] transition-transform"
+                >
+                  <span>Post item (60s)</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+                <Link
+                  href="/saved-searches"
+                  className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-white text-[#182026] text-[13px] font-semibold border border-[#E2D7C5] active:scale-[0.98] transition-transform"
+                >
+                  <span>Price-drop alerts</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#0F6B73]" />
+                </Link>
+              </div>
             </div>
           </section>
         )}

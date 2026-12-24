@@ -1,5 +1,5 @@
 /**
- * Privacy Policy — PiBazaar
+ * Privacy Policy — BazaarNet
  *
  * Static, self-contained legal page. Linked from the login footer and used as the
  * Privacy Policy URL in the Pi Developer Portal app registration.
@@ -20,10 +20,10 @@ export default function PrivacyPage() {
 
         <div className="space-y-6 text-sm leading-relaxed text-muted-foreground">
           <p>
-            PiBazaar ("we", "us", or "the app") is a decentralized peer-to-peer
+            BazaarNet ("we", "us", or "the app") is a decentralized peer-to-peer
             marketplace for the Pi Network community. This Privacy Policy explains
             what information we collect, how we use it, and the choices you have.
-            By using PiBazaar you agree to the practices described here.
+            By using BazaarNet you agree to the practices described here.
           </p>
 
           <Section title="1. Information we collect">
@@ -63,7 +63,7 @@ export default function PrivacyPage() {
 
           <Section title="3. Pi Network and payments">
             <p>
-              PiBazaar uses the Pi SDK for sign-in and processes payments through
+              BazaarNet uses the Pi SDK for sign-in and processes payments through
               the Pi Network platform. Your use of Pi is also governed by the Pi
               Network terms and privacy policy. Payment authorization and transfer
               of Pi happen through Pi's systems; we receive the transaction details
@@ -108,7 +108,7 @@ export default function PrivacyPage() {
           <Section title="8. Changes to this policy">
             <p>
               We may update this Privacy Policy from time to time. When we do, we
-              will revise the "Last updated" date above. Continued use of PiBazaar
+              will revise the "Last updated" date above. Continued use of BazaarNet
               after changes means you accept the updated policy.
             </p>
           </Section>

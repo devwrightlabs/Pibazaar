@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback } from 'react'
+import { useStore } from '@/store/useStore'
 import { Bell, Search, Trash2, Plus } from 'lucide-react'
 import { marketplaceFeaturesApi } from '@/lib/api/client'
 import type { SavedSearch } from '@/lib/api/types'
@@ -11,6 +12,7 @@ import {
 } from '@/components/mobile/PhonePrimitives'
 
 export default function SavedSearchesPage() {
+  const { isAuthenticated } = useStore()
   const [items, setItems] = useState<SavedSearch[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -27,6 +29,12 @@ export default function SavedSearchesPage() {
   }
 
   const load = useCallback(async () => {
+    if (!isAuthenticated) {
+      setItems([])
+      setLoading(false)
+      setError(null)
+      return
+    }
     setLoading(true)
     setError(null)
     try {
@@ -43,7 +51,7 @@ export default function SavedSearchesPage() {
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [isAuthenticated])
 
   useEffect(() => {
     void load()

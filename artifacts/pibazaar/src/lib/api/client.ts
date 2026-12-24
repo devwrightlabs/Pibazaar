@@ -476,3 +476,75 @@ export const pipegApi = {
       auth: true,
     }),
 }
+
+import type {
+  SupportItem,
+  SupportItemKind,
+  SupportItemVisibility,
+  SupportComment,
+  SellerAddonCatalogItem,
+  SellerAddonOrder,
+  SellerAddonCode,
+  SellerAddonRail,
+} from './types'
+
+export const supportApi = {
+  listItems: (params?: { kind?: SupportItemKind; scope?: 'public' | 'mine'; visibility?: SupportItemVisibility }) =>
+    request<{ items: SupportItem[] }>('/support/items', {
+      query: params,
+      auth: params?.scope === 'mine' || params?.visibility === 'private',
+    }),
+  getItem: (id: string) =>
+    request<{ item: SupportItem; comments: SupportComment[] }>(`/support/items/${encodeURIComponent(id)}`, { auth: true }),
+  createItem: (body: {
+    kind: SupportItemKind
+    visibility?: SupportItemVisibility
+    title: string
+    description: string
+    category?: string
+  }) =>
+    request<{ item: SupportItem }>('/support/items', {
+      method: 'POST',
+      body,
+      auth: true,
+    }),
+  toggleUpvote: (id: string) =>
+    request<{ upvoted: boolean; upvoteCount: number }>(`/support/items/${encodeURIComponent(id)}/upvote`, {
+      method: 'POST',
+      auth: true,
+    }),
+  addComment: (id: string, body: string) =>
+    request<{ comment: SupportComment }>(`/support/items/${encodeURIComponent(id)}/comments`, {
+      method: 'POST',
+      body: { body },
+      auth: true,
+    }),
+}
+
+export const sellerAddonsApi = {
+  getCatalog: () =>
+    request<{
+      addons: SellerAddonCatalogItem[]
+      nonCustodial: true
+      currency: 'PI'
+      disclosure: string
+    }>('/seller/addons/catalog'),
+  listOrders: () =>
+    request<{ orders: SellerAddonOrder[]; nonCustodial: true }>('/seller/addons', { auth: true }),
+  purchase: (body: {
+    addonCode: SellerAddonCode
+    listingId?: string
+    paymentRail?: SellerAddonRail
+    paymentId?: string
+  }) =>
+    request<{
+      idempotent: boolean
+      simulated: boolean
+      nonCustodial: true
+      order: SellerAddonOrder
+    }>('/seller/addons/purchase', {
+      method: 'POST',
+      body,
+      auth: true,
+    }),
+}

@@ -1,7 +1,6 @@
 /**
- * SiteFooter — simple legal/support footer shown on browsing pages (/, /marketplace,
- * /browse) so Terms, Privacy and Support are reachable without visiting /login.
- * Bottom padding clears the fixed bottom navigation.
+ * SiteFooter — legal and support links reachable from browsing pages.
+ * Bottom padding clears the fixed 5-tab mobile navigation.
  */
 
 import { Link } from 'wouter'
@@ -26,10 +25,10 @@ export default function SiteFooter() {
         </Link>
         <span className="text-muted-foreground" aria-hidden="true">·</span>
         <Link href="/support" className="text-primary hover:underline">
-          Support
+          Support Hub
         </Link>
       </nav>
-      <p className="mt-3 text-xs text-muted-foreground">© PiBazaar · Built for the Pi Network community</p>
+      <p className="mt-3 text-xs text-muted-foreground">© BazaarNet · Peer-to-peer marketplace for Pioneers</p>
     </footer>
   )
 }
