@@ -13,13 +13,7 @@ import {
   ErrorStateCard,
   SuccessToast,
 } from '@/components/mobile/PhonePrimitives'
-
-function formatPiExact(n: number): string {
-  const units = Math.round(n * 10_000)
-  const whole = Math.floor(Math.abs(units) / 10_000)
-  const frac = String(Math.abs(units) % 10_000).padStart(4, '0').replace(/0+$/, '')
-  return frac ? `${whole}.${frac}` : String(whole)
-}
+import { formatPi } from '@/lib/formatPi'
 
 export default function CheckoutPage() {
   const { listingId } = useParams<{ listingId: string }>()
@@ -97,8 +91,8 @@ export default function CheckoutPage() {
   const sellerName = seller?.username || 'Pioneer'
   const amountUnits = Math.round(listing.priceInPi * 10_000)
   const feeUnits = Math.round((amountUnits * 2) / 100)
-  const priceText = `${formatPiExact(amountUnits / 10_000)} Pi`
-  const feeText = `${formatPiExact(feeUnits / 10_000)} Pi`
+  const priceText = `${formatPi(amountUnits / 10_000)} Pi`
+  const feeText = `${formatPi(feeUnits / 10_000)} Pi`
 
   async function handlePipegSettle() {
     if (!listing) return
@@ -185,7 +179,7 @@ export default function CheckoutPage() {
             {listing.images[0] ? (
               <img src={listing.images[0]} alt={listing.title} className="w-full h-full object-cover" />
             ) : (
-              <span className="text-[18px] font-bold text-[#0F6B73]">π</span>
+              <span className="text-[13px] font-bold text-[#0F6B73]">Pi</span>
             )}
           </div>
           <div className="min-w-0 flex-1">
@@ -240,7 +234,7 @@ export default function CheckoutPage() {
                   className="w-9 h-9 rounded-xl flex items-center justify-center text-[15px] font-bold shrink-0"
                   style={{ backgroundColor: active ? '#0F6B73' : '#F5EDE0', color: active ? '#FFFFFF' : '#0F6B73' }}
                 >
-                  π
+                  Pi
                 </span>
                 <span className="min-w-0">
                   <span className="block text-[14px] font-bold text-[#182026]">{option === 'pi_wallet' ? 'Pi Wallet' : 'PiPeg'}</span>

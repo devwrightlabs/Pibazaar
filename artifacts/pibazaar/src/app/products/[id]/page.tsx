@@ -133,7 +133,7 @@ export default function ProductDetailPage() {
 
   const sellerName = seller?.username || 'Pioneer'
   const isOwner = Boolean(user && user.id === listing.sellerId)
-  const piText = `${formatPi(listing.priceInPi)} π`
+  const piText = `${formatPi(listing.priceInPi)} Pi`
   const usdText = formatUsd(listing.priceInPi, usdPerPi)
   const images = listing.images ?? []
   const currentImg = images[activeImg]
@@ -280,7 +280,7 @@ export default function ProductDetailPage() {
       <section className="space-y-2">
         <div className="flex items-baseline gap-2 flex-wrap">
           <p className="text-[32px] leading-[36px] font-bold font-heading tracking-tight text-[#182026]">
-            {formatPi(listing.priceInPi)} <span className="text-[#0F6B73]">π</span>
+            {formatPi(listing.priceInPi)} <span className="text-[#0F6B73]">Pi</span>
           </p>
           {usdText && (
             <span className="text-[15px] font-semibold text-[#5F6A73]">≈ {usdText} USD</span>

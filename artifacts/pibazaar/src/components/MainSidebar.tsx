@@ -241,7 +241,6 @@ export default function MainSidebar({ open, onClose }: MainSidebarProps) {
                 border: '1px solid rgba(240, 192, 64, 0.25)',
               }}
             >
-              <span>π</span>
               <span>1 Pi = ${piPriceUsd.toFixed(2)}</span>
             </div>
           )}

@@ -46,7 +46,7 @@ export function Scene1() {
           transition={{ duration: 1, type: 'spring', bounce: 0.4 }}
           className="mb-8 flex items-center gap-4"
         >
-          <div className="w-16 h-16 rounded-full bg-[var(--color-primary)] flex items-center justify-center font-display font-bold text-4xl text-black shadow-lg shadow-[var(--color-primary)]/40">π</div>
+          <div className="w-16 h-16 rounded-full bg-[var(--color-primary)] flex items-center justify-center font-display font-bold text-4xl text-black shadow-lg shadow-[var(--color-primary)]/40">Pi</div>
           <span className="font-display text-5xl font-bold tracking-tight">PiBazaar</span>
         </motion.div>
 

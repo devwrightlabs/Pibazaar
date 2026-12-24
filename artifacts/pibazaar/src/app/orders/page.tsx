@@ -41,7 +41,7 @@ function EscrowRow({ escrow }: { escrow: Escrow }) {
             Order #{escrow.id.slice(0, 8)}
           </p>
           <p className="text-sm font-bold mt-0.5" style={{ color: 'var(--color-gold)' }}>
-            {escrow.amountPi.toFixed(2)} π
+            {formatPi(escrow.amountPi)} Pi
           </p>
           <div className="flex items-center justify-between mt-2">
             <span
@@ -62,6 +62,7 @@ function EscrowRow({ escrow }: { escrow: Escrow }) {
 
 import SignInGate from '@/components/mobile/SignInGate'
 import { SkeletonList } from '@/components/mobile/PhonePrimitives'
+import { formatPi } from '@/lib/formatPi'
 
 export default function OrdersPage() {
   const { isAuthenticated } = useAuth()

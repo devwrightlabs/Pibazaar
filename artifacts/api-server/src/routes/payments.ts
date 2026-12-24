@@ -48,7 +48,7 @@ router.post(
     const piPayment = await getPiPayment(paymentId);
     const amount = Number(piPayment.amount);
     if (Math.abs(amount - LISTING_FEE_PI) > 0.0001) {
-      throw new HttpError(400, `Expected listing fee of ${LISTING_FEE_PI}π, got ${amount}π`);
+      throw new HttpError(400, `Expected listing fee of ${LISTING_FEE_PI}Pi, got ${amount}Pi`);
     }
 
     const meta = piPayment.metadata as Record<string, unknown> | null;

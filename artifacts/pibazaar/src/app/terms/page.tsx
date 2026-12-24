@@ -60,7 +60,7 @@ export default function TermsPage() {
             </p>
             <ul className="list-disc space-y-1 pl-5">
               <li>
-                <strong>Listing fee:</strong> sellers pay a flat fee of 0.5 π to
+                <strong>Listing fee:</strong> sellers pay a flat fee of 0.5 Pi to
                 publish a listing. The fee is shown on the publish button before you
                 pay.
               </li>

@@ -161,7 +161,7 @@ function SearchFilterBar({
           {/* Price range */}
           <div>
             <label className="text-xs font-semibold mb-1.5 block" style={{ color: 'var(--color-subtext)' }}>
-              Price Range (π)
+              Price Range (Pi)
             </label>
             <div className="flex gap-2 items-center">
               <input

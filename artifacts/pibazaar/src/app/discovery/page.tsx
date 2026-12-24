@@ -9,6 +9,7 @@ import {
   SkeletonList,
   ErrorStateCard,
 } from '@/components/mobile/PhonePrimitives'
+import { formatPi } from '@/lib/formatPi'
 
 export default function DiscoveryPage() {
   const [data, setData] = useState<PersonalizedDiscoveryResponse | null>(null)
@@ -89,7 +90,7 @@ export default function DiscoveryPage() {
                       {item.listing.title}
                     </p>
                     <p className="text-[14px] font-bold text-[#0F6B73]">
-                      {item.listing.priceInPi} Pi
+                      {formatPi(item.listing.priceInPi)} Pi
                     </p>
                   </Link>
                 ))}
@@ -137,7 +138,7 @@ export default function DiscoveryPage() {
                       </p>
                     </div>
                     <span className="text-[15px] font-bold text-[#0F6B73] shrink-0">
-                      {listing.priceInPi} Pi
+                      {formatPi(listing.priceInPi)} Pi
                     </span>
                   </Link>
                 ))}

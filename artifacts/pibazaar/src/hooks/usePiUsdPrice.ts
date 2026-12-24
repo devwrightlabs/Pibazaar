@@ -1,4 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
+import { formatPi } from '@/lib/formatPi'
+
+export { formatPi }
 
 interface PiPriceResponse {
   price: number | null
@@ -40,7 +43,4 @@ export function formatUsd(pi: number, usdPerPi: number | null): string | null {
   return '$' + usd.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
-export function formatPi(pi: number): string {
-  if (!Number.isFinite(pi)) return '0'
-  return pi.toLocaleString('en-US', { minimumFractionDigits: pi % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 })
-}
+

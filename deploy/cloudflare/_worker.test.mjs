@@ -277,7 +277,7 @@ test('Listing PATCH/DELETE enforces ownership (403 for non-owner, 200 for owner)
   assert.equal(resOk.status, 200)
 })
 
-// ─── 4. Fee & money math (0.5 π listing fee, 2% platform fee, no float drift) ─
+// ─── 4. Fee & money math (0.5 Pi listing fee, 2% platform fee, no float drift) ─
 
 test('Fee & money math matches Terms §4 with zero float drift', () => {
   assert.equal(LISTING_FEE_PI, 0.5)

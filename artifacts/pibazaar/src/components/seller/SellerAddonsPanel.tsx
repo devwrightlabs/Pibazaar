@@ -4,6 +4,7 @@ import { sellerAddonsApi } from '@/lib/api/client'
 import type { SellerAddonCatalogItem, SellerAddonOrder, SellerListingAnalytics } from '@/lib/api/types'
 import { useStore } from '@/store/useStore'
 import { SkeletonList, ErrorStateCard, SuccessToast } from '@/components/mobile/PhonePrimitives'
+import { formatPi } from '@/lib/formatPi'
 
 interface SellerAddonsPanelProps {
   listings?: SellerListingAnalytics[]
@@ -74,7 +75,7 @@ export default function SellerAddonsPanel({ listings = [] }: SellerAddonsPanelPr
         paymentRail: 'pi_u2a',
       })
       setOrders((prev) => [res.order, ...prev.filter((o) => o.id !== res.order.id)])
-      showToast(`${addon.name} activated (${addon.amountPi} Pi)`)
+      showToast(`${addon.name} activated (${formatPi(addon.amountPi)} Pi)`)
     } catch (err) {
       const status = (err as { status?: number } | null)?.status
       if (status === 503) {
@@ -136,7 +137,7 @@ export default function SellerAddonsPanel({ listings = [] }: SellerAddonsPanelPr
                   </p>
                 </div>
                 <span className="text-[15px] font-bold text-[#0F6B73] shrink-0">
-                  {addon.amountPi} Pi
+                  {formatPi(addon.amountPi)} Pi
                 </span>
               </div>
 
@@ -167,7 +168,7 @@ export default function SellerAddonsPanel({ listings = [] }: SellerAddonsPanelPr
               >
                 {purchasing === addon.code
                   ? 'Activating…'
-                  : `Activate · ${addon.amountPi} Pi`}
+                  : `Activate · ${formatPi(addon.amountPi)} Pi`}
               </button>
             </div>
           ))}
@@ -186,7 +187,7 @@ export default function SellerAddonsPanel({ listings = [] }: SellerAddonsPanelPr
                       {ord.addonName}
                     </p>
                     <p className="text-[12px] text-[#5A6570]">
-                      {ord.amountPi} Pi · {ord.status}
+                      {formatPi(ord.amountPi)} Pi · {ord.status}
                       {ord.expiresAt ? ` · expires ${new Date(ord.expiresAt).toLocaleDateString()}` : ''}
                     </p>
                   </div>

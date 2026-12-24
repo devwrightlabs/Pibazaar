@@ -74,7 +74,7 @@ export default function LoginScreen() {
           <View
             style={[styles.logoCircle, { backgroundColor: colors.gold + "22" }]}
           >
-            <Text style={[styles.logoText, { color: colors.gold }]}>π</Text>
+            <Text style={[styles.logoText, { color: colors.gold }]}>Pi</Text>
           </View>
           <Text style={[styles.appName, { color: colors.text }]}>PiBazaar</Text>
           <Text style={[styles.tagline, { color: colors.mutedForeground }]}>

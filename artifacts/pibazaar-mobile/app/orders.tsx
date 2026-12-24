@@ -77,7 +77,7 @@ export default function OrdersScreen() {
             </Text>
           </View>
           <Text style={[styles.price, { color: colors.gold }]}>
-            π {item.amountPi.toFixed(2)}
+            Pi {item.amountPi.toFixed(2)}
           </Text>
         </View>
         <View style={styles.cardBottom}>

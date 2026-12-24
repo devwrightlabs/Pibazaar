@@ -275,7 +275,7 @@ function MapView({
                   {item.title}
                 </Text>
                 <Text style={[styles.mapThumbPrice, { color: colors.gold }]}>
-                  π {item.priceInPi}
+                  Pi {item.priceInPi}
                 </Text>
               </Pressable>
             ))}

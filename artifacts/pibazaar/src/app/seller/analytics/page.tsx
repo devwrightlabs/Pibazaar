@@ -10,6 +10,7 @@ import {
   SkeletonList,
   ErrorStateCard,
 } from '@/components/mobile/PhonePrimitives'
+import { formatPi } from '@/lib/formatPi'
 
 export default function SellerAnalyticsPage() {
   const { isAuthenticated } = useStore()
@@ -88,16 +89,16 @@ export default function SellerAnalyticsPage() {
               </span>
             </div>
             <p className="text-[28px] leading-[34px] font-bold font-heading text-[#182026]">
-              {analytics.netPayoutPi} Pi
+              {formatPi(analytics.netPayoutPi)} Pi
             </p>
             <div className="pt-2 border-t border-[#182026]/10 space-y-1.5 text-[14px]">
               <div className="flex items-center justify-between">
                 <span className="text-[#5A6570]">Gross revenue</span>
-                <span className="font-semibold text-[#182026]">{analytics.totalRevenuePi} Pi</span>
+                <span className="font-semibold text-[#182026]">{formatPi(analytics.totalRevenuePi)} Pi</span>
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-[#5A6570]">Platform fee (2%)</span>
-                <span className="font-medium text-[#5A6570]">-{analytics.platformFeesPi} Pi</span>
+                <span className="font-medium text-[#5A6570]">-{formatPi(analytics.platformFeesPi)} Pi</span>
               </div>
             </div>
           </section>
@@ -147,7 +148,7 @@ export default function SellerAnalyticsPage() {
                   <div className="flex items-center justify-between gap-2">
                     <p className="text-[15px] font-semibold text-[#182026] truncate">{l.title}</p>
                     <span className="text-[14px] font-bold text-[#0F6B73] shrink-0">
-                      {l.netPayoutPi} Pi
+                      {formatPi(l.netPayoutPi)} Pi
                     </span>
                   </div>
                   <div className="flex items-center gap-4 text-[13px] text-[#5A6570]">

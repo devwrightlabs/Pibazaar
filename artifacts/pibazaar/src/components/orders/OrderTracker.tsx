@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import StarRating from '@/components/ui/StarRating'
 import type { Escrow, EscrowStatus, ReleaseType } from '@/lib/api/types'
+import { formatPi } from '@/lib/formatPi'
 
 /**
  * OrderTracker — Visual escrow timeline + role-based lifecycle actions.
@@ -303,10 +304,10 @@ export default function OrderTracker({ escrowId, onBack }: OrderTrackerProps) {
           <div className="flex justify-between text-sm">
             <span style={{ color: 'var(--color-subtext)' }}>Amount</span>
             <span className="font-bold" style={{ color: 'var(--color-gold)' }}>
-              {e.amountPi.toFixed(2)} π
+              {formatPi(e.amountPi)} Pi
             </span>
           </div>
-          <Row label="Platform fee" value={`${e.platformFeePi.toFixed(2)} π`} />
+          <Row label="Platform fee" value={`${formatPi(e.platformFeePi)} Pi`} />
           <Row label="Date" value={new Date(e.createdAt).toLocaleDateString()} />
         </div>
 
@@ -392,7 +393,7 @@ export default function OrderTracker({ escrowId, onBack }: OrderTrackerProps) {
                     {m.title}
                   </p>
                   <p className="text-xs" style={{ color: 'var(--color-gold)' }}>
-                    {m.amountPi.toFixed(2)} π
+                    {formatPi(m.amountPi)} Pi
                   </p>
                 </div>
                 {m.status === 'released' ? (

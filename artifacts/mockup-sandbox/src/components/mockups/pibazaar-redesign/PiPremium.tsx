@@ -27,7 +27,7 @@ const RECENT = [
 function PiIcon() {
   return (
     <div className="w-9 h-9 rounded-full bg-[#F0C040] flex items-center justify-center shadow-lg shadow-[#F0C040]/40">
-      <span className="font-black text-black text-lg">π</span>
+      <span className="font-black text-black text-lg">Pi</span>
     </div>
   );
 }
@@ -128,7 +128,7 @@ export function PiPremium() {
                 </div>
                 <div className="p-2.5">
                   <p className="text-xs text-white font-semibold leading-tight mb-1">{item.title}</p>
-                  <p className="text-sm font-black text-[#F0C040]">π {item.price}</p>
+                  <p className="text-sm font-black text-[#F0C040]">Pi {item.price}</p>
                 </div>
               </div>
             ))}
@@ -147,7 +147,7 @@ export function PiPremium() {
                 <img src={item.image} alt={item.title} className="w-full h-32 object-cover" />
                 <div className="p-2.5">
                   <p className="text-xs text-white font-semibold leading-tight mb-1.5 line-clamp-2">{item.title}</p>
-                  <p className="text-sm font-black text-[#F0C040] mb-1">π {item.price}</p>
+                  <p className="text-sm font-black text-[#F0C040] mb-1">Pi {item.price}</p>
                   <div className="flex items-center gap-1">
                     <Star className="w-3 h-3 fill-[#F0C040] text-[#F0C040]" />
                     <span className="text-[10px] text-gray-400">{item.rating} ({item.reviews})</span>

@@ -453,7 +453,7 @@ export default function CheckoutScreen() {
               Item price
             </Text>
             <Text style={[styles.breakdownVal, { color: colors.text }]}>
-              π {price.toFixed(2)}
+              Pi {price.toFixed(2)}
             </Text>
           </View>
           <View style={styles.breakdownRow}>
@@ -463,7 +463,7 @@ export default function CheckoutScreen() {
             <Text
               style={[styles.breakdownVal, { color: colors.mutedForeground }]}
             >
-              π {platformFee.toFixed(2)}
+              Pi {platformFee.toFixed(2)}
             </Text>
           </View>
           <View
@@ -474,7 +474,7 @@ export default function CheckoutScreen() {
               Total
             </Text>
             <Text style={[styles.breakdownTotalVal, { color: colors.gold }]}>
-              π {total.toFixed(2)}
+              Pi {total.toFixed(2)}
             </Text>
           </View>
         </View>
@@ -513,7 +513,7 @@ export default function CheckoutScreen() {
               Total due
             </Text>
             <Text style={[styles.footerTotal, { color: colors.gold }]}>
-              π {total.toFixed(2)}
+              Pi {total.toFixed(2)}
             </Text>
           </View>
           <Pressable

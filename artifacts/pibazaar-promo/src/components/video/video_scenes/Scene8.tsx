@@ -39,7 +39,7 @@ export function Scene8() {
           transition={{ duration: 1.2, type: 'spring', bounce: 0.5 }}
           className="w-32 h-32 rounded-full bg-[var(--color-primary)] flex items-center justify-center font-display font-bold text-6xl text-black mb-8 shadow-[0_0_50px_rgba(240,192,64,0.4)]"
         >
-          π
+          Pi
         </motion.div>
 
         <motion.h1 

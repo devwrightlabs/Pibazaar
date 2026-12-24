@@ -98,6 +98,12 @@ export function toPiDecimalString(amountPi) {
   return sign + whole + '.' + frac
 }
 
+/** Display-only Pi formatting: trims trailing zeros ("1.0000" -> "1", "0.5000" -> "0.5"). Never used for math. */
+export function formatPiDisplay(amountPi) {
+  const exact = toPiDecimalString(typeof amountPi === 'string' ? Number(amountPi) : amountPi)
+  return exact.includes('.') ? exact.replace(/0+$/, '').replace(/\.$/, '') : exact
+}
+
 /** 2% platform fee deducted from seller payout on escrow release (exact integer math). */
 export function calculatePlatformFeePi(amountPi) {
   const units = toPiUnits(amountPi)
@@ -1105,7 +1111,7 @@ async function handleUpdateListing(request, env, user, id, fetchImpl) {
         user_id: uid,
         type: 'price_drop',
         title: 'Price drop: ' + String(updatedRow.title || existing.title || 'Listing').slice(0, 80),
-        body: 'Dropped from ' + oldStr + ' Pi to ' + newStr + ' Pi.',
+        body: 'Dropped from ' + formatPiDisplay(oldStr) + ' Pi to ' + formatPiDisplay(newStr) + ' Pi.',
         is_read: false,
         metadata: { listingId: id, oldPricePi: oldStr, newPricePi: newStr },
         created_at: nowIso,
@@ -1468,7 +1474,7 @@ async function handleListingFeePayment(request, env, user, action, fetchImpl) {
     const piInfo = await piPaymentFetch(env, '/payments/' + encodeURIComponent(paymentId), {}, fetchImpl)
     if (!piInfo.ok) return json({ error: piInfo.error }, piInfo.status)
     if (toPiUnits(Number(piInfo.data?.amount)) !== toPiUnits(LISTING_FEE_PI)) {
-      return json({ error: 'Expected listing fee of ' + LISTING_FEE_PI + ' π' }, 400)
+      return json({ error: 'Expected listing fee of ' + LISTING_FEE_PI + ' Pi' }, 400)
     }
     const meta = piInfo.data?.metadata
     if (!meta || meta.listingId !== listingId || meta.type !== 'listing_fee') {
@@ -1878,7 +1884,7 @@ async function handleListingShareCard(env, url, id, fetchImpl) {
   }
 
   const listing = serializeListing(row)
-  const priceFormatted = toPiDecimalString(listing.priceInPi) + ' Pi'
+  const priceFormatted = formatPiDisplay(listing.priceInPi) + ' Pi'
   const canonicalUrl = url.origin + '/products/' + encodeURIComponent(listing.id)
   const badgeTag = isVerifiedSeller ? ' [Verified Pioneer]' : ''
   const firesideText = [

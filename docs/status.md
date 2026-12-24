@@ -83,3 +83,9 @@ Last updated: 2026-12-19 (America/Nassau, UTC-5)
 - **CTO blocker:** Seller add-on simulated activation now requires explicit `ALLOW_SIMULATED_ADDONS=true` (dev/sandbox only, default unset). Otherwise `simulated` → 403, and `pi_u2a`/`pipeg` without live config → 503; never activated for free. `.env.example` documents the flag. `/analytics` add-on panel shows a clean inline error on 503/403.
 - **Legal:** Replaced `support@pibazaar.app` with `devwrightlabs@gmail.com` across `artifacts/pibazaar/src/`; scoped the seller add-on non-custodial disclosure to add-ons only.
 - Tests: 41/41 worker tests PASS; typecheck + build 0 errors. Local only.
+
+### 2026-12-24 — QA polish pass (`feat/bazaarnet-overnight-cycle`)
+- Removed every `π` glyph from rendered UI/Worker text (home/login/sign-in buttons, `/terms` & `/refund` "0.5 Pi", prices, labels); repo-wide grep = 0.
+- Added shared `formatPi()` (`artifacts/pibazaar/src/lib/formatPi.ts`) + Worker `formatPiDisplay()` so Pi prices trim trailing zeros (`1.0000` → `1 Pi`, `0.5000` → `0.5 Pi`).
+- Fixed signed-out `GET /api/favorites` 401 console error on `/` and `/browse` (query enabled only when signed in).
+- Verified: worker 41/41 PASS, formatPi 1/1 PASS, typecheck + build 0 errors, Playwright 12/12 (390×844 & 375×812 × 6 routes) PASS. Local only.

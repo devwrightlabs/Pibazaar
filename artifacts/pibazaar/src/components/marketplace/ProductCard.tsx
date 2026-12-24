@@ -54,7 +54,7 @@ function PriceBlock({ pi, size = 'md' }: { pi: number; size?: 'md' | 'lg' }) {
       <span
         className={`font-heading font-bold tracking-tight text-[#182026] ${size === 'lg' ? 'text-[24px] leading-[28px]' : 'text-[19px] leading-[24px]'}`}
       >
-        {formatPi(pi)} <span className="text-[#0F6B73]">π</span>
+        {formatPi(pi)} <span className="text-[#0F6B73]">Pi</span>
       </span>
       {usdText && (
         <span className="text-[12px] font-semibold text-[#5F6A73] whitespace-nowrap">≈ {usdText}</span>
@@ -181,7 +181,7 @@ export default function ProductCard({ item, layout = 'grid', index = 0 }: Produc
             View Details
           </button>
           <button onClick={handleBuy} className="flex-1 pb-cta !min-h-[48px] !rounded-2xl text-sm">
-            Buy with π
+            Buy with Pi
           </button>
         </div>
       </motion.div>
@@ -236,7 +236,7 @@ export default function ProductCard({ item, layout = 'grid', index = 0 }: Produc
               onClick={handleBuy}
               className="flex-1 h-9 rounded-xl text-xs font-bold transition-all active:scale-[0.97] bg-[#0F6B73] text-white"
             >
-              Buy with π
+              Buy with Pi
             </button>
           </div>
         </div>

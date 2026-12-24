@@ -104,7 +104,6 @@ export default function HomePage() {
                   disabled={loggingIn}
                   className="mt-4 w-full h-[52px] rounded-2xl bg-white text-[#0B555C] font-bold text-[16px] flex items-center justify-center gap-2 shadow-[0_10px_24px_-12px_rgba(0,0,0,0.45)] disabled:opacity-60"
                 >
-                  <span className="w-6 h-6 rounded-full bg-[#0F6B73] text-white flex items-center justify-center text-[13px] font-bold" aria-hidden="true">π</span>
                   <span>{loggingIn ? 'Connecting…' : 'Sign in with Pi'}</span>
                 </motion.button>
 

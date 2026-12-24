@@ -7,6 +7,7 @@ import {
   keepPreviousData,
 } from '@tanstack/react-query'
 import { useEffect } from 'react'
+import { useStore } from '@/store/useStore'
 import {
   getToken,
   listingsApi,
@@ -284,9 +285,13 @@ export function useShippingCarriers(params?: { country?: string; serviceRange?: 
 // ─── Favorites ─────────────────────────────────────────────────────────────
 
 export function useFavorites() {
+  // Signed-out visitors have no favorites; skip the request so the browser
+  // doesn't log a 401 "Failed to load resource" console error on public pages.
+  const isAuthenticated = useStore((s) => s.isAuthenticated)
   return useQuery({
     queryKey: qk.favorites(),
     queryFn: () => favoritesApi.list(),
+    enabled: isAuthenticated,
   })
 }
 

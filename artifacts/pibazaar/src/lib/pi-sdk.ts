@@ -329,7 +329,7 @@ export function createPiPayment(
 export const LISTING_FEE_PI = 0.5
 
 /**
- * Collect the 0.5π listing fee from the seller before publishing a listing.
+ * Collect the 0.5 Pi listing fee from the seller before publishing a listing.
  *
  * Returns a Promise that resolves when the listing has been activated on the
  * server (after onReadyForServerCompletion), or rejects with an error message

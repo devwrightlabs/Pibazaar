@@ -14,6 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyMedia } from '@/components/ui/empty'
 import type { Listing, Escrow, EscrowStatus } from '@/lib/api/types'
+import { formatPi } from '@/lib/formatPi'
 
 type Tab = 'listings' | 'orders'
 
@@ -114,7 +115,7 @@ function ListingRow({ listing }: { listing: Listing }) {
           {listing.title}
         </p>
         <p className="text-xs mt-0.5" style={{ color: 'var(--color-gold)' }}>
-          {listing.priceInPi.toFixed(2)} π
+          {formatPi(listing.priceInPi)} Pi
         </p>
         <span
           className="inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize"
@@ -159,7 +160,7 @@ function OrderRow({ escrow }: { escrow: Escrow }) {
         </div>
         <div className="text-right">
           <p className="text-sm font-bold" style={{ color: 'var(--color-gold)' }}>
-            {escrow.amountPi.toFixed(2)} π
+            {formatPi(escrow.amountPi)} Pi
           </p>
           <span
             className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
@@ -288,7 +289,7 @@ export default function DashboardPage() {
           </div>
         ) : summary ? (
           <div className="grid grid-cols-2 gap-3">
-            <BentoCard label="Revenue" value={`${summary.revenuePi.toFixed(2)} π`} icon="💰" accent="#D9922E" />
+            <BentoCard label="Revenue" value={`${formatPi(summary.revenuePi)} Pi`} icon="💰" accent="#D9922E" />
             <BentoCard label="Sales" value={summary.sales} icon="🛍️" accent="#C8643B" />
             <BentoCard label="Active Listings" value={summary.activeListings} icon="🏪" accent="#14B8A6" />
             <BentoCard label="Active Escrows" value={summary.activeEscrows} icon="🔒" accent="#0F6B73" />

@@ -10,6 +10,7 @@ import {
   ErrorStateCard,
   SuccessToast,
 } from '@/components/mobile/PhonePrimitives'
+import { formatPi } from '@/lib/formatPi'
 
 export default function SavedSearchesPage() {
   const { isAuthenticated } = useStore()
@@ -202,7 +203,7 @@ export default function SavedSearchesPage() {
                   </p>
                   <p className="text-[13px] text-[#5A6570] truncate">
                     {item.category ? item.category : 'All categories'}
-                    {item.maxPricePi !== null ? ` · Under ${item.maxPricePi} Pi` : ''}
+                    {item.maxPricePi !== null ? ` · Under ${formatPi(item.maxPricePi)} Pi` : ''}
                   </p>
                 </div>
               </div>

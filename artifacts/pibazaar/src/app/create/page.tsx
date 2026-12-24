@@ -17,6 +17,7 @@ import type {
   ProductType,
   ListingStatus,
 } from '@/lib/api/types'
+import { formatPi } from '@/lib/formatPi'
 
 const CATEGORIES = [
   'Electronics',
@@ -209,7 +210,7 @@ export default function CreateListingPage() {
         return
       }
 
-      // 3. Collect 0.5π listing fee. The backend activates the listing once
+      // 3. Collect 0.5 Pi listing fee. The backend activates the listing once
       //    the blockchain confirms and the completion endpoint is called.
       await payListingFee(id)
 
@@ -296,7 +297,7 @@ export default function CreateListingPage() {
 
           {/* Price */}
           <div>
-            <FieldLabel>Price (π)</FieldLabel>
+            <FieldLabel>Price (Pi)</FieldLabel>
             <Input
               type="number"
               min={0}
@@ -429,7 +430,7 @@ export default function CreateListingPage() {
             loading={publishing}
             onClick={() => void handlePublish()}
           >
-            {publishing ? 'Publishing…' : `Publish listing · ${LISTING_FEE_PI}π fee`}
+            {publishing ? 'Publishing…' : `Publish listing · ${formatPi(LISTING_FEE_PI)} Pi fee`}
           </Button>
         </div>
       </div>

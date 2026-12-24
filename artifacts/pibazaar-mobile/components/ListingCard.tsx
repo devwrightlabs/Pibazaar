@@ -67,7 +67,7 @@ export function ListingCard({ listing }: Props) {
       )}
 
       <View style={[styles.pricePill, { backgroundColor: colors.gold }]}>
-        <Text style={styles.priceText}>π {listing.priceInPi}</Text>
+        <Text style={styles.priceText}>Pi {listing.priceInPi}</Text>
       </View>
 
       <View style={styles.info}>

@@ -90,7 +90,6 @@ export default function LoginPage() {
             aria-busy={piLoading}
             className="w-full h-[52px] rounded-2xl bg-white text-[#0B555C] border-[1.5px] border-[#0F6B73]/30 font-bold text-[16px] flex items-center justify-center gap-2 shadow-[0_10px_24px_-14px_rgba(15,107,115,0.7)] disabled:opacity-60"
           >
-            <span className="w-6 h-6 rounded-full bg-[#0F6B73] text-white flex items-center justify-center text-[13px]" aria-hidden="true">π</span>
             <span>{piLoading ? 'Connecting to Pi Browser…' : 'Sign in with Pi'}</span>
           </motion.button>
 

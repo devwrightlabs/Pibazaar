@@ -203,7 +203,7 @@ export default function BrowseScreen() {
             </View>
 
             <Text style={[styles.filterLabel, { color: colors.mutedForeground }]}>
-              Price (π)
+              Price (Pi)
             </Text>
             <View style={styles.priceRow}>
               <TextInput

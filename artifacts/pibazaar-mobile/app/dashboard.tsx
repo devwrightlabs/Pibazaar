@@ -160,7 +160,7 @@ export default function DashboardScreen() {
                     <StatCard
                       icon="dollar-sign"
                       label="Revenue"
-                      value={`π ${(dashboard?.revenuePi ?? 0).toFixed(2)}`}
+                      value={`Pi ${(dashboard?.revenuePi ?? 0).toFixed(2)}`}
                       colors={colors}
                       highlight
                     />
@@ -212,7 +212,7 @@ export default function DashboardScreen() {
                       {item.title}
                     </Text>
                     <Text style={[styles.cardPrice, { color: colors.gold }]}>
-                      π {item.priceInPi.toFixed(2)}
+                      Pi {item.priceInPi.toFixed(2)}
                     </Text>
                   </View>
                   <View

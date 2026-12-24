@@ -30,7 +30,7 @@ export default function SignInGate({
             boxShadow: '0 10px 22px -10px rgba(15,107,115,0.8)',
           }}
         >
-          {icon ?? 'π'}
+          {icon ?? 'Pi'}
         </div>
         <span className="absolute -right-2 -bottom-1 w-7 h-7 rounded-full bg-[#FBEFD9] text-[#9A6416] border-2 border-white flex items-center justify-center">
           <Lock className="w-3.5 h-3.5" />
@@ -42,7 +42,6 @@ export default function SignInGate({
         href="/login"
         className="mt-6 inline-flex items-center justify-center gap-2 h-12 px-6 rounded-2xl bg-white text-[#0B555C] border border-[#0F6B73]/25 text-[15px] font-bold shadow-[0_8px_20px_-12px_rgba(15,107,115,0.6)] active:scale-[0.97] transition"
       >
-        <span className="w-6 h-6 rounded-full bg-[#0F6B73] text-white flex items-center justify-center text-[13px]" aria-hidden="true">π</span>
         {ctaLabel}
       </Link>
       <p className="mt-4 inline-flex items-center gap-1 text-[12px] font-semibold text-[#1D6F42]">

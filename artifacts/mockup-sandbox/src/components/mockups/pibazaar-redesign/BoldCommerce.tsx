@@ -47,7 +47,7 @@ export function BoldCommerce() {
       <div className="bg-[#0D0D14] px-4 pb-3 border-b border-white/5">
         <div className="flex items-center justify-between mb-3">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-[#F0C040] flex items-center justify-center font-black text-black text-sm">π</div>
+            <div className="w-8 h-8 rounded-full bg-[#F0C040] flex items-center justify-center font-black text-black text-sm">Pi</div>
             <div>
               <p className="text-[10px] text-gray-500 leading-none">Good morning 👋</p>
               <p className="text-sm font-bold text-white leading-tight">PiBazaar</p>
@@ -136,7 +136,7 @@ export function BoldCommerce() {
               <div className="p-2.5">
                 <p className="text-xs text-white font-semibold leading-tight line-clamp-2 mb-1.5">{item.title}</p>
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-black text-[#F0C040]">π {item.price}</span>
+                  <span className="text-sm font-black text-[#F0C040]">Pi {item.price}</span>
                   <StarRating rating={item.rating} />
                 </div>
                 <p className="text-[10px] text-gray-500 mt-0.5">{item.seller}</p>

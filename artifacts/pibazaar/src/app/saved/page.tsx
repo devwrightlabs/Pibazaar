@@ -13,6 +13,7 @@ import ErrorBoundary from '@/components/ErrorBoundary'
 import { useFavorites, useToggleFavorite } from '@/lib/api/hooks'
 import { useStore } from '@/store/useStore'
 import type { FavoriteEntry } from '@/lib/api/types'
+import { formatPi } from '@/lib/formatPi'
 
 // ─── Skeleton ──────────────────────────────────────────────────────────────────
 
@@ -77,7 +78,7 @@ function FavRow({ entry }: { entry: FavoriteEntry }) {
         </Link>
         <p className="text-xs text-text-sub mt-1 capitalize">{listing.category}</p>
         <p className="text-sm font-bold mt-1" style={{ color: 'var(--color-gold)' }}>
-          π {listing.priceInPi.toFixed(2)}
+          {formatPi(listing.priceInPi)} Pi
         </p>
       </div>
 

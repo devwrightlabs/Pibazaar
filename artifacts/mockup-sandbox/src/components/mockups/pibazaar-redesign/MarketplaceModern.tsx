@@ -121,7 +121,7 @@ export function MarketplaceModern() {
           </div>
           <div className="text-right">
             <p className="text-white/80 text-xs">Avg. price</p>
-            <p className="text-white font-black text-2xl">π 84</p>
+            <p className="text-white font-black text-2xl">Pi 84</p>
             <p className="text-white/60 text-xs mt-0.5">across all categories</p>
           </div>
         </div>
@@ -149,7 +149,7 @@ export function MarketplaceModern() {
               <div className="flex-1 p-3 flex flex-col justify-between min-w-0">
                 <div>
                   <p className="text-sm font-semibold text-gray-900 leading-tight line-clamp-2">{item.title}</p>
-                  <p className="text-xl font-black text-[#4B0082] mt-1">π {item.price}</p>
+                  <p className="text-xl font-black text-[#4B0082] mt-1">Pi {item.price}</p>
                 </div>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
