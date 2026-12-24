@@ -9,7 +9,7 @@ import { Link } from 'wouter'
 import { ChevronLeft, ShieldCheck } from 'lucide-react'
 
 const LAST_UPDATED = 'December 18, 2026'
-const SUPPORT_EMAIL = 'support@pibazaar.app'
+const SUPPORT_EMAIL = 'devwrightlabs@gmail.com'
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (

@@ -18,6 +18,7 @@ export default function SellerAddonsPanel({ listings = [] }: SellerAddonsPanelPr
   const [error, setError] = useState<string | null>(null)
   const [purchasing, setPurchasing] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
+  const [purchaseError, setPurchaseError] = useState<string | null>(null)
 
   const showToast = useCallback((msg: string) => {
     setToast(msg)
@@ -65,6 +66,7 @@ export default function SellerAddonsPanel({ listings = [] }: SellerAddonsPanelPr
       return
     }
     setPurchasing(addon.code)
+    setPurchaseError(null)
     try {
       const res = await sellerAddonsApi.purchase({
         addonCode: addon.code,
@@ -74,7 +76,18 @@ export default function SellerAddonsPanel({ listings = [] }: SellerAddonsPanelPr
       setOrders((prev) => [res.order, ...prev.filter((o) => o.id !== res.order.id)])
       showToast(`${addon.name} activated (${addon.amountPi} Pi)`)
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Couldn't activate add-on. Try again.")
+      const status = (err as { status?: number } | null)?.status
+      if (status === 503) {
+        setPurchaseError('Payment for add-ons is not available yet. No charge was made and nothing was activated.')
+      } else if (status === 403 || status === 401) {
+        setPurchaseError(
+          !isAuthenticated || status === 401
+            ? 'Please sign in with Pi to activate seller add-ons.'
+            : "This add-on can't be activated right now. No charge was made.",
+        )
+      } else {
+        setPurchaseError("Couldn't activate add-on. Check your connection and try again.")
+      }
     } finally {
       setPurchasing(null)
     }
@@ -97,9 +110,15 @@ export default function SellerAddonsPanel({ listings = [] }: SellerAddonsPanelPr
       <div className="p-3 rounded-2xl bg-white border border-[#E2D7C5] flex items-start gap-2 text-[12px] text-[#5A6570]">
         <ShieldCheck className="w-4 h-4 text-[#0F6B73] shrink-0 mt-0.5" />
         <span>
-          Direct one-time Pi payments only. BazaarNet never holds wallet balances, deposits, or auto-debits.
+          Seller add-ons are direct one-time Pi payments with no stored credit balance, wallet top-up, or auto-debit.
         </span>
       </div>
+
+      {purchaseError && (
+        <div role="alert" className="p-3 rounded-2xl bg-[#FCE8E6] text-[#C62828] text-[13px] font-medium">
+          {purchaseError}
+        </div>
+      )}
 
       {loading ? (
         <SkeletonList rows={2} />

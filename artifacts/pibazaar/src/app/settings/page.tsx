@@ -40,7 +40,7 @@ function DeleteModal({ onClose }: { onClose: () => void }) {
         </h3>
         <p className="text-sm" style={{ color: 'var(--color-subtext)' }}>
           Contact support to delete your account. Please reach out to{' '}
-          <span style={{ color: 'var(--color-gold)' }}>support@pibazaar.app</span> and we will process your request within 7 business days.
+          <span style={{ color: 'var(--color-gold)' }}>devwrightlabs@gmail.com</span> and we will process your request within 7 business days.
         </p>
         <Button variant="default" onClick={onClose} className="w-full">
           Got it

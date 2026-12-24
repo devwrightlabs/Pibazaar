@@ -1686,7 +1686,7 @@ test('Seller Add-ons: purchase validates listing ownership, uses exact Pi math, 
       headers: { 'content-type': 'application/json', cookie: cookieB },
       body: JSON.stringify({ addonCode: 'featured_boost_7d', listingId: LISTING_1 }),
     }),
-    baseEnv(),
+    baseEnv({ ALLOW_SIMULATED_ADDONS: 'true' }),
     mockFetch,
   )
   assert.equal(forbidden.status, 403)
@@ -1698,7 +1698,7 @@ test('Seller Add-ons: purchase validates listing ownership, uses exact Pi math, 
       headers: { 'content-type': 'application/json', cookie: cookieA },
       body: JSON.stringify({ addonCode: 'featured_boost_7d', listingId: LISTING_1, paymentId: 'pay-boost-001' }),
     }),
-    baseEnv(),
+    baseEnv({ ALLOW_SIMULATED_ADDONS: 'true' }),
     mockFetch,
   )
   assert.equal(created.status, 201)
@@ -1716,7 +1716,7 @@ test('Seller Add-ons: purchase validates listing ownership, uses exact Pi math, 
       headers: { 'content-type': 'application/json', cookie: cookieA },
       body: JSON.stringify({ addonCode: 'featured_boost_7d', listingId: LISTING_1, paymentId: 'pay-boost-001' }),
     }),
-    baseEnv(),
+    baseEnv({ ALLOW_SIMULATED_ADDONS: 'true' }),
     mockFetch,
   )
   assert.equal(retry.status, 200)
@@ -1727,10 +1727,136 @@ test('Seller Add-ons: purchase validates listing ownership, uses exact Pi math, 
   // List seller's own add-ons -> returns 1 order
   const listRes = await handleRequest(
     new Request('https://bazaarnet.app/api/seller/addons', { headers: { cookie: cookieA } }),
-    baseEnv(),
+    baseEnv({ ALLOW_SIMULATED_ADDONS: 'true' }),
     mockFetch,
   )
   assert.equal(listRes.status, 200)
   const listData = await listRes.json()
   assert.equal(listData.orders.length, 1)
+})
+
+// ─── Ship Gate: simulated seller add-on activation is opt-in only ────────────
+
+function makeAddonMock(storedOrders, writes) {
+  return async (url, opts = {}) => {
+    const u = String(url)
+    if (u.includes('/rest/v1/users?')) return jsonResp([makeUserRow(USER_A, 'SellerA')])
+    if (u.includes('/rest/v1/listings?')) return jsonResp([{ id: LISTING_1, seller_id: USER_A, status: 'active' }])
+    if (u.includes('/rest/v1/seller_addon_orders?') && (!opts.method || opts.method === 'GET')) {
+      if (u.includes('payment_id=eq.')) {
+        const pid = decodeURIComponent(u.split('payment_id=eq.')[1].split('&')[0])
+        return jsonResp(storedOrders.has(pid) ? [storedOrders.get(pid)] : [])
+      }
+      return jsonResp([...storedOrders.values()])
+    }
+    if (u.includes('/rest/v1/seller_addon_orders') && opts.method === 'POST') {
+      const b = JSON.parse(opts.body)
+      const row = { id: ADDON_ORDER_1, ...b }
+      storedOrders.set(b.payment_id, row)
+      writes.push(row)
+      return jsonResp([row], 201)
+    }
+    return jsonResp([])
+  }
+}
+
+async function purchaseAddon(cookie, body, env, mockFetch) {
+  return handleRequest(
+    new Request('https://bazaarnet.app/api/seller/addons/purchase', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie },
+      body: JSON.stringify({ addonCode: 'featured_boost_7d', listingId: LISTING_1, ...body }),
+    }),
+    env,
+    mockFetch,
+  )
+}
+
+test('Seller Add-ons Ship Gate: explicit simulated rail returns 403 when ALLOW_SIMULATED_ADDONS is unset or false', async () => {
+  const cookieA = await cookieFor(USER_A, 'SellerA')
+  for (const flag of [undefined, 'false', 'FALSE', '']) {
+    const stored = new Map()
+    const writes = []
+    const overrides = { PI_API_KEY: 'configured-pi-key' }
+    if (flag !== undefined) overrides.ALLOW_SIMULATED_ADDONS = flag
+    const res = await purchaseAddon(
+      cookieA,
+      { paymentRail: 'simulated', paymentId: 'sim-blocked-1' },
+      baseEnv(overrides),
+      makeAddonMock(stored, writes),
+    )
+    assert.equal(res.status, 403, 'flag=' + String(flag))
+    assert.deepEqual(await res.json(), { error: 'Simulated add-on activation is disabled in production' })
+    assert.equal(writes.length, 0)
+  }
+})
+
+test('Seller Add-ons Ship Gate: pi_u2a without PI_API_KEY fails closed 503 and never activates for free', async () => {
+  const cookieA = await cookieFor(USER_A, 'SellerA')
+  const stored = new Map()
+  const writes = []
+  const res = await purchaseAddon(cookieA, { paymentRail: 'pi_u2a' }, baseEnv(), makeAddonMock(stored, writes))
+  assert.equal(res.status, 503)
+  assert.deepEqual(await res.json(), { error: 'Pi payment rail is not configured yet' })
+  assert.equal(writes.length, 0)
+
+  // Default rail (omitted) is pi_u2a and also fails closed
+  const resDefault = await purchaseAddon(cookieA, {}, baseEnv({ ALLOW_SIMULATED_ADDONS: 'false' }), makeAddonMock(stored, writes))
+  assert.equal(resDefault.status, 503)
+  assert.equal(writes.length, 0)
+})
+
+test('Seller Add-ons Ship Gate: pipeg without live PiPeg env vars fails closed 503 when simulation is not allowed', async () => {
+  const cookieA = await cookieFor(USER_A, 'SellerA')
+  const stored = new Map()
+  const writes = []
+  const res = await purchaseAddon(
+    cookieA,
+    { paymentRail: 'pipeg' },
+    baseEnv({ PIPEG_API_URL: 'https://pipeg.example' }), // key missing => not live
+    makeAddonMock(stored, writes),
+  )
+  assert.equal(res.status, 503)
+  assert.deepEqual(await res.json(), { error: 'PiPeg payment rail is not configured yet' })
+  assert.equal(writes.length, 0)
+})
+
+test('Seller Add-ons Ship Gate: with ALLOW_SIMULATED_ADDONS=true explicit simulated sandbox purchase succeeds and is idempotent', async () => {
+  const cookieA = await cookieFor(USER_A, 'SellerA')
+  const stored = new Map()
+  const writes = []
+  const env = baseEnv({ ALLOW_SIMULATED_ADDONS: 'true' })
+  const mock = makeAddonMock(stored, writes)
+
+  const created = await purchaseAddon(cookieA, { paymentRail: 'simulated', paymentId: 'sim-ok-1' }, env, mock)
+  assert.equal(created.status, 201)
+  const d1 = await created.json()
+  assert.equal(d1.simulated, true)
+  assert.equal(d1.order.paymentRail, 'simulated')
+  assert.equal(d1.order.amountPi, '1.0000')
+  assert.equal(d1.order.status, 'active')
+
+  const retry = await purchaseAddon(cookieA, { paymentRail: 'simulated', paymentId: 'sim-ok-1' }, env, mock)
+  assert.equal(retry.status, 200)
+  const d2 = await retry.json()
+  assert.equal(d2.idempotent, true)
+  assert.equal(d2.order.id, d1.order.id)
+  assert.equal(writes.length, 1)
+})
+
+test('Seller Add-ons Ship Gate: configured live rails create pending (not free-active) orders', async () => {
+  const cookieA = await cookieFor(USER_A, 'SellerA')
+  const stored = new Map()
+  const writes = []
+  const res = await purchaseAddon(
+    cookieA,
+    { paymentRail: 'pi_u2a', paymentId: 'live-u2a-1' },
+    baseEnv({ PI_API_KEY: 'configured-pi-key' }),
+    makeAddonMock(stored, writes),
+  )
+  assert.equal(res.status, 201)
+  const d = await res.json()
+  assert.equal(d.simulated, false)
+  assert.equal(d.order.paymentRail, 'pi_u2a')
+  assert.equal(d.order.status, 'pending')
 })

@@ -78,3 +78,8 @@ Last updated: 2026-12-19 (America/Nassau, UTC-5)
 - **Portable Support & Feedback Hub (`/support`):** Added idempotent `deploy/supabase/003_support_hub_and_seller_tiers.sql`, Worker APIs (`/api/support/items`, `/upvote`, `/comments`, fail-closed `SUPPORT_ADMIN_TOKEN` triage with `503` when unset / `403` on mismatch), strict private ticket `403` ownership guard, and full phone-native UI.
 - **Non-Custodial Seller Add-Ons:** Added `seller_addon_orders` (`NUMERIC(18,4)`), `/api/seller/addons/catalog`, `/api/seller/addons`, and `/api/seller/addons/purchase` (exact Pi math, listing ownership check, idempotency, simulated fallback) wired into `/analytics`.
 - **Verification (Local Only):** 36/36 worker unit tests PASS; `typecheck:libs`, `pibazaar`, and `api-server` typechecks 0 errors; production build 0 errors; 24/24 Playwright checks across `375×812`, `390×844`, and `430×932` PASS (0 console errors, 0 failed asset loads, 0 horizontal overflow). Ready for DevWright CTO Ship Gate & DevWright Legal review.
+
+### 2026-12-24 — Ship Gate fixes (CTO + Legal) on `feat/bazaarnet-overnight-cycle`
+- **CTO blocker:** Seller add-on simulated activation now requires explicit `ALLOW_SIMULATED_ADDONS=true` (dev/sandbox only, default unset). Otherwise `simulated` → 403, and `pi_u2a`/`pipeg` without live config → 503; never activated for free. `.env.example` documents the flag. `/analytics` add-on panel shows a clean inline error on 503/403.
+- **Legal:** Replaced `support@pibazaar.app` with `devwrightlabs@gmail.com` across `artifacts/pibazaar/src/`; scoped the seller add-on non-custodial disclosure to add-ons only.
+- Tests: 41/41 worker tests PASS; typecheck + build 0 errors. Local only.

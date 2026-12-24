@@ -148,8 +148,8 @@ export default function TermsPage() {
                 Support page
               </Link>{' '}
               or by email at{' '}
-              <a href="mailto:support@pibazaar.app" className="text-primary hover:underline">
-                support@pibazaar.app
+              <a href="mailto:devwrightlabs@gmail.com" className="text-primary hover:underline">
+                devwrightlabs@gmail.com
               </a>
               .
             </p>

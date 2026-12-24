@@ -553,8 +553,8 @@ export default function SupportPage() {
           </div>
           <p className="text-[13px] text-[#5A6570]">
             Prefer email? Reach us anytime at{' '}
-            <a href="mailto:support@pibazaar.app" className="font-semibold text-[#0F6B73] underline">
-              support@pibazaar.app
+            <a href="mailto:devwrightlabs@gmail.com" className="font-semibold text-[#0F6B73] underline">
+              devwrightlabs@gmail.com
             </a>
             . Include your Pi username and order ID if applicable.
           </p>

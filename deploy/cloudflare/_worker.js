@@ -2999,7 +2999,7 @@ export const SELLER_ADDON_CATALOG = Object.freeze([
   Object.freeze({
     code: 'featured_boost_7d',
     name: 'Featured Listing Boost (7 days)',
-    description: 'Pin one active listing near the top of local & category feeds for 7 days. Direct one-time Pi payment — BazaarNet never holds wallet balances.',
+    description: 'Pin one active listing near the top of local & category feeds for 7 days. Seller add-ons are direct one-time Pi payments with no stored credit balance, wallet top-up, or auto-debit.',
     amountPi: '1.0000',
     durationDays: 7,
     requiresListing: true,
@@ -3008,7 +3008,7 @@ export const SELLER_ADDON_CATALOG = Object.freeze([
   Object.freeze({
     code: 'pro_seller_monthly',
     name: 'Pro Seller Storefront Pass (30 days)',
-    description: 'Unlock priority discovery placement, expanded conversion insights, and a Pro Storefront badge for 30 days. Direct one-time Pi payment — no auto-debit or custodial balance.',
+    description: 'Unlock priority discovery placement, expanded conversion insights, and a Pro Storefront badge for 30 days. Seller add-ons are direct one-time Pi payments with no stored credit balance, wallet top-up, or auto-debit.',
     amountPi: '5.0000',
     durationDays: 30,
     requiresListing: false,
@@ -3043,7 +3043,7 @@ function handleGetSellerAddonCatalog() {
     addons: SELLER_ADDON_CATALOG,
     nonCustodial: true,
     currency: 'PI',
-    disclosure: 'Direct one-time Pi payments only. BazaarNet never holds user wallets, deposits, or custodial balances.',
+    disclosure: 'Seller add-ons are direct one-time Pi payments with no stored credit balance, wallet top-up, or auto-debit.',
   })
 }
 
@@ -3099,14 +3099,28 @@ async function handlePurchaseSellerAddon(request, env, user, fetchImpl) {
     return json({ error: 'paymentRail must be pi_u2a, pipeg, or simulated' }, 400)
   }
 
-  const hasLivePiKey = Boolean(typeof env?.PI_API_KEY === 'string' && env.PI_API_KEY.trim())
-  const hasLivePiPeg = resolvePiPegMode(env) === 'live'
+  // Ship Gate (one-way door): simulated add-on activation is a dev/sandbox-only
+  // opt-in. Without the explicit flag, add-ons are NEVER activated for free.
+  const allowSimulated = String(env?.ALLOW_SIMULATED_ADDONS || '').trim().toLowerCase() === 'true'
+  const hasLivePiKey = Boolean(String(env?.PI_API_KEY || '').trim())
+  const hasLivePiPeg = Boolean(String(env?.PIPEG_API_URL || '').trim() && String(env?.PIPEG_API_KEY || '').trim())
+
+  if (requestedRail === 'simulated' && !allowSimulated) {
+    return json({ error: 'Simulated add-on activation is disabled in production' }, 403)
+  }
+  if (requestedRail === 'pi_u2a' && !hasLivePiKey && !allowSimulated) {
+    return json({ error: 'Pi payment rail is not configured yet' }, 503)
+  }
+  if (requestedRail === 'pipeg' && !hasLivePiPeg && !allowSimulated) {
+    return json({ error: 'PiPeg payment rail is not configured yet' }, 503)
+  }
+
   const effectiveRail =
-    requestedRail === 'pi_u2a' && !hasLivePiKey
+    requestedRail === 'simulated'
       ? 'simulated'
-      : requestedRail === 'pipeg' && !hasLivePiPeg
-        ? 'simulated'
-        : requestedRail
+      : requestedRail === 'pi_u2a'
+        ? (hasLivePiKey ? 'pi_u2a' : 'simulated')
+        : (hasLivePiPeg ? 'pipeg' : 'simulated')
   const simulated = effectiveRail === 'simulated'
 
   const rawPaymentId = typeof body.paymentId === 'string' ? body.paymentId.trim().slice(0, 120) : ''
