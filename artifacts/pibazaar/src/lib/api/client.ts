@@ -406,11 +406,11 @@ export const marketplaceFeaturesApi = {
     }),
 }
 
-// ─── PiPeg optional settlement rail ────────────────────────────────────────
+// ─── PegPay optional settlement rail ────────────────────────────────────────
 
-export type PiPegMode = 'live' | 'simulated'
+export type PegPayMode = 'live' | 'simulated'
 
-export interface PiPegBreakdown {
+export interface PegPayBreakdown {
   itemPricePi: string
   buyerFeePi: string
   buyerTotalPi: string
@@ -421,7 +421,7 @@ export interface PiPegBreakdown {
   terms: string
 }
 
-export interface PiPegPayment {
+export interface PegPayPayment {
   paymentId: string
   status: 'initiated' | 'completed' | string
   amountPi: string
@@ -429,48 +429,48 @@ export interface PiPegPayment {
   escrowId: string | null
   txid: string | null
   rail: 'pipeg'
-  mode: PiPegMode
+  mode: PegPayMode
 }
 
-export interface PiPegStatusResponse {
+export interface PegPayStatusResponse {
   rail: 'pipeg'
-  mode: PiPegMode
+  mode: PegPayMode
   simulated: boolean
   settlement: 'pi_denominated'
 }
 
-export interface PiPegQuoteResponse {
+export interface PegPayQuoteResponse {
   rail: 'pipeg'
-  mode: PiPegMode
+  mode: PegPayMode
   simulated: boolean
   quoteId: string
   paymentId: string
   listingId: string
-  breakdown: PiPegBreakdown
+  breakdown: PegPayBreakdown
 }
 
-export interface PiPegSettlementResponse {
+export interface PegPaySettlementResponse {
   rail: 'pipeg'
-  mode: PiPegMode
+  mode: PegPayMode
   simulated: boolean
   idempotent: boolean
-  payment: PiPegPayment
+  payment: PegPayPayment
   escrow: Escrow | null
-  breakdown?: PiPegBreakdown
+  breakdown?: PegPayBreakdown
 }
 
-export const pipegApi = {
-  getStatus: () => request<PiPegStatusResponse>('/payments/pipeg'),
+export const pegpayApi = {
+  getStatus: () => request<PegPayStatusResponse>('/payments/pegpay'),
   getQuote: (listingId: string) =>
-    request<PiPegQuoteResponse>('/payments/pipeg/quote', { query: { listingId }, auth: true }),
+    request<PegPayQuoteResponse>('/payments/pegpay/quote', { query: { listingId }, auth: true }),
   initiate: (listingId: string) =>
-    request<PiPegSettlementResponse>('/payments/pipeg/initiate', {
+    request<PegPaySettlementResponse>('/payments/pegpay/initiate', {
       method: 'POST',
       body: { listingId },
       auth: true,
     }),
   confirm: (paymentId: string, txid?: string) =>
-    request<PiPegSettlementResponse>('/payments/pipeg/confirm', {
+    request<PegPaySettlementResponse>('/payments/pegpay/confirm', {
       method: 'POST',
       body: txid ? { paymentId, txid } : { paymentId },
       auth: true,

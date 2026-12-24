@@ -130,9 +130,14 @@ function BrowseContent() {
         <CategoryNav activeCategory={category} onSelect={setCategory} />
       </div>
 
-      {/* Condition chips + sort */}
-      <div className="px-4 flex items-center gap-2 mb-4">
-        <div className="flex gap-2 overflow-x-auto scrollbar-hide flex-1 min-w-0 pb-fade-edge">
+      {/* Condition chips — own row, horizontally scrollable, never overlaps sort */}
+      <div className="px-4 mb-2">
+        <div
+          className="flex gap-2 overflow-x-auto scrollbar-hide w-full min-w-0"
+          role="group"
+          aria-label="Filter by condition"
+          data-testid="browse-condition-chips"
+        >
           <SlidersHorizontal className="w-4 h-4 text-[#5F6A73] shrink-0 self-center" aria-hidden="true" />
           {CONDITIONS.map((c) => {
             const isActive = condition === c.value
@@ -149,7 +154,11 @@ function BrowseContent() {
             )
           })}
         </div>
-        <label className="relative inline-flex items-center shrink-0">
+      </div>
+
+      {/* Sort — dedicated row below the condition chips */}
+      <div className="px-4 flex items-center justify-end mb-4">
+        <label className="relative inline-flex items-center shrink-0" data-testid="browse-sort">
           <ArrowUpDown className="w-3.5 h-3.5 text-[#0F6B73] absolute left-3 pointer-events-none" />
           <select
             value={sort}

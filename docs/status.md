@@ -89,3 +89,10 @@ Last updated: 2026-12-19 (America/Nassau, UTC-5)
 - Added shared `formatPi()` (`artifacts/pibazaar/src/lib/formatPi.ts`) + Worker `formatPiDisplay()` so Pi prices trim trailing zeros (`1.0000` → `1 Pi`, `0.5000` → `0.5 Pi`).
 - Fixed signed-out `GET /api/favorites` 401 console error on `/` and `/browse` (query enabled only when signed in).
 - Verified: worker 41/41 PASS, formatPi 1/1 PASS, typecheck + build 0 errors, Playwright 12/12 (390×844 & 375×812 × 6 routes) PASS. Local only.
+
+### 2026-12-24 — Craft polish & cleanup (`feat/bazaarnet-overnight-cycle`)
+- `/browse`: condition chips and sort control now sit on separate rows (no "Like New" / sort overlap at 390 or 375).
+- Replaced raw 🔔 emoji with Lucide `Bell` icon (navbar bell + notifications fallback).
+- Renamed user-facing/source "PiPeg" → "PegPay"; added `/api/payments/pegpay*` aliases alongside legacy `/payments/pipeg*`; env lookup prefers `PEGPAY_API_*` with `PIPEG_API_*` fallback. Legal pages untouched.
+- Support Hub: public read-only `GET /api/support/items` falls back to `SUPABASE_ANON_KEY` (RLS public-only) when `SUPABASE_SERVICE_ROLE_KEY` is absent; writes, private scopes, and Pi auth stay fail-closed.
+- Verified locally; no DB seeding, migration, deploy, push, or merge.

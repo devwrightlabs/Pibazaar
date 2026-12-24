@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Bell, Lock, MessageCircle, Package, Star, Wallet, type LucideIcon } from 'lucide-react'
 import { useAuth } from '@/components/providers/PiAuthProvider'
 import { useNotifications, useReadNotification, useReadAllNotifications } from '@/lib/api/hooks'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -8,16 +9,16 @@ import type { Notification } from '@/lib/api/types'
 
 type Tab = 'all' | 'unread'
 
-const TYPE_ICONS: Record<string, string> = {
-  message: '💬',
-  payment: '💰',
-  shipping: '📦',
-  escrow: '🔒',
-  review: '⭐',
+const TYPE_ICONS: Record<string, LucideIcon> = {
+  message: MessageCircle,
+  payment: Wallet,
+  shipping: Package,
+  escrow: Lock,
+  review: Star,
 }
 
-function iconFor(type: string): string {
-  return TYPE_ICONS[type] ?? '🔔'
+function iconFor(type: string): LucideIcon {
+  return TYPE_ICONS[type] ?? Bell
 }
 
 function formatDate(dateStr: string): string {
@@ -128,7 +129,7 @@ export default function NotificationsPage() {
                 }}
               >
                 <span className="text-2xl leading-none mt-0.5 shrink-0" aria-label={notif.type}>
-                  {iconFor(notif.type)}
+                  {(() => { const Icon = iconFor(notif.type); return <Icon className="w-5 h-5 text-[#0F6B73]" aria-hidden="true" /> })()}
                 </span>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-start justify-between gap-2">

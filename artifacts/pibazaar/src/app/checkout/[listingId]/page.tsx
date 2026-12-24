@@ -4,7 +4,7 @@ import { ShieldCheck, Lock } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { usePiUsdPrice, formatUsd } from '@/hooks/usePiUsdPrice'
 import { useListing, useCreateEscrow } from '@/lib/api/hooks'
-import { pipegApi, type PiPegStatusResponse } from '@/lib/api/client'
+import { pegpayApi, type PegPayStatusResponse } from '@/lib/api/client'
 import { useAuth } from '@/components/providers/PiAuthProvider'
 import {
   PhoneScreen,
@@ -24,16 +24,16 @@ export default function CheckoutPage() {
   const [submitError, setSubmitError] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [rail, setRail] = useState<'pi_wallet' | 'pipeg'>('pi_wallet')
-  const [pipegStatus, setPipegStatus] = useState<PiPegStatusResponse | null>(null)
-  const [pipegPending, setPipegPending] = useState(false)
+  const [pegpayStatus, setPegpayStatus] = useState<PegPayStatusResponse | null>(null)
+  const [pegpayPending, setPegpayPending] = useState(false)
   const usdPerPi = usePiUsdPrice()
 
   useEffect(() => {
     let cancelled = false
-    pipegApi
+    pegpayApi
       .getStatus()
-      .then((s) => { if (!cancelled) setPipegStatus(s) })
-      .catch(() => { if (!cancelled) setPipegStatus(null) })
+      .then((s) => { if (!cancelled) setPegpayStatus(s) })
+      .catch(() => { if (!cancelled) setPegpayStatus(null) })
     return () => { cancelled = true }
   }, [])
 
@@ -94,30 +94,30 @@ export default function CheckoutPage() {
   const priceText = `${formatPi(amountUnits / 10_000)} Pi`
   const feeText = `${formatPi(feeUnits / 10_000)} Pi`
 
-  async function handlePipegSettle() {
+  async function handlePegpaySettle() {
     if (!listing) return
-    setPipegPending(true)
+    setPegpayPending(true)
     try {
-      const started = await pipegApi.initiate(listing.id)
+      const started = await pegpayApi.initiate(listing.id)
       if (started.payment.status === 'completed' && started.escrow) {
-        setToast('PiPeg settlement confirmed')
+        setToast('PegPay settlement confirmed')
         window.setTimeout(() => setLocation('/orders/' + started.escrow!.id), 900)
         return
       }
       if (started.mode === 'live') {
-        // Live PiPeg settlement is completed by the Pi transaction; the order stays open.
-        setToast('PiPeg order created')
+        // Live PegPay settlement is completed by the Pi transaction; the order stays open.
+        setToast('PegPay order created')
         window.setTimeout(() => setLocation('/orders/' + started.escrow!.id), 900)
         return
       }
-      const done = await pipegApi.confirm(started.payment.paymentId)
-      setToast('PiPeg settlement confirmed')
+      const done = await pegpayApi.confirm(started.payment.paymentId)
+      setToast('PegPay settlement confirmed')
       const orderId = done.escrow?.id ?? started.escrow?.id
       window.setTimeout(() => setLocation(orderId ? '/orders/' + orderId : '/orders'), 900)
     } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Could not settle with PiPeg. Try again.')
+      setSubmitError(err instanceof Error ? err.message : 'Could not settle with PegPay. Try again.')
     } finally {
-      setPipegPending(false)
+      setPegpayPending(false)
     }
   }
 
@@ -129,7 +129,7 @@ export default function CheckoutPage() {
     }
     setSubmitError(null)
     if (rail === 'pipeg') {
-      await handlePipegSettle()
+      await handlePegpaySettle()
       return
     }
     try {
@@ -154,12 +154,12 @@ export default function CheckoutPage() {
             whileTap={{ scale: 0.97 }}
             type="button"
             onClick={handleConfirmOrder}
-            disabled={createEscrow.isPending || pipegPending}
+            disabled={createEscrow.isPending || pegpayPending}
             className="pb-cta w-full !min-h-[52px]"
           >
             <Lock className="w-4 h-4" />
-            {createEscrow.isPending || pipegPending
-              ? rail === 'pipeg' ? 'Preparing PiPeg…' : 'Preparing Pi Wallet…'
+            {createEscrow.isPending || pegpayPending
+              ? rail === 'pipeg' ? 'Preparing PegPay…' : 'Preparing Pi Wallet…'
               : `Pay ${priceText} into Escrow`}
           </motion.button>
           <button
@@ -237,7 +237,7 @@ export default function CheckoutPage() {
                   Pi
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-[14px] font-bold text-[#182026]">{option === 'pi_wallet' ? 'Pi Wallet' : 'PiPeg'}</span>
+                  <span className="block text-[14px] font-bold text-[#182026]">{option === 'pi_wallet' ? 'Pi Wallet' : 'PegPay'}</span>
                   <span className="block text-[11px] text-[#5F6A73] truncate">{option === 'pi_wallet' ? 'Pay in Pi' : 'Settlement rail'}</span>
                 </span>
               </motion.button>
@@ -261,10 +261,10 @@ export default function CheckoutPage() {
       {/* Plain reassurance */}
       <p className="text-[13px] leading-[19px] text-[#5F6A73] px-1">
         {rail === 'pipeg'
-          ? `You're sending ${priceText} to @${sellerName} through PiPeg settlement into BazaarNet escrow. Funds release only after you confirm delivery.`
+          ? `You're sending ${priceText} to @${sellerName} through PegPay settlement into BazaarNet escrow. Funds release only after you confirm delivery.`
           : `You're sending ${priceText} to @${sellerName} via BazaarNet escrow. You'll confirm it in your Pi Wallet, and funds release only after you confirm delivery.`}
-        {rail === 'pipeg' && pipegStatus?.mode === 'simulated' && (
-          <span className="block mt-1">PiPeg is running in simulated mode until live PiPeg credentials are configured. No Pi leaves your wallet.</span>
+        {rail === 'pipeg' && pegpayStatus?.mode === 'simulated' && (
+          <span className="block mt-1">PegPay is running in simulated mode until live PegPay credentials are configured. No Pi leaves your wallet.</span>
         )}
       </p>
 

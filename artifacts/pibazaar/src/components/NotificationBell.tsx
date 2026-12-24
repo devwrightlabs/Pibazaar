@@ -1,6 +1,7 @@
 
 
 import { useEffect, useRef, useState, useCallback } from 'react'
+import { Bell } from 'lucide-react'
 
 interface Notification {
   id: string
@@ -116,7 +117,7 @@ export default function NotificationBell() {
           color: 'var(--color-text-primary, #fff)',
         }}
       >
-        <span className="text-xl leading-none select-none">🔔</span>
+        <Bell className="w-5 h-5 text-[#182026]" aria-hidden="true" />
         {unreadCount > 0 && (
           <span
             className="absolute -top-0.5 -right-0.5 flex items-center justify-center text-[10px] font-bold rounded-full min-w-[18px] h-[18px] px-1"

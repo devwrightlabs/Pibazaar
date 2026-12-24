@@ -11,8 +11,8 @@
  *   SUPABASE_SERVICE_ROLE_KEY (secret)      — Service-role key for writes & user upsert
  *   SESSION_SECRET            (secret)      — HMAC-SHA256 signing key for session tokens
  *   PI_API_KEY                (secret, opt) — Pi Developer API key for U2A payments only
- *   PIPEG_API_URL             (plain, opt)  — PiPeg merchant API base URL (live mode when set with key)
- *   PIPEG_API_KEY             (secret, opt) — PiPeg merchant secret key (sk_*); unset => simulated PiPeg adapter
+ *   PIPEG_API_URL             (plain, opt)  — PegPay merchant API base URL (live mode when set with key)
+ *   PIPEG_API_KEY             (secret, opt) — PegPay merchant secret key (sk_*); unset => simulated PegPay adapter
  */
 
 export const APP_STUDIO_LOGIN_URL =
@@ -2344,33 +2344,33 @@ async function handleResolveDispute(request, env, user, disputeId, fetchImpl) {
   })
 }
 
-// ─── PiPeg settlement rail (optional) ─────────────────────────────────────────
+// ─── PegPay settlement rail (optional) ─────────────────────────────────────────
 //
-// PiPeg (DevWright Labs' dollar-pegged payment rails) is offered as an OPTIONAL
+// PegPay (DevWright Labs' dollar-pegged payment rails) is offered as an OPTIONAL
 // settlement rail next to the default Pi Wallet escrow flow.
 //
 // Pi Bazaar listings are priced in Pi, and Terms §4 says the buyer pays exactly
 // the item price shown at checkout (the 2% platform fee is deducted from the
-// seller's payout, never added to the buyer). PiPeg's POST /v1/quotes converts a
+// seller's payout, never added to the buyer). PegPay's POST /v1/quotes converts a
 // USD amount into Pi at a locked rate, which would change the Pi amount the
-// buyer pays. So Pi Bazaar never re-prices through a USD quote: the PiPeg
+// buyer pays. So Pi Bazaar never re-prices through a USD quote: the PegPay
 // settlement amount is always the listing's exact Pi price (integer 1e-4 units).
 //
 // Adapter selection is a pure env-var flip (zero code changes):
-//   PIPEG_API_URL + PIPEG_API_KEY set  -> mode "live"      (PiPeg Mainnet merchant API)
+//   PIPEG_API_URL + PIPEG_API_KEY set  -> mode "live"      (PegPay Mainnet merchant API)
 //   otherwise                         -> mode "simulated" (local simulated adapter)
-// The live adapter authenticates to PiPeg (GET /v1/catalog with the merchant
+// The live adapter authenticates to PegPay (GET /v1/catalog with the merchant
 // key) before recording a settlement, and never moves Pi by itself.
 
 export const PIPEG_KIND = 'pipeg_checkout'
 
-export function resolvePiPegMode(env) {
-  const url = String(env?.PIPEG_API_URL ?? env?.PIPEQ_API_URL ?? '').trim()
-  const key = String(env?.PIPEG_API_KEY ?? env?.PIPEQ_API_KEY ?? '').trim()
+export function resolvePegPayMode(env) {
+  const url = String(env?.PEGPAY_API_URL ?? env?.PIPEG_API_URL ?? env?.PIPEQ_API_URL ?? '').trim()
+  const key = String(env?.PEGPAY_API_KEY ?? env?.PIPEG_API_KEY ?? env?.PIPEQ_API_KEY ?? '').trim()
   return url && key ? 'live' : 'simulated'
 }
 
-/** Deterministic PiPeg payment id for one buyer + listing (idempotency key). */
+/** Deterministic PegPay payment id for one buyer + listing (idempotency key). */
 export function pipegPaymentId(listingId, buyerId) {
   return 'pipeg_' + String(listingId).toLowerCase() + '_' + String(buyerId).toLowerCase()
 }
@@ -2380,7 +2380,7 @@ export function pipegQuoteId(listingId, buyerId) {
 }
 
 /** Exact Terms §4 breakdown for a Pi-priced listing, in integer 1e-4 Pi units. */
-export function buildPiPegBreakdown(pricePi) {
+export function buildPegPayBreakdown(pricePi) {
   const units = toPiUnits(Number(pricePi))
   if (!Number.isInteger(units) || units <= 0) throw new Error('Invalid Pi amount')
   const feeUnits = Math.round((units * 2) / 100)
@@ -2397,8 +2397,8 @@ export function buildPiPegBreakdown(pricePi) {
 }
 
 async function pipegLiveCheck(env, fetchImpl) {
-  const base = String(env?.PIPEG_API_URL ?? env?.PIPEQ_API_URL ?? '').trim().replace(/\/+$/, '')
-  const key = String(env?.PIPEG_API_KEY ?? env?.PIPEQ_API_KEY ?? '').trim()
+  const base = String(env?.PEGPAY_API_URL ?? env?.PIPEG_API_URL ?? env?.PIPEQ_API_URL ?? '').trim().replace(/\/+$/, '')
+  const key = String(env?.PEGPAY_API_KEY ?? env?.PIPEG_API_KEY ?? env?.PIPEQ_API_KEY ?? '').trim()
   try {
     const res = await fetchImpl(base + '/v1/catalog', {
       method: 'GET',
@@ -2411,7 +2411,7 @@ async function pipegLiveCheck(env, fetchImpl) {
   }
 }
 
-async function loadPiPegListing(env, listingId, user, fetchImpl) {
+async function loadPegPayListing(env, listingId, user, fetchImpl) {
   if (!UUID_RE.test(listingId)) return { error: json({ error: 'listingId must be a valid UUID' }, 400) }
   const lr = await sbFetch(env, 'listings?select=*&id=eq.' + encodeURIComponent(listingId) + '&deleted_at=is.null&limit=1', { privileged: true }, fetchImpl)
   if (!lr.ok) return { error: json({ error: 'Database unavailable' }, 503) }
@@ -2423,13 +2423,13 @@ async function loadPiPegListing(env, listingId, user, fetchImpl) {
   return { listing, price }
 }
 
-async function loadPiPegEvent(env, paymentId, fetchImpl) {
+async function loadPegPayEvent(env, paymentId, fetchImpl) {
   const ev = await sbFetch(env, 'pi_payment_events?select=*&payment_id=eq.' + encodeURIComponent(paymentId) + '&limit=1', { privileged: true }, fetchImpl)
   if (!ev.ok) return { ok: false, row: null }
   return { ok: true, row: Array.isArray(ev.data) ? ev.data[0] ?? null : null }
 }
 
-function serializePiPegPayment(row, mode) {
+function serializePegPayPayment(row, mode) {
   return {
     paymentId: row.payment_id,
     status: row.status,
@@ -2442,8 +2442,8 @@ function serializePiPegPayment(row, mode) {
   }
 }
 
-function handlePiPegStatus(env) {
-  const mode = resolvePiPegMode(env)
+function handlePegPayStatus(env) {
+  const mode = resolvePegPayMode(env)
   return json({
     rail: 'pipeg',
     mode,
@@ -2457,14 +2457,14 @@ function handlePiPegStatus(env) {
   })
 }
 
-async function handlePiPegQuote(env, user, url, fetchImpl) {
+async function handlePegPayQuote(env, user, url, fetchImpl) {
   const listingId = (url.searchParams.get('listingId') || '').trim()
-  const loaded = await loadPiPegListing(env, listingId, user, fetchImpl)
+  const loaded = await loadPegPayListing(env, listingId, user, fetchImpl)
   if (loaded.error) return loaded.error
-  const mode = resolvePiPegMode(env)
+  const mode = resolvePegPayMode(env)
   if (mode === 'live') {
     const chk = await pipegLiveCheck(env, fetchImpl)
-    if (!chk.ok) return json({ error: 'PiPeg live settlement is unavailable right now. Try again shortly.' }, 502)
+    if (!chk.ok) return json({ error: 'PegPay live settlement is unavailable right now. Try again shortly.' }, 502)
   }
   return json({
     rail: 'pipeg',
@@ -2473,25 +2473,25 @@ async function handlePiPegQuote(env, user, url, fetchImpl) {
     quoteId: pipegQuoteId(loaded.listing.id, user.id),
     paymentId: pipegPaymentId(loaded.listing.id, user.id),
     listingId: loaded.listing.id,
-    breakdown: buildPiPegBreakdown(loaded.price),
+    breakdown: buildPegPayBreakdown(loaded.price),
   })
 }
 
-async function handlePiPegInitiate(request, env, user, fetchImpl) {
+async function handlePegPayInitiate(request, env, user, fetchImpl) {
   const body = await readJsonBody(request)
   const listingId = body && typeof body.listingId === 'string' ? body.listingId.trim() : ''
-  const loaded = await loadPiPegListing(env, listingId, user, fetchImpl)
+  const loaded = await loadPegPayListing(env, listingId, user, fetchImpl)
   if (loaded.error) return loaded.error
   const { listing, price } = loaded
-  const mode = resolvePiPegMode(env)
+  const mode = resolvePegPayMode(env)
   if (mode === 'live') {
     const chk = await pipegLiveCheck(env, fetchImpl)
-    if (!chk.ok) return json({ error: 'PiPeg live settlement is unavailable right now. Try again shortly.' }, 502)
+    if (!chk.ok) return json({ error: 'PegPay live settlement is unavailable right now. Try again shortly.' }, 502)
   }
-  const breakdown = buildPiPegBreakdown(price)
+  const breakdown = buildPegPayBreakdown(price)
   const paymentId = pipegPaymentId(listing.id, user.id)
 
-  const existing = await loadPiPegEvent(env, paymentId, fetchImpl)
+  const existing = await loadPegPayEvent(env, paymentId, fetchImpl)
   if (!existing.ok) return json({ error: 'Database unavailable' }, 503)
   if (existing.row && existing.row.user_id && existing.row.user_id !== user.id) {
     return json({ error: 'Payment not found' }, 404)
@@ -2504,7 +2504,7 @@ async function handlePiPegInitiate(request, env, user, fetchImpl) {
     }
     return json({
       rail: 'pipeg', mode, simulated: mode === 'simulated', idempotent: true,
-      payment: serializePiPegPayment(existing.row, mode),
+      payment: serializePegPayPayment(existing.row, mode),
       escrow: escrow ? serializeEscrow(escrow) : null,
       breakdown,
     })
@@ -2553,43 +2553,43 @@ async function handlePiPegInitiate(request, env, user, fetchImpl) {
       updated_at: nowIso,
     },
   }, fetchImpl)
-  if (!rec.ok) return json({ error: 'Failed to record PiPeg payment' }, 503)
+  if (!rec.ok) return json({ error: 'Failed to record PegPay payment' }, 503)
   const row = Array.isArray(rec.data) && rec.data[0] ? rec.data[0] : {
     payment_id: paymentId, status: 'initiated', amount_pi: breakdown.buyerTotalPi, listing_id: listing.id, escrow_id: escrow.id, user_id: user.id,
   }
   return json({
     rail: 'pipeg', mode, simulated: mode === 'simulated', idempotent: false,
-    payment: serializePiPegPayment(row, mode),
+    payment: serializePegPayPayment(row, mode),
     escrow: serializeEscrow(escrow),
     breakdown,
   }, 201)
 }
 
-async function handlePiPegConfirm(request, env, user, fetchImpl) {
+async function handlePegPayConfirm(request, env, user, fetchImpl) {
   const body = await readJsonBody(request)
   const paymentId = body && typeof body.paymentId === 'string' ? body.paymentId.trim().toLowerCase() : ''
   if (!/^pipeg_[0-9a-f-]{36}_[0-9a-f-]{36}$/.test(paymentId)) return json({ error: 'Invalid paymentId' }, 400)
   const txid = body && typeof body.txid === 'string' && body.txid.trim() ? body.txid.trim().slice(0, 200) : null
 
-  const found = await loadPiPegEvent(env, paymentId, fetchImpl)
+  const found = await loadPegPayEvent(env, paymentId, fetchImpl)
   if (!found.ok) return json({ error: 'Database unavailable' }, 503)
   const ev = found.row
   if (!ev || ev.kind !== PIPEG_KIND || ev.user_id !== user.id) return json({ error: 'Payment not found' }, 404)
 
-  const mode = resolvePiPegMode(env)
+  const mode = resolvePegPayMode(env)
   const er = ev.escrow_id
     ? await sbFetch(env, 'escrow_transactions?select=*&id=eq.' + encodeURIComponent(ev.escrow_id) + '&limit=1', { privileged: true }, fetchImpl)
     : { ok: true, data: [] }
   let escrow = er.ok && Array.isArray(er.data) ? er.data[0] ?? null : null
 
   if (ev.status === 'completed') {
-    return json({ rail: 'pipeg', mode, simulated: mode === 'simulated', idempotent: true, payment: serializePiPegPayment(ev, mode), escrow: escrow ? serializeEscrow(escrow) : null })
+    return json({ rail: 'pipeg', mode, simulated: mode === 'simulated', idempotent: true, payment: serializePegPayPayment(ev, mode), escrow: escrow ? serializeEscrow(escrow) : null })
   }
   if (mode === 'live') {
     const chk = await pipegLiveCheck(env, fetchImpl)
-    if (!chk.ok) return json({ error: 'PiPeg live settlement is unavailable right now. Try again shortly.' }, 502)
+    if (!chk.ok) return json({ error: 'PegPay live settlement is unavailable right now. Try again shortly.' }, 502)
     // Live settlement must be backed by a real Pi transaction id.
-    if (!txid) return json({ error: 'Missing txid for live PiPeg settlement' }, 400)
+    if (!txid) return json({ error: 'Missing txid for live PegPay settlement' }, 400)
   }
   if (escrow && escrow.buyer_id !== user.id) return json({ error: 'Payment not found' }, 404)
   if (escrow && !['pending', 'funded'].includes(escrow.status)) return json({ error: 'Order is not awaiting payment' }, 409)
@@ -2614,9 +2614,9 @@ async function handlePiPegConfirm(request, env, user, fetchImpl) {
     method: 'PATCH', privileged: true, prefer: 'return=representation',
     body: { status: 'completed', txid: finalTxid, updated_at: nowIso },
   }, fetchImpl)
-  if (!done.ok) return json({ error: 'Failed to record PiPeg settlement' }, 503)
+  if (!done.ok) return json({ error: 'Failed to record PegPay settlement' }, 503)
   const row = Array.isArray(done.data) && done.data[0] ? done.data[0] : { ...ev, status: 'completed', txid: finalTxid }
-  return json({ rail: 'pipeg', mode, simulated: mode === 'simulated', idempotent: false, payment: serializePiPegPayment(row, mode), escrow: escrow ? serializeEscrow(escrow) : null })
+  return json({ rail: 'pipeg', mode, simulated: mode === 'simulated', idempotent: false, payment: serializePegPayPayment(row, mode), escrow: escrow ? serializeEscrow(escrow) : null })
 }
 
 // ─── Main API router ──────────────────────────────────────────────────────────
@@ -2715,12 +2715,21 @@ async function handleListSupportItems(env, url, user, fetchImpl) {
   params.push('order=upvote_count.desc,created_at.desc')
   params.push('limit=100')
 
-  const res = await sbFetch(env, 'support_items?' + params.join('&'), { privileged: true }, fetchImpl)
+  // Public read-only listing can fall back to the anon key when the service
+  // role key is absent. RLS policy support_items_public_read only exposes
+  // visibility = 'public' rows to anon, and the query itself filters
+  // visibility=eq.public. Private scopes ("mine") stay service-role only and
+  // fail closed (503) without SUPABASE_SERVICE_ROLE_KEY.
+  const hasServiceRole = Boolean(String(env?.SUPABASE_SERVICE_ROLE_KEY || '').trim())
+  if (wantsPrivate && !hasServiceRole) return json({ error: 'Database unavailable' }, 503)
+  const publicAnonRead = !wantsPrivate && !hasServiceRole
+  const res = await sbFetch(env, 'support_items?' + params.join('&'), { privileged: !publicAnonRead }, fetchImpl)
   if (!res.ok) return json({ error: 'Database unavailable' }, 503)
 
-  const rows = Array.isArray(res.data) ? res.data : []
+  let rows = Array.isArray(res.data) ? res.data : []
+  if (!wantsPrivate) rows = rows.filter((r) => r && r.visibility === 'public')
   let upvotedIds = new Set()
-  if (user && rows.length > 0) {
+  if (user && rows.length > 0 && hasServiceRole) {
     const upRes = await sbFetch(
       env,
       'support_upvotes?select=item_id&user_id=eq.' + encodeURIComponent(user.id) + '&limit=500',
@@ -3109,7 +3118,7 @@ async function handlePurchaseSellerAddon(request, env, user, fetchImpl) {
   // opt-in. Without the explicit flag, add-ons are NEVER activated for free.
   const allowSimulated = String(env?.ALLOW_SIMULATED_ADDONS || '').trim().toLowerCase() === 'true'
   const hasLivePiKey = Boolean(String(env?.PI_API_KEY || '').trim())
-  const hasLivePiPeg = Boolean(String(env?.PIPEG_API_URL || '').trim() && String(env?.PIPEG_API_KEY || '').trim())
+  const hasLivePegPay = Boolean(String(env?.PEGPAY_API_URL || env?.PIPEG_API_URL || '').trim() && String(env?.PEGPAY_API_KEY || env?.PIPEG_API_KEY || '').trim())
 
   if (requestedRail === 'simulated' && !allowSimulated) {
     return json({ error: 'Simulated add-on activation is disabled in production' }, 403)
@@ -3117,8 +3126,8 @@ async function handlePurchaseSellerAddon(request, env, user, fetchImpl) {
   if (requestedRail === 'pi_u2a' && !hasLivePiKey && !allowSimulated) {
     return json({ error: 'Pi payment rail is not configured yet' }, 503)
   }
-  if (requestedRail === 'pipeg' && !hasLivePiPeg && !allowSimulated) {
-    return json({ error: 'PiPeg payment rail is not configured yet' }, 503)
+  if (requestedRail === 'pipeg' && !hasLivePegPay && !allowSimulated) {
+    return json({ error: 'PegPay payment rail is not configured yet' }, 503)
   }
 
   const effectiveRail =
@@ -3126,7 +3135,7 @@ async function handlePurchaseSellerAddon(request, env, user, fetchImpl) {
       ? 'simulated'
       : requestedRail === 'pi_u2a'
         ? (hasLivePiKey ? 'pi_u2a' : 'simulated')
-        : (hasLivePiPeg ? 'pipeg' : 'simulated')
+        : (hasLivePegPay ? 'pipeg' : 'simulated')
   const simulated = effectiveRail === 'simulated'
 
   const rawPaymentId = typeof body.paymentId === 'string' ? body.paymentId.trim().slice(0, 120) : ''
@@ -3641,21 +3650,21 @@ export async function handleApi(request, env, url, fetchImpl = fetch) {
     return ins.ok && ins.data?.[0] ? json({ address: serializeAddress(ins.data[0]) }, 201) : json({ error: 'Failed to save address' }, 503)
   }
 
-  // PiPeg optional settlement rail
-  if (path === '/payments/pipeg' && (method === 'GET' || method === 'HEAD')) {
-    return handlePiPegStatus(env)
+  // PegPay optional settlement rail
+  if ((path === '/payments/pipeg' || path === '/payments/pegpay') && (method === 'GET' || method === 'HEAD')) {
+    return handlePegPayStatus(env)
   }
-  if (path === '/payments/pipeg/quote' && (method === 'GET' || method === 'HEAD')) {
+  if ((path === '/payments/pipeg/quote' || path === '/payments/pegpay/quote') && (method === 'GET' || method === 'HEAD')) {
     const denied = requireUser(); if (denied) return denied
-    return handlePiPegQuote(env, user, url, fetchImpl)
+    return handlePegPayQuote(env, user, url, fetchImpl)
   }
-  if (path === '/payments/pipeg/initiate' && method === 'POST') {
+  if ((path === '/payments/pipeg/initiate' || path === '/payments/pegpay/initiate') && method === 'POST') {
     const denied = requireUser(); if (denied) return denied
-    return handlePiPegInitiate(request, env, user, fetchImpl)
+    return handlePegPayInitiate(request, env, user, fetchImpl)
   }
-  if (path === '/payments/pipeg/confirm' && method === 'POST') {
+  if ((path === '/payments/pipeg/confirm' || path === '/payments/pegpay/confirm') && method === 'POST') {
     const denied = requireUser(); if (denied) return denied
-    return handlePiPegConfirm(request, env, user, fetchImpl)
+    return handlePegPayConfirm(request, env, user, fetchImpl)
   }
 
 

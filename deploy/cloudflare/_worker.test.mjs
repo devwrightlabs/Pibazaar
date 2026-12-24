@@ -14,8 +14,8 @@ import {
   validateListingInput,
   validateEscrowInput,
   handleRequest,
-  resolvePiPegMode,
-  buildPiPegBreakdown,
+  resolvePegPayMode,
+  buildPegPayBreakdown,
 } from './_worker.js'
 
 const SECRET = 'test-session-secret-with-at-least-32-chars-0123456789'
@@ -1073,7 +1073,7 @@ test('Feature 8: Structured disputes center — open, evidence upload, timeline,
   )
 })
 
-// ─── PiPeg optional settlement rail ──────────────────────────────────────────
+// ─── PegPay optional settlement rail ──────────────────────────────────────────
 
 const PIPEG_LIVE_ENV = { PIPEG_API_URL: 'https://pipeg.example.test/', PIPEG_API_KEY: 'sk_live_test_key' }
 const PIPEG_PAYMENT_ID = 'pipeg_' + LISTING_1 + '_' + USER_B
@@ -1129,11 +1129,11 @@ async function pipegCall(path, { token, method = 'GET', body, env = {}, fetchImp
   )
 }
 
-test('PiPeg: mode switches to live only when PIPEG_API_URL and PIPEG_API_KEY are both set', async () => {
-  assert.equal(resolvePiPegMode({}), 'simulated')
-  assert.equal(resolvePiPegMode({ PIPEG_API_URL: 'https://x' }), 'simulated')
-  assert.equal(resolvePiPegMode({ PIPEG_API_KEY: 'k' }), 'simulated')
-  assert.equal(resolvePiPegMode(PIPEG_LIVE_ENV), 'live')
+test('PegPay: mode switches to live only when PIPEG_API_URL and PIPEG_API_KEY are both set', async () => {
+  assert.equal(resolvePegPayMode({}), 'simulated')
+  assert.equal(resolvePegPayMode({ PIPEG_API_URL: 'https://x' }), 'simulated')
+  assert.equal(resolvePegPayMode({ PIPEG_API_KEY: 'k' }), 'simulated')
+  assert.equal(resolvePegPayMode(PIPEG_LIVE_ENV), 'live')
   const sim = await (await pipegCall('', { fetchImpl: pipegMock({}) })).json()
   assert.equal(sim.mode, 'simulated')
   const live = await (await pipegCall('', { env: PIPEG_LIVE_ENV, fetchImpl: pipegMock({}) })).json()
@@ -1141,14 +1141,14 @@ test('PiPeg: mode switches to live only when PIPEG_API_URL and PIPEG_API_KEY are
   assert.equal(live.simulated, false)
 })
 
-test('PiPeg: quote, initiate, confirm require Pi auth (401 when signed out)', async () => {
+test('PegPay: quote, initiate, confirm require Pi auth (401 when signed out)', async () => {
   const f = pipegMock({})
   assert.equal((await pipegCall('/quote?listingId=' + LISTING_1, { fetchImpl: f })).status, 401)
   assert.equal((await pipegCall('/initiate', { method: 'POST', body: { listingId: LISTING_1 }, fetchImpl: f })).status, 401)
   assert.equal((await pipegCall('/confirm', { method: 'POST', body: { paymentId: PIPEG_PAYMENT_ID }, fetchImpl: f })).status, 401)
 })
 
-test('PiPeg: quote returns exact Terms §4 breakdown with zero float drift', async () => {
+test('PegPay: quote returns exact Terms §4 breakdown with zero float drift', async () => {
   const tokB = await signSessionToken({ sub: USER_B, piUid: 'pi-b', username: 'Bob', role: 'user' }, SECRET)
   const q = await (await pipegCall('/quote?listingId=' + LISTING_1, { token: tokB, fetchImpl: pipegMock({ price: '19.9900' }) })).json()
   assert.equal(q.mode, 'simulated')
@@ -1160,19 +1160,19 @@ test('PiPeg: quote returns exact Terms §4 breakdown with zero float drift', asy
   assert.equal(q.breakdown.sellerPayoutPi, '19.5902')
   assert.equal(q.breakdown.listingFeePi, '0.5000')
 
-  const tiny = buildPiPegBreakdown(0.1 + 0.2) // 0.30000000000000004 -> 0.3000
+  const tiny = buildPegPayBreakdown(0.1 + 0.2) // 0.30000000000000004 -> 0.3000
   assert.equal(tiny.buyerTotalPi, '0.3000')
-  const odd = buildPiPegBreakdown('0.0025') // 2% = 0.00005 -> rounds half-up to 0.0001
+  const odd = buildPegPayBreakdown('0.0025') // 2% = 0.00005 -> rounds half-up to 0.0001
   assert.equal(odd.platformFeePi, '0.0001')
   assert.equal(odd.sellerPayoutPi, '0.0024')
   for (let i = 1; i <= 500; i++) {
-    const b = buildPiPegBreakdown(i * 0.0001 * 7.77)
+    const b = buildPegPayBreakdown(i * 0.0001 * 7.77)
     const units = (s) => Math.round(Number(s) * 10000)
     assert.equal(units(b.platformFeePi) + units(b.sellerPayoutPi), units(b.buyerTotalPi))
   }
 })
 
-test('PiPeg: simulated initiate creates one pending escrow and is idempotent on retry', async () => {
+test('PegPay: simulated initiate creates one pending escrow and is idempotent on retry', async () => {
   const tokB = await signSessionToken({ sub: USER_B, piUid: 'pi-b', username: 'Bob', role: 'user' }, SECRET)
   const state = {}
   const calls = []
@@ -1199,14 +1199,14 @@ test('PiPeg: simulated initiate creates one pending escrow and is idempotent on 
   assert.equal(calls.filter((c) => c.url.includes('pipeg.example.test')).length, 0)
 })
 
-test('PiPeg: initiate blocks self-purchase and invalid listing ids', async () => {
+test('PegPay: initiate blocks self-purchase and invalid listing ids', async () => {
   const tokA = await signSessionToken({ sub: USER_A, piUid: 'pi-a', username: 'Alice', role: 'user' }, SECRET)
   const tokB = await signSessionToken({ sub: USER_B, piUid: 'pi-b', username: 'Bob', role: 'user' }, SECRET)
   assert.equal((await pipegCall('/initiate', { token: tokA, method: 'POST', body: { listingId: LISTING_1 }, fetchImpl: pipegMock({}) })).status, 400)
   assert.equal((await pipegCall('/quote?listingId=nope', { token: tokB, fetchImpl: pipegMock({}) })).status, 400)
 })
 
-test('PiPeg: simulated confirm funds escrow, records ledger event, and is idempotent', async () => {
+test('PegPay: simulated confirm funds escrow, records ledger event, and is idempotent', async () => {
   const tokB = await signSessionToken({ sub: USER_B, piUid: 'pi-b', username: 'Bob', role: 'user' }, SECRET)
   const tokA = await signSessionToken({ sub: USER_A, piUid: 'pi-a', username: 'Alice', role: 'user' }, SECRET)
   const state = {}
@@ -1230,7 +1230,7 @@ test('PiPeg: simulated confirm funds escrow, records ledger event, and is idempo
   assert.equal(again.payment.status, 'completed')
 })
 
-test('PiPeg: confirm rejects amount mismatch and unknown payment ids', async () => {
+test('PegPay: confirm rejects amount mismatch and unknown payment ids', async () => {
   const tokB = await signSessionToken({ sub: USER_B, piUid: 'pi-b', username: 'Bob', role: 'user' }, SECRET)
   const state = {
     event: { payment_id: PIPEG_PAYMENT_ID, kind: 'pipeg_checkout', status: 'initiated', amount_pi: '19.9900', listing_id: LISTING_1, escrow_id: ESCROW_1, user_id: USER_B },
@@ -1241,7 +1241,7 @@ test('PiPeg: confirm rejects amount mismatch and unknown payment ids', async () 
   assert.equal((await pipegCall('/confirm', { token: tokB, method: 'POST', body: { paymentId: PIPEG_PAYMENT_ID }, fetchImpl: pipegMock({}) })).status, 404)
 })
 
-test('PiPeg: live mode authenticates to PiPeg, requires txid on confirm, and surfaces PiPeg outages', async () => {
+test('PegPay: live mode authenticates to PegPay, requires txid on confirm, and surfaces PegPay outages', async () => {
   const tokB = await signSessionToken({ sub: USER_B, piUid: 'pi-b', username: 'Bob', role: 'user' }, SECRET)
   const state = {}
   const calls = []
@@ -1806,7 +1806,7 @@ test('Seller Add-ons Ship Gate: pi_u2a without PI_API_KEY fails closed 503 and n
   assert.equal(writes.length, 0)
 })
 
-test('Seller Add-ons Ship Gate: pipeg without live PiPeg env vars fails closed 503 when simulation is not allowed', async () => {
+test('Seller Add-ons Ship Gate: pipeg without live PegPay env vars fails closed 503 when simulation is not allowed', async () => {
   const cookieA = await cookieFor(USER_A, 'SellerA')
   const stored = new Map()
   const writes = []
@@ -1817,7 +1817,7 @@ test('Seller Add-ons Ship Gate: pipeg without live PiPeg env vars fails closed 5
     makeAddonMock(stored, writes),
   )
   assert.equal(res.status, 503)
-  assert.deepEqual(await res.json(), { error: 'PiPeg payment rail is not configured yet' })
+  assert.deepEqual(await res.json(), { error: 'PegPay payment rail is not configured yet' })
   assert.equal(writes.length, 0)
 })
 
@@ -1859,4 +1859,85 @@ test('Seller Add-ons Ship Gate: configured live rails create pending (not free-a
   assert.equal(d.simulated, false)
   assert.equal(d.order.paymentRail, 'pi_u2a')
   assert.equal(d.order.status, 'pending')
+})
+
+// ─── Support Hub read-only anon fallback ────────────────────────────────────
+
+test('Support Hub: public GET /api/support/items works read-only with SUPABASE_ANON_KEY only and stays public-only', async () => {
+  const calls = []
+  const mockFetch = async (url, opts = {}) => {
+    const u = String(url)
+    calls.push({ u, headers: opts.headers || {} })
+    if (u.includes('/rest/v1/support_items?')) {
+      // Simulate a misconfigured backend returning a private row too; worker must drop it.
+      return jsonResp([
+        { id: SUPPORT_PUBLIC_ID, user_id: USER_A, kind: 'feature', visibility: 'public', title: 'Public idea', description: 'Visible to everyone', category: 'general', status: 'open', upvote_count: 2, created_at: '2026-12-24T00:00:00.000Z', updated_at: '2026-12-24T00:00:00.000Z' },
+        { id: SUPPORT_PRIVATE_ID, user_id: USER_B, kind: 'ticket', visibility: 'private', title: 'Secret ticket', description: 'Must never leak', category: 'general', status: 'open', upvote_count: 0, created_at: '2026-12-24T00:00:00.000Z', updated_at: '2026-12-24T00:00:00.000Z' },
+      ])
+    }
+    return jsonResp([])
+  }
+  const env = baseEnv({ SUPABASE_SERVICE_ROLE_KEY: '' })
+  const res = await handleRequest(new Request('https://bazaarnet.app/api/support/items'), env, mockFetch)
+  assert.equal(res.status, 200)
+  const data = await res.json()
+  assert.equal(data.items.length, 1)
+  assert.equal(data.items[0].visibility, 'public')
+  assert.ok(!JSON.stringify(data).includes('Secret ticket'))
+  const itemCall = calls.find((c) => c.u.includes('/rest/v1/support_items?'))
+  assert.ok(itemCall.u.includes('visibility=eq.public'))
+  assert.equal(itemCall.headers.apikey, 'anon-key')
+
+  // Private scope without service role fails closed
+  const cookieA = await cookieFor(USER_A)
+  const mine = await handleRequest(
+    new Request('https://bazaarnet.app/api/support/items?scope=mine', { headers: { cookie: cookieA } }),
+    env,
+    mockFetch,
+  )
+  assert.ok(mine.status === 401 || mine.status === 503)
+  const mineData = await mine.json()
+  assert.ok(!JSON.stringify(mineData).includes('Secret ticket'))
+})
+
+test('Support Hub writes and POST /api/auth/pi fail closed when SUPABASE_SERVICE_ROLE_KEY is absent', async () => {
+  let writes = 0
+  const mockFetch = async (url, opts = {}) => {
+    if (opts.method && opts.method !== 'GET') writes++
+    return jsonResp([])
+  }
+  const env = baseEnv({ SUPABASE_SERVICE_ROLE_KEY: '' })
+  const cookieA = await cookieFor(USER_A)
+  const post = await handleRequest(
+    new Request('https://bazaarnet.app/api/support/items', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', cookie: cookieA },
+      body: JSON.stringify({ kind: 'feature', title: 'New idea title', description: 'Details for the idea' }),
+    }),
+    env,
+    mockFetch,
+  )
+  assert.ok(post.status === 401 || post.status === 503, 'write status ' + post.status)
+
+  const vote = await handleRequest(
+    new Request('https://bazaarnet.app/api/support/items/' + SUPPORT_PUBLIC_ID + '/upvote', { method: 'POST', headers: { cookie: cookieA } }),
+    env,
+    mockFetch,
+  )
+  assert.ok(vote.status === 401 || vote.status === 503, 'upvote status ' + vote.status)
+
+  const auth = await handleRequest(
+    new Request('https://bazaarnet.app/api/auth/pi', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ accessToken: 'pi-access-token' }),
+    }),
+    env,
+    async (url) => {
+      if (String(url).includes('/pi/auth/v1/login')) return jsonResp({ user: { uid: 'pi-uid', username: 'Pioneer' } })
+      return jsonResp([])
+    },
+  )
+  assert.equal(auth.status, 503)
+  assert.equal(writes, 0)
 })
