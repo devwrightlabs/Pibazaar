@@ -47,7 +47,7 @@ export default function NewMessagePage() {
         <div className="flex items-center gap-3 mb-6">
           <button
             onClick={() => navigate('/chat')}
-            className="w-9 h-9 rounded-full flex items-center justify-center hover:bg-muted transition-colors"
+            className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center hover:bg-muted transition-colors"
             aria-label="Back"
           >
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-foreground">

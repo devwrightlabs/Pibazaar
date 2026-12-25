@@ -316,6 +316,10 @@ body {
   .bn-showcase-banner { margin-bottom: 8px; }
 }
 
+/* Wave 7: home quick-action links stay >=44px tall on taller viewports too (the 44px
+   min-height above only applied on screens <=820px tall). */
+.bn-home-quick-link { min-height: 44px; }
+
 /* Wave 4: keyboard skip link — visually hidden until it receives keyboard focus. */
 .skip-to-content {
   position: fixed;
@@ -368,7 +372,10 @@ body {
   .phone-shell.desktop-header-shell {
     max-width: 1200px;
   }
-  /* Phone bottom nav is hidden at md+, so trim the reserved bottom padding */
+}
+/* Wave 7: phone bottom nav stays visible on tablets (768-1023px), so only trim the
+   reserved bottom padding once the bottom nav is hidden at lg+ (1024px). */
+@media (min-width: 1024px) {
   .pb-24 {
     padding-bottom: 2rem;
   }

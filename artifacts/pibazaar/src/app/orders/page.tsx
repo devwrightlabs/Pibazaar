@@ -89,7 +89,7 @@ export default function OrdersPage() {
               key={t}
               onClick={() => setTab(t)}
               aria-pressed={tab === t}
-              className="pb-chip !h-10 px-5 capitalize"
+              className="pb-chip px-5 capitalize"
               data-active={tab === t ? 'true' : 'false'}
             >
               {t}

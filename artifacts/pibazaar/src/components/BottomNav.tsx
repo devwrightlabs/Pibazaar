@@ -58,7 +58,7 @@ export default function BottomNav() {
   return (
     <nav
       aria-label="Primary"
-      className="fixed bottom-0 left-0 right-0 z-40 pointer-events-none md:hidden"
+      className="fixed bottom-0 left-0 right-0 z-40 pointer-events-none lg:hidden"
       style={{ paddingBottom: 'max(8px, env(safe-area-inset-bottom))' }}
     >
       <div className="phone-shell pointer-events-auto">

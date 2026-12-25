@@ -231,9 +231,9 @@ export default function DashboardPage() {
             description="Manage your listings, track sales and escrow, and see how your shop is performing."
           />
           <div className="mt-4 grid grid-cols-3 gap-2">
-            <Link href="/saved" className="pb-chip !h-10 justify-center">Saved</Link>
-            <Link href="/saved-searches" className="pb-chip !h-10 justify-center !px-2 text-center">Searches</Link>
-            <Link href="/settings" className="pb-chip !h-10 justify-center">Settings</Link>
+            <Link href="/saved" className="pb-chip justify-center">Saved</Link>
+            <Link href="/saved-searches" className="pb-chip justify-center !px-2 text-center">Searches</Link>
+            <Link href="/settings" className="pb-chip justify-center">Settings</Link>
           </div>
         </div>
       </main>
@@ -249,9 +249,9 @@ export default function DashboardPage() {
       <div className="px-4 pt-6 max-w-2xl mx-auto space-y-5">
 
         <nav className="flex flex-wrap gap-2" aria-label="Saved and settings">
-          <Link href="/saved" className="inline-flex items-center h-10 px-4 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold">Saved</Link>
-          <Link href="/saved-searches" className="inline-flex items-center h-10 px-4 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold">Saved searches</Link>
-          <Link href="/settings" className="inline-flex items-center h-10 px-4 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold">Settings</Link>
+          <Link href="/saved" className="inline-flex items-center min-h-[44px] h-11 px-4 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold">Saved</Link>
+          <Link href="/saved-searches" className="inline-flex items-center min-h-[44px] h-11 px-4 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold">Saved searches</Link>
+          <Link href="/settings" className="inline-flex items-center min-h-[44px] h-11 px-4 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold">Settings</Link>
         </nav>
 
         {/* Header */}

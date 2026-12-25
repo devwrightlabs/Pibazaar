@@ -4436,6 +4436,8 @@ export async function handleRequest(request, env, fetchImpl = fetch) {
         if (known) return out
         const headers = new Headers(out.headers)
         headers.set('cache-control', 'no-store')
+        // Unknown client routes are real 404s: tell crawlers not to index the branded 404 shell.
+        headers.set('x-robots-tag', 'noindex, nofollow')
         return new Response(request.method === 'HEAD' ? null : out.body, { status: 404, statusText: 'Not Found', headers })
       }
     }

@@ -26,6 +26,7 @@ import {
 } from '@/components/mobile/PhonePrimitives'
 import { ShareListingButton } from '@/components/placeholders/ShareListingButton'
 import { usePiUsdPrice, formatUsd, formatPi } from '@/hooks/usePiUsdPrice'
+import { applyIndexingState } from '@/components/RouteTitle'
 
 function isSampleListing(item: { isSample?: boolean; is_sample?: boolean; showcase?: boolean }) {
   return Boolean(item.isSample || item.is_sample || item.showcase)
@@ -114,6 +115,15 @@ export default function ProductDetailPage() {
       document.title = listing.title + ' · BazaarNet'
     }
   }, [isLoading, notFound, error, listing])
+
+  // Wave 7: a missing listing is a not-found view — noindex it and drop the canonical.
+  // Runs after RouteTitle's effect (child effects run first), and re-applies the
+  // indexable state if the listing later resolves.
+  useEffect(() => {
+    if (isLoading) return
+    const path = window.location.pathname
+    applyIndexingState(notFound, path)
+  }, [isLoading, notFound])
 
   if (isLoading) {
     return (
@@ -373,7 +383,7 @@ export default function ProductDetailPage() {
             <ShieldCheck className="w-4.5 h-4.5" />
           </div>
           <div>
-            <h3 className="text-[15px] font-bold font-heading text-[#182026]">Pi Escrow Protection</h3>
+            <h2 className="text-[15px] font-bold font-heading text-[#182026]">Pi Escrow Protection</h2>
             <p className="text-[12px] text-[#5F6A73]">Your payment stays protected until you confirm.</p>
           </div>
         </div>
@@ -436,7 +446,7 @@ export default function ProductDetailPage() {
       {/* Description */}
       {listing.description && (
         <section className="pb-card p-4 space-y-2">
-          <h3 className="text-[14px] font-bold font-heading text-[#182026]">Description</h3>
+          <h2 className="text-[14px] font-bold font-heading text-[#182026]">Description</h2>
           <p className="text-[15px] leading-[22px] text-[#3F4A52] whitespace-pre-line">
             {listing.description}
           </p>

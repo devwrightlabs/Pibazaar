@@ -54,8 +54,8 @@ export default function Navbar() {
           </span>
         </Link>
 
-        {/* Desktop navigation — replaces the phone bottom nav at md+ */}
-        <nav aria-label="Desktop navigation" className="hidden md:flex flex-1 min-w-0 items-center justify-center gap-1">
+        {/* Desktop navigation — replaces the phone bottom nav at lg+ (1024px) */}
+        <nav aria-label="Desktop navigation" className="hidden lg:flex flex-1 min-w-0 items-center justify-center gap-1">
           {DESKTOP_NAV_ITEMS.map((item) => {
             const isActive = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href)
             return (

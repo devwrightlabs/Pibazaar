@@ -23,25 +23,25 @@ export default function MarketplacePage() {
         <nav className="flex gap-2 overflow-x-auto scrollbar-hide pb-1" aria-label="Marketplace tools">
           <Link
             href="/discovery"
-            className="shrink-0 px-3.5 py-2 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold"
+            className="shrink-0 inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold"
           >
             Discover
           </Link>
           <Link
             href="/saved-searches"
-            className="shrink-0 px-3.5 py-2 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold"
+            className="shrink-0 inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold"
           >
             Saved Searches
           </Link>
           <Link
             href="/analytics"
-            className="shrink-0 px-3.5 py-2 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold"
+            className="shrink-0 inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold"
           >
             Analytics
           </Link>
           <Link
             href="/disputes"
-            className="shrink-0 px-3.5 py-2 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold"
+            className="shrink-0 inline-flex items-center min-h-[44px] px-3.5 py-2 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold"
           >
             Disputes
           </Link>

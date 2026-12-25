@@ -2550,3 +2550,21 @@ test('Wave 6: /robots.txt is 200 text/plain and references the sitemap', async (
     }
   }
 })
+
+test('Wave 7: unknown routes (HTTP 404 shell) send X-Robots-Tag noindex, nofollow; known routes do not', async () => {
+  for (const mode of ['missing404', 'spaFallback']) {
+    const env = wave2AssetEnv(mode)
+    for (const method of ['GET', 'HEAD']) {
+      for (const route of ['/nonexistent-xyz', '/nope/deeper/path', '/products']) {
+        const res = await handleRequest(new Request('https://pibazaar-j7v.pages.dev' + route, { method, headers: { accept: 'text/html' } }), env)
+        assert.equal(res.status, 404, mode + ' ' + method + ' ' + route)
+        assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow', mode + ' ' + method + ' ' + route + ' x-robots-tag')
+      }
+      for (const route of ['/', '/browse', '/products/11111111-1111-4111-8111-111111111101', '/products/nonexistent']) {
+        const res = await handleRequest(new Request('https://pibazaar-j7v.pages.dev' + route, { method, headers: { accept: 'text/html' } }), env)
+        assert.equal(res.status, 200, mode + ' ' + method + ' ' + route)
+        assert.equal(res.headers.get('x-robots-tag'), null, mode + ' ' + method + ' ' + route + ' no x-robots-tag')
+      }
+    }
+  }
+})
