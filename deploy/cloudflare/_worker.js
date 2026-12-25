@@ -2805,6 +2805,257 @@ async function handlePegPayConfirm(request, env, user, fetchImpl) {
   return json({ rail: 'pipeg', mode, simulated: mode === 'simulated', idempotent: false, payment: serializePegPayPayment(row, mode), escrow: escrow ? serializeEscrow(escrow) : null })
 }
 
+
+// ─── Fail-Closed Feature Flags (Wave 1A shell) ───────────────────────────────
+// Spec: FEATURE_FLAGS_SPEC.md §3–§4. Every flag defaults to false. Missing DB,
+// missing table, or any read error resolves to false / degraded — never true.
+
+export const FEATURE_FLAG_CATALOG = Object.freeze({
+  saved_searches: { compliance_tier: 0, description: 'Save mobile filter and category presets as saved searches.' },
+  seller_response_badge: { compliance_tier: 0, description: 'Computed median seller reply-speed badge on listings.' },
+  featured_listings: { compliance_tier: 1, description: 'Featured listing slots (Tier 1 monetization — paused).' },
+})
+export const FEATURE_FLAG_KEYS = Object.freeze(Object.keys(FEATURE_FLAG_CATALOG))
+const FEATURE_KEY_RE = /^[a-z0-9_]{2,64}$/
+const FEATURE_FLAG_COLUMNS = 'key,enabled,stage,compliance_tier,requires_legal_signoff,legal_signoff_ref,description,updated_by,updated_at'
+
+function tier2Unlocked(env) {
+  return String(env?.ALLOW_TIER2_FLAGS || '').trim() === 'true'
+}
+
+function tier1Unpaused(env) {
+  // Tier 1 monetization stays paused unless the owner explicitly unpauses it server-side.
+  return String(env?.ALLOW_TIER1_FLAGS || '').trim() === 'true'
+}
+
+function isTier2Row(row) {
+  return Number(row?.compliance_tier) === 2 || row?.requires_legal_signoff === true || row?.requires_legal_signoff === 1
+}
+
+function rowEnabled(row, env) {
+  if (!row) return false
+  const on = row.enabled === true || row.enabled === 1
+  if (!on) return false
+  if (isTier2Row(row)) {
+    const ref = typeof row.legal_signoff_ref === 'string' ? row.legal_signoff_ref.trim() : ''
+    if (!ref || !tier2Unlocked(env)) return false
+  }
+  if (Number(row.compliance_tier) === 1 && !tier1Unpaused(env)) return false
+  return true
+}
+
+function defaultFlagMap() {
+  const flags = {}
+  for (const key of FEATURE_FLAG_KEYS) flags[key] = false
+  return flags
+}
+
+/** Fail-closed single flag read. Never throws. */
+export async function isFeatureEnabled(env, key, fetchImpl = fetch) {
+  if (!key || typeof key !== 'string' || !FEATURE_KEY_RE.test(key)) return false
+  if (!Object.prototype.hasOwnProperty.call(FEATURE_FLAG_CATALOG, key)) return false
+  try {
+    const r = await sbFetch(
+      env,
+      'feature_flags?select=' + FEATURE_FLAG_COLUMNS + '&key=eq.' + encodeURIComponent(key) + '&limit=1',
+      {},
+      fetchImpl,
+    )
+    if (!r.ok || !Array.isArray(r.data) || !r.data[0]) return false
+    return rowEnabled(r.data[0], env)
+  } catch {
+    return false
+  }
+}
+
+/** Returns a 503 FEATURE_DISABLED response when the flag is off, otherwise null. */
+export async function requireFeature(env, key, fetchImpl = fetch) {
+  const enabled = await isFeatureEnabled(env, key, fetchImpl)
+  if (!enabled) {
+    return json({ error: 'FEATURE_DISABLED', flag: key }, 503, { 'cache-control': 'no-store' })
+  }
+  return null
+}
+
+async function handlePublicFeatures(env, fetchImpl) {
+  const updatedAt = new Date().toISOString()
+  const degraded = () => json({ flags: {}, degraded: true, updatedAt }, 200, { 'cache-control': 'no-store' })
+  try {
+    if (!env?.SUPABASE_URL || !(env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY)) return degraded()
+    const r = await sbFetch(
+      env,
+      'feature_flags?select=key,enabled,compliance_tier,requires_legal_signoff,legal_signoff_ref,updated_at&order=key.asc',
+      {},
+      fetchImpl,
+    )
+    if (!r.ok || !Array.isArray(r.data)) return degraded()
+    const flags = defaultFlagMap()
+    let latest = null
+    for (const row of r.data) {
+      if (!row || typeof row.key !== 'string') continue
+      // Only catalogued Wave 1 keys are exposed; Tier 2 rows are never surfaced publicly.
+      if (!Object.prototype.hasOwnProperty.call(FEATURE_FLAG_CATALOG, row.key)) continue
+      if (isTier2Row(row)) continue
+      flags[row.key] = rowEnabled(row, env)
+      if (typeof row.updated_at === 'string' && (!latest || row.updated_at > latest)) latest = row.updated_at
+    }
+    return json({ flags, degraded: false, updatedAt: latest || updatedAt }, 200, { 'cache-control': 'no-store' })
+  } catch {
+    return degraded()
+  }
+}
+
+export function verifyFeatureAdminToken(request, env) {
+  const primary = typeof env?.FEATURE_ADMIN_TOKEN === 'string' ? env.FEATURE_ADMIN_TOKEN.trim() : ''
+  const fallback = typeof env?.SUPPORT_ADMIN_TOKEN === 'string' ? env.SUPPORT_ADMIN_TOKEN.trim() : ''
+  const configured = primary || fallback
+  if (!configured || configured.length < 16) {
+    return { ok: false, status: 503, body: { error: 'ADMIN_UNAVAILABLE' } }
+  }
+  let provided = (request.headers.get('x-admin-token') || '').trim()
+  if (!provided) {
+    const auth = (request.headers.get('authorization') || '').trim()
+    if (auth.toLowerCase().startsWith('bearer ')) provided = auth.slice(7).trim()
+  }
+  if (!provided || !constantTimeEqualStr(provided, configured)) {
+    return { ok: false, status: 401, body: { error: 'Unauthorized' } }
+  }
+  return { ok: true }
+}
+
+function featureAdminPrecheck(request, env) {
+  const auth = verifyFeatureAdminToken(request, env)
+  if (!auth.ok) return json(auth.body, auth.status, { 'cache-control': 'no-store' })
+  if (!env?.SUPABASE_URL || !env?.SUPABASE_SERVICE_ROLE_KEY) {
+    return json({ error: 'ADMIN_UNAVAILABLE' }, 503, { 'cache-control': 'no-store' })
+  }
+  return null
+}
+
+function serializeFeatureFlag(row) {
+  return {
+    key: row.key,
+    enabled: row.enabled === true || row.enabled === 1,
+    stage: row.stage || 'wave1',
+    compliance_tier: Number(row.compliance_tier ?? 0),
+    requires_legal_signoff: row.requires_legal_signoff === true || row.requires_legal_signoff === 1,
+    legal_signoff_ref: row.legal_signoff_ref ?? null,
+    description: row.description || '',
+    updated_by: row.updated_by || 'system',
+    updated_at: row.updated_at || null,
+  }
+}
+
+async function handleAdminListFeatures(request, env, fetchImpl) {
+  const denied = featureAdminPrecheck(request, env)
+  if (denied) return denied
+  const [rows, audit] = await Promise.all([
+    sbFetch(env, 'feature_flags?select=' + FEATURE_FLAG_COLUMNS + '&order=compliance_tier.asc,key.asc', { privileged: true }, fetchImpl).catch(() => ({ ok: false, data: null })),
+    sbFetch(env, 'feature_flag_audit?select=id,flag_key,previous_enabled,new_enabled,actor,reason,created_at&order=created_at.desc&limit=25', { privileged: true }, fetchImpl).catch(() => ({ ok: false, data: null })),
+  ])
+  if (!rows.ok || !Array.isArray(rows.data)) {
+    return json({ error: 'Feature flags unavailable' }, 503, { 'cache-control': 'no-store' })
+  }
+  const flags = rows.data
+    .filter((row) => row && typeof row.key === 'string' && Object.prototype.hasOwnProperty.call(FEATURE_FLAG_CATALOG, row.key) && !isTier2Row(row))
+    .map(serializeFeatureFlag)
+  const auditRows = audit.ok && Array.isArray(audit.data)
+    ? audit.data
+        .filter((a) => a && Object.prototype.hasOwnProperty.call(FEATURE_FLAG_CATALOG, a.flag_key))
+        .map((a) => ({
+          id: a.id,
+          flag_key: a.flag_key,
+          previous_enabled: a.previous_enabled === true,
+          new_enabled: a.new_enabled === true,
+          actor: a.actor || 'admin',
+          reason: a.reason || '',
+          created_at: a.created_at || null,
+        }))
+    : []
+  return json({ flags, audit: auditRows, tier1Paused: !tier1Unpaused(env) }, 200, { 'cache-control': 'no-store' })
+}
+
+async function handleAdminPatchFeature(request, env, rawKey, fetchImpl) {
+  // 1. Admin auth (503 unset/short, 401 invalid) + service-role required.
+  const denied = featureAdminPrecheck(request, env)
+  if (denied) return denied
+
+  // 2. Validate key + body.
+  let key = rawKey
+  try { key = decodeURIComponent(rawKey) } catch { return json({ error: 'Invalid flag key' }, 400) }
+  if (!FEATURE_KEY_RE.test(key)) return json({ error: 'Invalid flag key' }, 400)
+  const body = await readJsonBody(request)
+  if (!body || typeof body !== 'object' || typeof body.enabled !== 'boolean') {
+    return json({ error: 'enabled must be a boolean' }, 400)
+  }
+  const reason = typeof body.reason === 'string' ? body.reason.trim().slice(0, 280) : ''
+  const nextEnabled = body.enabled
+
+  // Unknown (non-catalog) keys are rejected — never auto-created.
+  // A stored Tier 2 row still hits the compliance lock (403) instead of being toggled.
+  const inCatalog = Object.prototype.hasOwnProperty.call(FEATURE_FLAG_CATALOG, key)
+
+  // 3. Fetch existing row.
+  const cur = await sbFetch(
+    env,
+    'feature_flags?select=' + FEATURE_FLAG_COLUMNS + '&key=eq.' + encodeURIComponent(key) + '&limit=1',
+    { privileged: true },
+    fetchImpl,
+  ).catch(() => ({ ok: false, data: null }))
+  if (!cur.ok) return json({ error: 'Feature flags unavailable' }, 503, { 'cache-control': 'no-store' })
+  if (!Array.isArray(cur.data) || !cur.data[0]) return json({ error: 'Feature flag not found', flag: key }, 404)
+  const row = cur.data[0]
+  const previousEnabled = row.enabled === true || row.enabled === 1
+  if (!inCatalog && !(nextEnabled === true && isTier2Row(row))) {
+    return json({ error: 'Feature flag not found', flag: key }, 404)
+  }
+
+  // 4. Tier 2 compliance lock.
+  if (nextEnabled === true && isTier2Row(row)) {
+    const ref = typeof row.legal_signoff_ref === 'string' ? row.legal_signoff_ref.trim() : ''
+    if (!ref || !tier2Unlocked(env)) {
+      return json({ error: 'COMPLIANCE_LOCKED', flag: key, message: 'Tier 2 flag requires legal_signoff_ref and server unlock.' }, 403)
+    }
+  }
+  // Tier 1 monetization pause (server-side).
+  if (nextEnabled === true && Number(row.compliance_tier) === 1 && !tier1Unpaused(env)) {
+    return json({ error: 'MONETIZATION_PAUSED', flag: key, message: 'Tier 1 monetization flags stay off until monetization is unpaused.' }, 403)
+  }
+
+  // 5. Update + audit (sequential with failure check; revert if audit fails).
+  const nowIso = new Date().toISOString()
+  const upd = await sbFetch(
+    env,
+    'feature_flags?key=eq.' + encodeURIComponent(key),
+    { method: 'PATCH', privileged: true, prefer: 'return=representation', body: { enabled: nextEnabled, updated_by: 'admin', updated_at: nowIso } },
+    fetchImpl,
+  ).catch(() => ({ ok: false, data: null }))
+  if (!upd.ok || !Array.isArray(upd.data) || !upd.data[0]) {
+    return json({ error: 'Failed to update feature flag' }, 503, { 'cache-control': 'no-store' })
+  }
+  const ins = await sbFetch(
+    env,
+    'feature_flag_audit',
+    { method: 'POST', privileged: true, prefer: 'return=representation', body: { flag_key: key, previous_enabled: previousEnabled, new_enabled: nextEnabled, actor: 'admin', reason, created_at: nowIso } },
+    fetchImpl,
+  ).catch(() => ({ ok: false, data: null }))
+  if (!ins.ok) {
+    await sbFetch(
+      env,
+      'feature_flags?key=eq.' + encodeURIComponent(key),
+      { method: 'PATCH', privileged: true, body: { enabled: previousEnabled, updated_by: row.updated_by || 'system', updated_at: row.updated_at || nowIso } },
+      fetchImpl,
+    ).catch(() => null)
+    return json({ error: 'Failed to record feature flag audit' }, 503, { 'cache-control': 'no-store' })
+  }
+  const audit = Array.isArray(ins.data) && ins.data[0]
+    ? ins.data[0]
+    : { flag_key: key, previous_enabled: previousEnabled, new_enabled: nextEnabled, actor: 'admin', reason, created_at: nowIso }
+
+  // 6. Done.
+  return json({ flag: serializeFeatureFlag(upd.data[0]), audit }, 200, { 'cache-control': 'no-store' })
+}
+
 // ─── Main API router ──────────────────────────────────────────────────────────
 
 
@@ -3903,6 +4154,18 @@ export async function handleApi(request, env, url, fetchImpl = fetch) {
   if (m && method === 'POST') {
     const denied = requireUser(); if (denied) return denied
     return handleListingFeePayment(request, env, user, m[1], fetchImpl)
+  }
+
+  // Fail-closed feature flags (Wave 1A)
+  if (path === '/features' && (method === 'GET' || method === 'HEAD')) {
+    return handlePublicFeatures(env, fetchImpl)
+  }
+  if (path === '/admin/features' && (method === 'GET' || method === 'HEAD')) {
+    return handleAdminListFeatures(request, env, fetchImpl)
+  }
+  m = path.match(/^\/admin\/features\/([^/]+)$/)
+  if (m && (method === 'PATCH' || method === 'POST')) {
+    return handleAdminPatchFeature(request, env, m[1], fetchImpl)
   }
 
   return json({ error: 'Not found' }, 404)

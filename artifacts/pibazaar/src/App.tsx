@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import StoreHydration from "@/components/providers/StoreHydration";
 import ThemeProvider from "@/components/providers/ThemeProvider";
 import PiAuthProvider from "@/components/providers/PiAuthProvider";
+import { FeatureFlagsProvider } from "@/hooks/useFeatureFlags";
 import Navbar from "@/components/Navbar";
 import RootErrorBoundary from "@/components/RootErrorBoundary";
 import GlobalModal from "@/components/GlobalModal";
@@ -42,6 +43,7 @@ import SavedSearchesPage from "@/app/saved-searches/page";
 import DiscoveryPage from "@/app/discovery/page";
 import SellerAnalyticsPage from "@/app/seller/analytics/page";
 import DisputesPage from "@/app/disputes/page";
+import AdminFeaturesPage from "@/app/admin/features/page";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -96,6 +98,7 @@ function AppRoutes() {
         <Route path="/analytics" component={SellerAnalyticsPage} />
         <Route path="/seller/analytics" component={SellerAnalyticsPage} />
         <Route path="/disputes" component={DisputesPage} />
+        <Route path="/admin/features" component={AdminFeaturesPage} />
         <Route component={NotFound} />
       </Switch>
     </ErrorBoundary>
@@ -108,6 +111,7 @@ function App() {
       <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
         <StoreHydration />
         <ThemeProvider>
+          <FeatureFlagsProvider>
           <PiAuthProvider>
             <Navbar />
             <RootErrorBoundary>
@@ -116,6 +120,7 @@ function App() {
             <GlobalModal />
             <BottomNav />
           </PiAuthProvider>
+          </FeatureFlagsProvider>
         </ThemeProvider>
       </WouterRouter>
     </QueryClientProvider>

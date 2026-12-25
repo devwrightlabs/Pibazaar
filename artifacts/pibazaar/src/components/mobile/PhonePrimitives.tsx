@@ -11,6 +11,7 @@ interface PhoneScreenProps {
   rightSlot?: React.ReactNode
   children: React.ReactNode
   bottomBar?: React.ReactNode
+  bottomBarClassName?: string
 }
 
 /**
@@ -25,6 +26,7 @@ export function PhoneScreen({
   rightSlot,
   children,
   bottomBar,
+  bottomBarClassName,
 }: PhoneScreenProps) {
   const [, setLocation] = useLocation()
 
@@ -83,7 +85,7 @@ export function PhoneScreen({
 
       {bottomBar && (
         <div
-          className="fixed inset-x-0 z-30 pointer-events-none"
+          className={`fixed inset-x-0 z-30 pointer-events-none${bottomBarClassName ? ` ${bottomBarClassName}` : ""}`}
           style={{ bottom: 'calc(84px + env(safe-area-inset-bottom))' }}
         >
           <div className="phone-shell pointer-events-auto">

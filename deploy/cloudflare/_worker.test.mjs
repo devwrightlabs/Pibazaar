@@ -16,6 +16,9 @@ import {
   handleRequest,
   resolvePegPayMode,
   buildPegPayBreakdown,
+  isFeatureEnabled,
+  requireFeature,
+  FEATURE_FLAG_KEYS,
 } from './_worker.js'
 
 const SECRET = 'test-session-secret-with-at-least-32-chars-0123456789'
@@ -2104,3 +2107,247 @@ test('Showcase: POST /api/orders rejects showcase listing IDs with 400 (no fake 
   assert.equal(fav.status, 400)
 })
 
+
+// ─── Wave 1A fail-closed feature flags ──────────────────────────────────────
+
+const FLAG_ADMIN_TOKEN = 'feature-admin-token-0123456789'
+const FLAG_ROWS = [
+  { key: 'featured_listings', enabled: false, stage: 'wave1', compliance_tier: 1, requires_legal_signoff: false, legal_signoff_ref: null, description: 'Featured listing slots (Tier 1 monetization — paused).', updated_by: 'system', updated_at: '2026-12-25T12:00:00.000Z' },
+  { key: 'saved_searches', enabled: false, stage: 'wave1', compliance_tier: 0, requires_legal_signoff: false, legal_signoff_ref: null, description: 'Save mobile filter and category presets.', updated_by: 'system', updated_at: '2026-12-25T12:00:00.000Z' },
+  { key: 'seller_response_badge', enabled: false, stage: 'wave1', compliance_tier: 0, requires_legal_signoff: false, legal_signoff_ref: null, description: 'Median seller reply-speed badge.', updated_by: 'system', updated_at: '2026-12-25T12:00:00.000Z' },
+]
+
+function flagDb(rows = FLAG_ROWS, opts = {}) {
+  const state = rows.map((r) => ({ ...r }))
+  const audit = []
+  const calls = []
+  const fetchImpl = async (url, init = {}) => {
+    const u = String(url)
+    const method = (init.method || 'GET').toUpperCase()
+    calls.push({ u, method, headers: init.headers || {}, body: init.body ? JSON.parse(init.body) : undefined })
+    if (opts.throwOnRead && method === 'GET') throw new Error('db down')
+    if (opts.missingTable) return jsonResp({ code: 'PGRST205', message: 'table missing' }, 404)
+    if (u.includes('/rest/v1/feature_flag_audit')) {
+      if (method === 'POST') {
+        if (opts.auditFails) return jsonResp({ error: 'fail' }, 500)
+        const row = { id: audit.length + 1, ...JSON.parse(init.body) }
+        audit.push(row)
+        return jsonResp([row], 201)
+      }
+      return jsonResp(audit.slice().reverse())
+    }
+    if (u.includes('/rest/v1/feature_flags')) {
+      const m = u.match(/key=eq\.([^&]+)/)
+      const key = m ? decodeURIComponent(m[1]) : null
+      if (method === 'PATCH') {
+        const row = state.find((r) => r.key === key)
+        if (!row) return jsonResp([])
+        Object.assign(row, JSON.parse(init.body))
+        return jsonResp([{ ...row }])
+      }
+      const out = key ? state.filter((r) => r.key === key) : state
+      return jsonResp(out.map((r) => ({ ...r })))
+    }
+    return jsonResp([])
+  }
+  return { fetchImpl, state, audit, calls }
+}
+
+test('Feature flags: GET /api/features fails closed (degraded, no flags) when DB unconfigured, missing, or erroring', async () => {
+  const unconfigured = await handleRequest(new Request('https://bazaarnet.app/api/features'), { ASSETS: baseEnv().ASSETS }, async () => { throw new Error('no db') })
+  assert.equal(unconfigured.status, 200)
+  assert.equal(unconfigured.headers.get('cache-control'), 'no-store')
+  const u = await unconfigured.json()
+  assert.deepEqual(u.flags, {})
+  assert.equal(u.degraded, true)
+
+  const missing = flagDb(FLAG_ROWS, { missingTable: true })
+  const mres = await handleRequest(new Request('https://bazaarnet.app/api/features'), baseEnv(), missing.fetchImpl)
+  assert.equal(mres.status, 200)
+  const md = await mres.json()
+  assert.deepEqual(md.flags, {})
+  assert.equal(md.degraded, true)
+
+  const down = flagDb(FLAG_ROWS, { throwOnRead: true })
+  const dres = await handleRequest(new Request('https://bazaarnet.app/api/features'), baseEnv(), down.fetchImpl)
+  assert.equal(dres.status, 200)
+  const dd = await dres.json()
+  assert.deepEqual(dd.flags, {})
+  assert.equal(dd.degraded, true)
+})
+
+test('Feature flags: GET /api/features returns all Wave 1 flags defaulting to false and never exposes Tier 2 or sensitive columns', async () => {
+  const db = flagDb([
+    ...FLAG_ROWS,
+    { key: 'custodial_pi_escrow', enabled: true, stage: 'wave1', compliance_tier: 2, requires_legal_signoff: true, legal_signoff_ref: null, description: 'should never surface', updated_by: 'system', updated_at: '2026-12-25T12:00:00.000Z' },
+  ])
+  const res = await handleRequest(new Request('https://bazaarnet.app/api/features'), baseEnv({ SUPABASE_SERVICE_ROLE_KEY: '' }), db.fetchImpl)
+  assert.equal(res.status, 200)
+  const data = await res.json()
+  assert.equal(data.degraded, false)
+  assert.deepEqual(data.flags, { saved_searches: false, seller_response_badge: false, featured_listings: false })
+  assert.equal(Object.prototype.hasOwnProperty.call(data.flags, 'custodial_pi_escrow'), false)
+  const text = JSON.stringify(data)
+  assert.equal(text.includes('updated_by'), false)
+  assert.equal(text.includes('legal_signoff_ref'), false)
+  const call = db.calls.find((c) => c.u.includes('/rest/v1/feature_flags'))
+  assert.equal(call.headers.apikey, 'anon-key')
+})
+
+test('Feature flags: seeded migration defaults every flag OFF and seeds zero Tier 2 rows', async () => {
+  const fs = await import('node:fs')
+  const sql = fs.readFileSync(new URL('../supabase/004_feature_flags.sql', import.meta.url), 'utf8')
+  assert.match(sql, /enabled BOOLEAN NOT NULL DEFAULT FALSE/)
+  assert.match(sql, /ENABLE ROW LEVEL SECURITY/)
+  const inserts = [...sql.matchAll(/\('([a-z0-9_]+)',\s*(TRUE|FALSE),\s*'wave1',\s*(\d)/g)]
+  assert.equal(inserts.length, 3)
+  for (const row of inserts) assert.equal(row[2], 'FALSE')
+  assert.deepEqual(inserts.map((r) => r[1]).sort(), ['featured_listings', 'saved_searches', 'seller_response_badge'])
+  assert.equal(inserts.some((r) => r[3] === '2'), false)
+  assert.equal(/custodial_pi_escrow/.test(sql), false)
+  assert.deepEqual(FEATURE_FLAG_KEYS.slice().sort(), ['featured_listings', 'saved_searches', 'seller_response_badge'])
+})
+
+test('Feature flags: isFeatureEnabled and requireFeature fail closed for missing, disabled, and DB errors', async () => {
+  const db = flagDb()
+  assert.equal(await isFeatureEnabled(baseEnv(), 'nonexistent', db.fetchImpl), false)
+  assert.equal(await isFeatureEnabled(baseEnv(), 'saved_searches', db.fetchImpl), false)
+  const denied = await requireFeature(baseEnv(), 'saved_searches', db.fetchImpl)
+  assert.equal(denied.status, 503)
+  assert.deepEqual(await denied.json(), { error: 'FEATURE_DISABLED', flag: 'saved_searches' })
+
+  const down = flagDb(FLAG_ROWS, { throwOnRead: true })
+  assert.equal(await isFeatureEnabled(baseEnv(), 'saved_searches', down.fetchImpl), false)
+  assert.equal(await isFeatureEnabled({}, 'saved_searches', async () => { throw new Error('no') }), false)
+
+  const on = flagDb(FLAG_ROWS.map((r) => r.key === 'saved_searches' ? { ...r, enabled: true } : r))
+  assert.equal(await isFeatureEnabled(baseEnv(), 'saved_searches', on.fetchImpl), true)
+  assert.equal(await requireFeature(baseEnv(), 'saved_searches', on.fetchImpl), null)
+
+  const tier1On = flagDb(FLAG_ROWS.map((r) => r.key === 'featured_listings' ? { ...r, enabled: true } : r))
+  assert.equal(await isFeatureEnabled(baseEnv(), 'featured_listings', tier1On.fetchImpl), false)
+
+  const tier2On = flagDb([{ key: 'saved_searches', enabled: true, compliance_tier: 2, requires_legal_signoff: true, legal_signoff_ref: 'legal-1' }])
+  assert.equal(await isFeatureEnabled(baseEnv(), 'saved_searches', tier2On.fetchImpl), false)
+})
+
+test('Feature flags: admin endpoints fail closed (503 unset/short token, 401 missing/invalid token, 503 without service role)', async () => {
+  const db = flagDb()
+  const unset = await handleRequest(new Request('https://bazaarnet.app/api/admin/features'), baseEnv(), db.fetchImpl)
+  assert.equal(unset.status, 503)
+  assert.deepEqual(await unset.json(), { error: 'ADMIN_UNAVAILABLE' })
+
+  const short = await handleRequest(new Request('https://bazaarnet.app/api/admin/features', { headers: { 'x-admin-token': 'short' } }), baseEnv({ FEATURE_ADMIN_TOKEN: 'short' }), db.fetchImpl)
+  assert.equal(short.status, 503)
+
+  const env = baseEnv({ FEATURE_ADMIN_TOKEN: FLAG_ADMIN_TOKEN })
+  const missing = await handleRequest(new Request('https://bazaarnet.app/api/admin/features'), env, db.fetchImpl)
+  assert.equal(missing.status, 401)
+  const bad = await handleRequest(new Request('https://bazaarnet.app/api/admin/features', { headers: { 'x-admin-token': 'wrong-token-wrong-token' } }), env, db.fetchImpl)
+  assert.equal(bad.status, 401)
+
+  const patchNoToken = await handleRequest(new Request('https://bazaarnet.app/api/admin/features/saved_searches', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ enabled: true }) }), env, db.fetchImpl)
+  assert.equal(patchNoToken.status, 401)
+
+  const noService = await handleRequest(
+    new Request('https://bazaarnet.app/api/admin/features', { headers: { 'x-admin-token': FLAG_ADMIN_TOKEN } }),
+    baseEnv({ SUPPORT_ADMIN_TOKEN: FLAG_ADMIN_TOKEN, SUPABASE_SERVICE_ROLE_KEY: '' }),
+    db.fetchImpl,
+  )
+  assert.equal(noService.status, 503)
+  assert.equal(db.calls.length, 0)
+})
+
+test('Feature flags: admin list and PATCH update a Tier 0 flag, write audit, and reject unknown or invalid keys', async () => {
+  const db = flagDb()
+  const env = baseEnv({ SUPPORT_ADMIN_TOKEN: FLAG_ADMIN_TOKEN })
+  const headers = { 'x-admin-token': FLAG_ADMIN_TOKEN, 'content-type': 'application/json' }
+
+  const list = await handleRequest(new Request('https://bazaarnet.app/api/admin/features', { headers }), env, db.fetchImpl)
+  assert.equal(list.status, 200)
+  const listed = await list.json()
+  assert.equal(listed.flags.length, 3)
+  assert.ok(listed.flags.every((f) => f.enabled === false))
+  assert.equal(listed.tier1Paused, true)
+  assert.ok(Array.isArray(listed.audit))
+
+  const bearer = await handleRequest(new Request('https://bazaarnet.app/api/admin/features', { headers: { authorization: 'Bearer ' + FLAG_ADMIN_TOKEN } }), env, db.fetchImpl)
+  assert.equal(bearer.status, 200)
+
+  const patch = await handleRequest(
+    new Request('https://bazaarnet.app/api/admin/features/saved_searches', { method: 'PATCH', headers, body: JSON.stringify({ enabled: true, reason: 'owner flip' }) }),
+    env,
+    db.fetchImpl,
+  )
+  assert.equal(patch.status, 200)
+  const patched = await patch.json()
+  assert.equal(patched.flag.key, 'saved_searches')
+  assert.equal(patched.flag.enabled, true)
+  assert.equal(patched.flag.updated_by, 'admin')
+  assert.equal(db.audit.length, 1)
+  assert.equal(db.audit[0].flag_key, 'saved_searches')
+  assert.equal(db.audit[0].previous_enabled, false)
+  assert.equal(db.audit[0].new_enabled, true)
+  assert.equal(db.audit[0].actor, 'admin')
+
+  const pub = await handleRequest(new Request('https://bazaarnet.app/api/features'), env, db.fetchImpl)
+  const pubData = await pub.json()
+  assert.equal(pubData.flags.saved_searches, true)
+  assert.equal(pubData.flags.seller_response_badge, false)
+
+  const unknown = await handleRequest(
+    new Request('https://bazaarnet.app/api/admin/features/not_a_flag', { method: 'PATCH', headers, body: JSON.stringify({ enabled: true }) }),
+    env,
+    db.fetchImpl,
+  )
+  assert.equal(unknown.status, 404)
+
+  const invalid = await handleRequest(
+    new Request('https://bazaarnet.app/api/admin/features/BAD-KEY', { method: 'PATCH', headers, body: JSON.stringify({ enabled: true }) }),
+    env,
+    db.fetchImpl,
+  )
+  assert.equal(invalid.status, 400)
+
+  const badBody = await handleRequest(
+    new Request('https://bazaarnet.app/api/admin/features/saved_searches', { method: 'PATCH', headers, body: JSON.stringify({ enabled: 'yes' }) }),
+    env,
+    db.fetchImpl,
+  )
+  assert.equal(badBody.status, 400)
+
+  const tier1 = await handleRequest(
+    new Request('https://bazaarnet.app/api/admin/features/featured_listings', { method: 'PATCH', headers, body: JSON.stringify({ enabled: true }) }),
+    env,
+    db.fetchImpl,
+  )
+  assert.equal(tier1.status, 403)
+  assert.equal((await tier1.json()).error, 'MONETIZATION_PAUSED')
+  assert.equal(db.state.find((r) => r.key === 'featured_listings').enabled, false)
+})
+
+test('Feature flags: Tier 2 enable is COMPLIANCE_LOCKED and audit failure reverts the update', async () => {
+  const db = flagDb([
+    ...FLAG_ROWS,
+    { key: 'custodial_pi_escrow', enabled: false, stage: 'wave1', compliance_tier: 2, requires_legal_signoff: true, legal_signoff_ref: null, description: 'locked', updated_by: 'system', updated_at: '2026-12-25T12:00:00.000Z' },
+  ])
+  const env = baseEnv({ FEATURE_ADMIN_TOKEN: FLAG_ADMIN_TOKEN })
+  const headers = { 'x-admin-token': FLAG_ADMIN_TOKEN, 'content-type': 'application/json' }
+  const locked = await handleRequest(
+    new Request('https://bazaarnet.app/api/admin/features/custodial_pi_escrow', { method: 'PATCH', headers, body: JSON.stringify({ enabled: true }) }),
+    env,
+    db.fetchImpl,
+  )
+  assert.equal(locked.status, 403)
+  assert.equal((await locked.json()).error, 'COMPLIANCE_LOCKED')
+  assert.equal(db.state.find((r) => r.key === 'custodial_pi_escrow').enabled, false)
+
+  const failing = flagDb(FLAG_ROWS, { auditFails: true })
+  const res = await handleRequest(
+    new Request('https://bazaarnet.app/api/admin/features/seller_response_badge', { method: 'PATCH', headers, body: JSON.stringify({ enabled: true }) }),
+    env,
+    failing.fetchImpl,
+  )
+  assert.equal(res.status, 503)
+  assert.equal(failing.state.find((r) => r.key === 'seller_response_badge').enabled, false)
+})

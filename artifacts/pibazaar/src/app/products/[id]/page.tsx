@@ -157,6 +157,7 @@ export default function ProductDetailPage() {
       title={listing.category || 'Listing'}
       backHref="/marketplace"
       rightSlot={<ShareListingButton listingId={listing.id} />}
+      bottomBarClassName="mb-4"
       bottomBar={
         sample ? (
           <p
