@@ -9,6 +9,7 @@ import ProductCard from '@/components/marketplace/ProductCard'
 import ProductCardSkeleton from '@/components/marketplace/ProductCardSkeleton'
 import CategoryNav from '@/components/marketplace/CategoryNav'
 import { FeedEmptyState, FeedErrorState } from '@/components/marketplace/FeedStates'
+import ShowcaseBanner, { listingsAreShowcase } from '@/components/marketplace/ShowcaseBanner'
 import ErrorBoundary from '@/components/ErrorBoundary'
 import SiteFooter from '@/components/SiteFooter'
 import { useStore } from '@/store/useStore'
@@ -81,7 +82,7 @@ function BrowseContent() {
   }
 
   return (
-    <main className="min-h-screen bg-background" style={{ paddingBottom: "calc(112px + env(safe-area-inset-bottom))" }}>
+    <main className="min-h-screen bg-background" style={{ paddingBottom: "calc(140px + env(safe-area-inset-bottom))" }}>
       <div className="px-4 pt-4">
         <div className="flex items-end justify-between gap-3 mb-4">
           <div>
@@ -174,6 +175,8 @@ function BrowseContent() {
           </select>
         </label>
       </div>
+
+      <ShowcaseBanner active={listingsAreShowcase(data) && listings.length > 0} />
 
       {/* Results header */}
       {!isLoading && !isError && listings.length > 0 && (

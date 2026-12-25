@@ -1951,3 +1951,156 @@ test('CSP script-src does not allow unsafe-inline', async () => {
     throw new Error('script-src lost required sources: ' + scriptSrc)
   }
 })
+
+// ─── Read-only showcase catalog fallback ──────────────────────────────────────
+
+const SAMPLE_ID = '11111111-1111-4111-8111-111111111102'
+
+function emptySupabaseFetch(calls = []) {
+  return async (url, opts = {}) => {
+    calls.push({ url: String(url), method: opts.method || 'GET' })
+    if (String(url).includes('/rest/v1/')) {
+      return jsonResp([], 200, { 'content-range': '*/0' })
+    }
+    throw new Error('Unexpected: ' + url)
+  }
+}
+
+test('Showcase: GET /api/listings returns labeled samples when Supabase has 0 rows, with filters', async () => {
+  const calls = []
+  const res = await handleRequest(
+    new Request('https://bazaarnet.app/api/listings'),
+    baseEnv(),
+    emptySupabaseFetch(calls),
+  )
+  assert.equal(res.status, 200)
+  const body = await res.json()
+  assert.equal(body.showcaseFallback, true)
+  assert.equal(body.showcase, true)
+  assert.ok(body.listings.length >= 6)
+  assert.equal(body.total, body.listings.length)
+  for (const listing of body.listings) {
+    assert.equal(listing.isSample, true)
+    assert.equal(listing.is_sample, true)
+    assert.equal(listing.showcase, true)
+    assert.equal(listing.allowOffers, false)
+  }
+  const text = JSON.stringify(body)
+  assert.equal(text.includes('π'), false)
+  assert.equal(text.includes('PiPeg'), false)
+  assert.equal(text.includes('pibazaar.app'), false)
+  assert.equal(calls.some((c) => c.method !== 'GET'), false, 'showcase fallback must be read-only')
+
+  const cat = await (await handleRequest(new Request('https://bazaarnet.app/api/listings?category=Books'), baseEnv(), emptySupabaseFetch())).json()
+  assert.ok(cat.listings.length >= 1)
+  assert.ok(cat.listings.every((l) => l.category === 'Books' && l.isSample === true))
+
+  const cond = await (await handleRequest(new Request('https://bazaarnet.app/api/listings?condition=like_new'), baseEnv(), emptySupabaseFetch())).json()
+  assert.ok(cond.listings.length >= 1)
+  assert.ok(cond.listings.every((l) => l.condition === 'like_new'))
+
+  const search = await (await handleRequest(new Request('https://bazaarnet.app/api/listings?q=bicycle'), baseEnv(), emptySupabaseFetch())).json()
+  assert.equal(search.listings.length, 1)
+  assert.equal(search.listings[0].title, 'City bicycle')
+
+  const sorted = await (await handleRequest(new Request('https://bazaarnet.app/api/listings?sort=price_asc&limit=3'), baseEnv(), emptySupabaseFetch())).json()
+  assert.equal(sorted.listings.length, 3)
+  assert.ok(sorted.total > 3)
+  assert.ok(sorted.listings[0].priceInPi <= sorted.listings[1].priceInPi)
+  assert.ok(sorted.listings[1].priceInPi <= sorted.listings[2].priceInPi)
+  const page2 = await (await handleRequest(new Request('https://bazaarnet.app/api/listings?sort=price_asc&limit=3&offset=3'), baseEnv(), emptySupabaseFetch())).json()
+  assert.notEqual(page2.listings[0].id, sorted.listings[0].id)
+
+  const none = await (await handleRequest(new Request('https://bazaarnet.app/api/listings?q=zzzz-no-match'), baseEnv(), emptySupabaseFetch())).json()
+  assert.equal(none.listings.length, 0)
+  assert.equal(none.showcaseFallback, true)
+})
+
+test('Showcase: GET /api/listings falls back when Supabase is not configured (local preview)', async () => {
+  const env = baseEnv({ SUPABASE_URL: undefined, SUPABASE_ANON_KEY: undefined, SUPABASE_SERVICE_ROLE_KEY: undefined })
+  const res = await handleRequest(new Request('https://bazaarnet.app/api/listings'), env, async () => { throw new Error('no network') })
+  assert.equal(res.status, 200)
+  const body = await res.json()
+  assert.equal(body.showcaseFallback, true)
+  assert.ok(body.listings.length > 0 && body.listings.every((l) => l.isSample === true))
+})
+
+test('Showcase: GET /api/listings returns ONLY real Supabase rows when >= 1 real listing exists', async () => {
+  const real = { id: LISTING_1, seller_id: USER_A, title: 'Real phone', price_in_pi: '19.9900', status: 'active', product_type: 'physical', category: 'Electronics' }
+  const mockFetch = async (url) => {
+    const u = String(url)
+    if (u.includes('/rest/v1/listings?')) return jsonResp([real], 200, { 'content-range': '0-0/1' })
+    if (u.includes('/rest/v1/users?')) return jsonResp([{ id: USER_A, username: 'Alice' }])
+    throw new Error('Unexpected: ' + u)
+  }
+  const body = await (await handleRequest(new Request('https://bazaarnet.app/api/listings'), baseEnv(), mockFetch)).json()
+  assert.equal(body.listings.length, 1)
+  assert.equal(body.listings[0].id, LISTING_1)
+  assert.notEqual(body.listings[0].isSample, true)
+  assert.equal(body.showcaseFallback, false)
+
+  // Filtered query with no matches while real listings exist elsewhere: honest empty result, no samples.
+  const filteredFetch = async (url) => {
+    const u = String(url)
+    if (u.includes('/rest/v1/listings?select=id&')) return jsonResp([{ id: LISTING_1 }])
+    if (u.includes('/rest/v1/listings?')) return jsonResp([], 200, { 'content-range': '*/0' })
+    throw new Error('Unexpected: ' + u)
+  }
+  const filtered = await (await handleRequest(new Request('https://bazaarnet.app/api/listings?category=Books'), baseEnv(), filteredFetch)).json()
+  assert.equal(filtered.listings.length, 0)
+  assert.equal(filtered.showcaseFallback, false)
+})
+
+test('Showcase: GET /api/listings/:id returns the sample listing for a showcase ID', async () => {
+  const res = await handleRequest(new Request('https://bazaarnet.app/api/listings/' + SAMPLE_ID), baseEnv(), emptySupabaseFetch())
+  assert.equal(res.status, 200)
+  const body = await res.json()
+  assert.equal(body.listing.id, SAMPLE_ID)
+  assert.equal(body.listing.isSample, true)
+  assert.equal(body.listing.showcase, true)
+  assert.ok(body.seller)
+
+  const env = baseEnv({ SUPABASE_URL: undefined, SUPABASE_ANON_KEY: undefined, SUPABASE_SERVICE_ROLE_KEY: undefined })
+  const local = await handleRequest(new Request('https://bazaarnet.app/api/listings/' + SAMPLE_ID), env, async () => { throw new Error('no network') })
+  assert.equal(local.status, 200)
+
+  const view = await handleRequest(new Request('https://bazaarnet.app/api/listings/' + SAMPLE_ID + '/view', { method: 'POST' }), baseEnv(), emptySupabaseFetch())
+  assert.equal(view.status, 200)
+
+  const missing = await handleRequest(new Request('https://bazaarnet.app/api/listings/99999999-9999-4999-8999-999999999999'), baseEnv(), emptySupabaseFetch())
+  assert.equal(missing.status, 404)
+})
+
+test('Showcase: POST /api/orders rejects showcase listing IDs with 400 (no fake transactions)', async () => {
+  const tokB = await signSessionToken({ sub: USER_B, piUid: 'pi-b', username: 'Bob', role: 'user' }, SECRET)
+  const calls = []
+  const mockFetch = async (url, opts = {}) => {
+    const u = String(url)
+    calls.push({ url: u, method: opts.method || 'GET' })
+    if (u.includes('id=eq.' + USER_B)) return jsonResp([{ id: USER_B, username: 'Bob', is_suspended: false }])
+    if (u.includes('/rest/v1/')) return jsonResp([])
+    throw new Error('Unexpected: ' + u)
+  }
+  for (const path of ['/api/orders', '/api/escrow']) {
+    const res = await handleRequest(
+      new Request('https://bazaarnet.app' + path, {
+        method: 'POST',
+        headers: { authorization: 'Bearer ' + tokB, 'content-type': 'application/json' },
+        body: JSON.stringify({ listingId: SAMPLE_ID }),
+      }),
+      baseEnv(),
+      mockFetch,
+    )
+    assert.equal(res.status, 400)
+    assert.deepEqual(await res.json(), { error: 'Sample listings are preview-only and cannot be purchased' })
+  }
+  assert.equal(calls.some((c) => c.method === 'POST'), false, 'no escrow write for sample listings')
+
+  const fav = await handleRequest(
+    new Request('https://bazaarnet.app/api/favorites/' + SAMPLE_ID, { method: 'POST', headers: { authorization: 'Bearer ' + tokB } }),
+    baseEnv(),
+    mockFetch,
+  )
+  assert.equal(fav.status, 400)
+})
+

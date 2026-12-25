@@ -71,6 +71,9 @@ export interface Listing {
   updatedAt: string
   /** True for labeled community showcase samples, never a live Pioneer listing. */
   showcase?: boolean
+  /** True for read-only preview sample listings (showcase fallback). */
+  isSample?: boolean
+  is_sample?: boolean
 }
 
 export type EscrowStatus =
@@ -286,6 +289,9 @@ export interface ListingsPage {
   total: number
   limit: number
   offset: number
+  /** True when the API is serving read-only preview sample listings. */
+  showcase?: boolean
+  showcaseFallback?: boolean
 }
 
 export interface CreateEscrowBody {
