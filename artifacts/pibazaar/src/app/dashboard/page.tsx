@@ -222,7 +222,7 @@ export default function DashboardPage() {
     return (
       <main className="min-h-screen pb-32" style={{ backgroundColor: 'var(--color-bg)' }}>
         <div className="px-4 pt-4 max-w-lg mx-auto">
-          <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#C8643B]">Seller hub</p>
+          <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#9A4A26]">Seller hub</p>
           <h1 className="text-[26px] leading-[32px] font-bold font-heading tracking-tight mb-4 text-[#182026]">
             Dashboard
           </h1>
@@ -290,7 +290,7 @@ export default function DashboardPage() {
         ) : summary ? (
           <div className="grid grid-cols-2 gap-3">
             <BentoCard label="Revenue" value={`${formatPi(summary.revenuePi)} Pi`} icon="💰" accent="#D9922E" />
-            <BentoCard label="Sales" value={summary.sales} icon="🛍️" accent="#C8643B" />
+            <BentoCard label="Sales" value={summary.sales} icon="🛍️" accent="#9A4A26" />
             <BentoCard label="Active Listings" value={summary.activeListings} icon="🏪" accent="#14B8A6" />
             <BentoCard label="Active Escrows" value={summary.activeEscrows} icon="🔒" accent="#0F6B73" />
           </div>

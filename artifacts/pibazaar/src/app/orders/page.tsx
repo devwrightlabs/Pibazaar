@@ -77,7 +77,7 @@ export default function OrdersPage() {
   return (
     <main className="min-h-screen pb-24" style={{ backgroundColor: 'var(--color-bg)' }}>
       <div className="px-4 pt-4 max-w-lg mx-auto">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#C8643B]">Escrow activity</p>
+        <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#9A4A26]">Escrow activity</p>
         <h1 className="text-[26px] leading-[32px] font-bold font-heading tracking-tight mb-4 text-[#182026]">
           Orders
         </h1>

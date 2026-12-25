@@ -27,13 +27,14 @@ function ListCardSkeleton() {
 interface ListFeedProps {
   listings: RecommendedListing[]
   loadingMore: boolean
+  headingLevel?: 'h2' | 'h3'
 }
 
-export default function ListFeed({ listings, loadingMore }: ListFeedProps) {
+export default function ListFeed({ listings, loadingMore, headingLevel = 'h3' }: ListFeedProps) {
   return (
     <div className="flex flex-col gap-3 px-4">
       {listings.map((item) => (
-        <ProductCard key={item.id} item={item} layout="list" />
+        <ProductCard key={item.id} item={item} layout="list" headingLevel={headingLevel} />
       ))}
       {loadingMore &&
         Array.from({ length: SKELETON_COUNT }).map((_, i) => (

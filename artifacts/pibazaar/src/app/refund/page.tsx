@@ -33,7 +33,7 @@ export default function RefundPage() {
           <Link
             href="/"
             aria-label="Back"
-            className="inline-flex items-center gap-1 h-10 -ml-2 pl-2 pr-3 rounded-full text-[#182026] hover:bg-[#F5EDE0] active:scale-95 transition shrink-0 text-[15px] font-semibold"
+            className="inline-flex items-center gap-1 min-h-[44px] -ml-2 pl-2 pr-3 rounded-full text-[#182026] hover:bg-[#F5EDE0] active:scale-95 transition shrink-0 text-[15px] font-semibold"
           >
             <ChevronLeft className="w-5 h-5" />
             <span>Back</span>
@@ -157,11 +157,11 @@ export default function RefundPage() {
           </div>
 
           <footer className="border-t border-[#EADFCF] pt-4 text-[14px] flex flex-wrap items-center gap-y-2">
-            <Link href="/terms" className={linkCls}>Terms of Service</Link>
+            <Link href="/terms" className={`${linkCls} inline-flex items-center min-h-[44px]`}>Terms of Service</Link>
             <span className="mx-2 text-[#5A6570]">·</span>
-            <Link href="/privacy" className={linkCls}>Privacy Policy</Link>
+            <Link href="/privacy" className={`${linkCls} inline-flex items-center min-h-[44px]`}>Privacy Policy</Link>
             <span className="mx-2 text-[#5A6570]">·</span>
-            <Link href="/support" className={linkCls}>Support</Link>
+            <Link href="/support" className={`${linkCls} inline-flex items-center min-h-[44px]`}>Support</Link>
           </footer>
         </article>
       </div>

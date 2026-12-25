@@ -48,7 +48,7 @@ export default function MarketplacePage() {
         </nav>
 
         <ErrorBoundary>
-          <MarketplaceFeed />
+          <MarketplaceFeed headingLevel="h2" />
         </ErrorBoundary>
       </div>
 

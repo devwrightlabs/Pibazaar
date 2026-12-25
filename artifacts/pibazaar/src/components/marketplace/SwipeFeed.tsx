@@ -6,9 +6,10 @@ import ProductCard from './ProductCard'
 
 interface SwipeFeedProps {
   listings: RecommendedListing[]
+  headingLevel?: 'h2' | 'h3'
 }
 
-export default function SwipeFeed({ listings }: SwipeFeedProps) {
+export default function SwipeFeed({ listings, headingLevel = 'h3' }: SwipeFeedProps) {
   const containerRef = useRef<HTMLDivElement>(null)
 
   // When user scrolls near the bottom of the snap container (within 1.5x
@@ -52,7 +53,7 @@ export default function SwipeFeed({ listings }: SwipeFeedProps) {
           className="h-[100dvh] snap-start flex items-center justify-center px-4"
         >
           <div className="w-full max-w-lg">
-            <ProductCard item={item} layout="swipe" />
+            <ProductCard item={item} layout="swipe" headingLevel={headingLevel} />
           </div>
         </div>
       ))}

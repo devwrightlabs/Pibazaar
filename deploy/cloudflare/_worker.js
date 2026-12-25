@@ -4322,6 +4322,49 @@ export function isKnownSpaRoute(pathname) {
   return SPA_PARAM_ROUTES.some((re) => re.test(p))
 }
 
+// Wave 8: /products/:id is a known client route, but a listing that does not exist
+// should still be a real HTTP 404 (with X-Robots-Tag noindex) rather than a 200 shell.
+const PRODUCT_DETAIL_ROUTE_RE = /^\/products\/([^/]+)$/
+const PRODUCT_LOOKUP_TIMEOUT_MS = 3000
+
+function productDetailId(pathname) {
+  let p = String(pathname || '/')
+  try { p = decodeURIComponent(p) } catch { /* keep raw */ }
+  if (p.length > 1) p = p.replace(/\/+$/, '') || '/'
+  const m = PRODUCT_DETAIL_ROUTE_RE.exec(p)
+  return m ? m[1] : null
+}
+
+/**
+ * True only when the listing is genuinely missing. Showcase sample IDs always exist.
+ * Non-UUID ids are missing without any database roundtrip. In showcase-only mode
+ * (Supabase not configured) any non-sample id is missing. When Supabase is
+ * configured, only a successful 200 response with an empty array counts as missing;
+ * errors, non-200 responses, and timeouts fail open so DB blips never 404 real pages.
+ */
+export async function isMissingProductDetail(id, env, fetchImpl = fetch) {
+  if (isShowcaseListingId(id)) return false
+  if (!UUID_RE.test(id)) return true
+  if (!supabaseReadConfigured(env)) return true
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), PRODUCT_LOOKUP_TIMEOUT_MS)
+  try {
+    const key = sbKey(env, false)
+    const base = String(env.SUPABASE_URL).replace(/\/+$/, '')
+    const res = await fetchImpl(
+      base + '/rest/v1/listings?select=id&id=eq.' + encodeURIComponent(id.toLowerCase()) + '&limit=1',
+      { method: 'GET', headers: sbHeaders(env, false), signal: controller.signal },
+    )
+    if (!res || res.status !== 200) return false
+    const data = await res.json()
+    return Array.isArray(data) && data.length === 0
+  } catch {
+    return false
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 // Original non-Pi geometric BazaarNet market-bag icon (16/32/48px PNG frames),
 // identical to artifacts/pibazaar/public/favicon.ico. Embedded so /favicon.ico is
 // always served as image/x-icon even if the static asset is missing.
@@ -4431,7 +4474,11 @@ export async function handleRequest(request, env, fetchImpl = fetch) {
           : await env.ASSETS.fetch(
               new Request(new URL('/index.html', url.origin), { method: 'GET', headers: request.headers }),
             )
-        const known = isKnownSpaRoute(url.pathname)
+        let known = isKnownSpaRoute(url.pathname)
+        if (known) {
+          const productId = productDetailId(url.pathname)
+          if (productId !== null && (await isMissingProductDetail(productId, env, fetchImpl))) known = false
+        }
         const out = applySecurityHeaders(spa)
         if (known) return out
         const headers = new Headers(out.headers)

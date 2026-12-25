@@ -157,19 +157,19 @@ export default function TermsPage() {
         </div>
 
         <footer className="border-t border-border pt-4 text-sm">
-          <Link href="/privacy" className="text-primary hover:underline">
+          <Link href="/privacy" className="inline-flex items-center min-h-[44px] text-primary hover:underline">
             Privacy Policy
           </Link>
           <span className="mx-2 text-muted-foreground">·</span>
-          <Link href="/support" className="text-primary hover:underline">
+          <Link href="/support" className="inline-flex items-center min-h-[44px] text-primary hover:underline">
             Support
           </Link>
           <span className="mx-2 text-muted-foreground">·</span>
-          <Link href="/refund" className="text-primary hover:underline">
+          <Link href="/refund" className="inline-flex items-center min-h-[44px] text-primary hover:underline">
             Refund Policy
           </Link>
           <span className="mx-2 text-muted-foreground">·</span>
-          <Link href="/login" className="text-primary hover:underline">
+          <Link href="/login" className="inline-flex items-center min-h-[44px] text-primary hover:underline">
             Back to login
           </Link>
         </footer>

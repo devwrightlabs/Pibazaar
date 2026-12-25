@@ -2560,11 +2560,81 @@ test('Wave 7: unknown routes (HTTP 404 shell) send X-Robots-Tag noindex, nofollo
         assert.equal(res.status, 404, mode + ' ' + method + ' ' + route)
         assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow', mode + ' ' + method + ' ' + route + ' x-robots-tag')
       }
-      for (const route of ['/', '/browse', '/products/11111111-1111-4111-8111-111111111101', '/products/nonexistent']) {
+      // Wave 8: /products/nonexistent is now a real 404 (see Wave 8 tests below).
+      for (const route of ['/', '/browse', '/products/11111111-1111-4111-8111-111111111101']) {
         const res = await handleRequest(new Request('https://pibazaar-j7v.pages.dev' + route, { method, headers: { accept: 'text/html' } }), env)
         assert.equal(res.status, 200, mode + ' ' + method + ' ' + route)
         assert.equal(res.headers.get('x-robots-tag'), null, mode + ' ' + method + ' ' + route + ' no x-robots-tag')
       }
     }
+  }
+})
+
+// ─── Wave 8: missing /products/:id listings are real HTTP 404s ────────────────
+
+test('Wave 8: /products/:id returns 404 + X-Robots-Tag noindex when the listing is missing', async () => {
+  const SAMPLE = '/products/11111111-1111-4111-8111-111111111101'
+  const UNKNOWN_UUID = '99999999-9999-4999-8999-999999999999'
+  const EXISTING_UUID = '33333333-3333-4333-8333-333333333333'
+  const html = { accept: 'text/html' }
+  const showcaseEnv = (mode) => {
+    const env = wave2AssetEnv(mode)
+    delete env.SUPABASE_URL
+    delete env.SUPABASE_ANON_KEY
+    delete env.SUPABASE_SERVICE_ROLE_KEY
+    return env
+  }
+  const assertNotFound = async (res, label) => {
+    assert.equal(res.status, 404, label + ' status')
+    assert.equal(res.headers.get('x-robots-tag'), 'noindex, nofollow', label + ' x-robots-tag')
+    assert.match(res.headers.get('content-type') || '', /text\/html/, label + ' html')
+  }
+  const assertOk = (res, label) => {
+    assert.equal(res.status, 200, label + ' status')
+    assert.equal(res.headers.get('x-robots-tag'), null, label + ' no x-robots-tag')
+  }
+
+  for (const mode of ['missing404', 'spaFallback']) {
+    // Showcase-only mode (no Supabase configured)
+    const env = showcaseEnv(mode)
+    const noDb = async () => { throw new Error('unexpected Supabase call') }
+    for (const method of ['GET', 'HEAD']) {
+      const missing = await handleRequest(new Request('https://pibazaar-j7v.pages.dev/products/nonexistent', { method, headers: html }), env, noDb)
+      await assertNotFound(missing, mode + ' ' + method + ' nonexistent')
+      if (method === 'GET') assert.ok((await missing.text()).includes('id="root"'), mode + ' SPA shell body')
+      const foo = await handleRequest(new Request('https://pibazaar-j7v.pages.dev/products/foo', { method, headers: html }), env, noDb)
+      await assertNotFound(foo, mode + ' ' + method + ' foo')
+      const sample = await handleRequest(new Request('https://pibazaar-j7v.pages.dev' + SAMPLE, { method, headers: html }), env, noDb)
+      assertOk(sample, mode + ' ' + method + ' sample')
+      const unknown = await handleRequest(new Request('https://pibazaar-j7v.pages.dev/products/' + UNKNOWN_UUID, { method, headers: html }), env, noDb)
+      await assertNotFound(unknown, mode + ' ' + method + ' unknown uuid showcase-only')
+    }
+
+    // Supabase configured: mocked lookups
+    const dbEnv = wave2AssetEnv(mode)
+    const calls = []
+    const mockDb = (rows, status = 200) => async (url) => {
+      calls.push(String(url))
+      return new Response(JSON.stringify(rows), { status, headers: { 'content-type': 'application/json' } })
+    }
+    const empty = await handleRequest(new Request('https://pibazaar-j7v.pages.dev/products/' + UNKNOWN_UUID, { headers: html }), dbEnv, mockDb([]))
+    await assertNotFound(empty, mode + ' mocked empty []')
+    assert.ok(calls.some((u) => u.includes('/rest/v1/listings?select=id&id=eq.' + UNKNOWN_UUID + '&limit=1')), mode + ' lightweight existence query')
+
+    const found = await handleRequest(new Request('https://pibazaar-j7v.pages.dev/products/' + EXISTING_UUID, { headers: html }), dbEnv, mockDb([{ id: EXISTING_UUID }]))
+    assertOk(found, mode + ' mocked existing uuid')
+
+    const before = calls.length
+    const nonUuid = await handleRequest(new Request('https://pibazaar-j7v.pages.dev/products/nonexistent', { headers: html }), dbEnv, mockDb([]))
+    await assertNotFound(nonUuid, mode + ' non-uuid with db configured')
+    assert.equal(calls.length, before, mode + ' non-uuid skips Supabase roundtrip')
+    const sampleDb = await handleRequest(new Request('https://pibazaar-j7v.pages.dev' + SAMPLE, { headers: html }), dbEnv, mockDb([]))
+    assertOk(sampleDb, mode + ' sample with db configured')
+    assert.equal(calls.length, before, mode + ' sample skips Supabase roundtrip')
+
+    const errored = await handleRequest(new Request('https://pibazaar-j7v.pages.dev/products/' + EXISTING_UUID, { headers: html }), dbEnv, mockDb({ message: 'boom' }, 500))
+    assertOk(errored, mode + ' db 500 fails open')
+    const thrown = await handleRequest(new Request('https://pibazaar-j7v.pages.dev/products/' + EXISTING_UUID, { headers: html }), dbEnv, async () => { throw new Error('network down') })
+    assertOk(thrown, mode + ' db network error fails open')
   }
 })

@@ -15,11 +15,15 @@ import ShowcaseBanner, { listingsAreShowcase } from './ShowcaseBanner'
 
 const SKELETON_COUNT = 6
 
+type ListingHeadingLevel = 'h2' | 'h3'
+
 interface MarketplaceFeedProps {
   initialListings?: RecommendedListing[]
+  /** Heading level for listing titles / feed states so each route keeps a gap-free outline. */
+  headingLevel?: ListingHeadingLevel
 }
 
-function FeedContent({ initialListings = [] }: MarketplaceFeedProps) {
+function FeedContent({ initialListings = [], headingLevel = 'h3' }: MarketplaceFeedProps) {
   const {
     listings,
     showcaseFallback,
@@ -76,11 +80,12 @@ function FeedContent({ initialListings = [] }: MarketplaceFeedProps) {
         )}
 
         {/* Error state */}
-        {error && listings.length === 0 && <FeedErrorState message={error} onRetry={retry} />}
+        {error && listings.length === 0 && <FeedErrorState headingLevel={headingLevel} message={error} onRetry={retry} />}
 
         {/* Empty state */}
         {!loading && !error && listings.length === 0 && (
           <FeedEmptyState
+            headingLevel={headingLevel}
             filtered={Boolean(searchQuery) || activeCategory !== 'All'}
             query={searchQuery || undefined}
             onClear={() => {
@@ -92,13 +97,13 @@ function FeedContent({ initialListings = [] }: MarketplaceFeedProps) {
 
         {/* Feed — routed by viewMode */}
         {listings.length > 0 && viewMode === 'grid' && (
-          <GridFeed listings={listings} loadingMore={loadingMore} />
+          <GridFeed listings={listings} loadingMore={loadingMore} headingLevel={headingLevel} />
         )}
         {listings.length > 0 && viewMode === 'list' && (
-          <ListFeed listings={listings} loadingMore={loadingMore} />
+          <ListFeed listings={listings} loadingMore={loadingMore} headingLevel={headingLevel} />
         )}
         {listings.length > 0 && viewMode === 'swipe' && (
-          <SwipeFeed listings={listings} />
+          <SwipeFeed listings={listings} headingLevel={headingLevel} />
         )}
 
         {/* Sentinel element for IntersectionObserver (infinite scroll) */}
@@ -120,10 +125,10 @@ function FeedContent({ initialListings = [] }: MarketplaceFeedProps) {
   )
 }
 
-export default function MarketplaceFeed({ initialListings = [] }: MarketplaceFeedProps) {
+export default function MarketplaceFeed({ initialListings = [], headingLevel = 'h3' }: MarketplaceFeedProps) {
   return (
     <ErrorBoundary>
-      <FeedContent initialListings={initialListings} />
+      <FeedContent initialListings={initialListings} headingLevel={headingLevel} />
     </ErrorBoundary>
   )
 }

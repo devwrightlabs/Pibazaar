@@ -94,7 +94,7 @@ export default function BottomNav() {
             </motion.span>
             <span
               className="max-w-full truncate whitespace-nowrap text-[12px] leading-[15px] font-bold tracking-tight"
-              style={{ color: sellActive ? '#C8643B' : '#0F6B73' }}
+              style={{ color: sellActive ? '#9A4A26' : '#0F6B73' }}
             >
               + Sell
             </span>
