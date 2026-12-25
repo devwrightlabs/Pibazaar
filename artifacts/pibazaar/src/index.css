@@ -348,3 +348,31 @@ body {
 #main:focus {
   outline: none;
 }
+
+/* Wave 6: category chips scroll horizontally on phones, wrap cleanly on desktop */
+.category-chip-track {
+  min-width: max-content;
+}
+@media (min-width: 768px) {
+  .category-chip-row {
+    overflow: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .category-chip-track {
+    min-width: 0;
+    flex-wrap: wrap;
+    padding-right: 0;
+  }
+  /* Desktop header is wider than the 720px reading column so the desktop nav fits on one line */
+  .phone-shell.desktop-header-shell {
+    max-width: 1200px;
+  }
+  /* Phone bottom nav is hidden at md+, so trim the reserved bottom padding */
+  .pb-24 {
+    padding-bottom: 2rem;
+  }
+  .pb-32 {
+    padding-bottom: 2rem;
+  }
+}

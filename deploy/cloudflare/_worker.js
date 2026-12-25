@@ -4374,6 +4374,8 @@ const MANIFEST_JSON = JSON.stringify({
   ],
 })
 
+const ROBOTS_TXT = 'User-agent: *\nAllow: /\n\nSitemap: https://pibazaar-j7v.pages.dev/sitemap.xml\n'
+
 function sitemapXml(origin) {
   const base = String(origin || 'https://pibazaar-j7v.pages.dev').replace(/\/+$/, '')
   const urls = SITEMAP_PATHS.map((p) => '  <url><loc>' + base + p + '</loc></url>').join('\n')
@@ -4402,6 +4404,9 @@ export async function handleRequest(request, env, fetchImpl = fetch) {
   }
   if (url.pathname === '/sitemap.xml' && (request.method === 'GET' || request.method === 'HEAD')) {
     return serveDiscoveryFile(request, sitemapXml(url.origin), 'application/xml; charset=utf-8')
+  }
+  if (url.pathname === '/robots.txt' && (request.method === 'GET' || request.method === 'HEAD')) {
+    return serveDiscoveryFile(request, ROBOTS_TXT, 'text/plain; charset=utf-8')
   }
   if (url.pathname === '/manifest.json' && (request.method === 'GET' || request.method === 'HEAD')) {
     return serveDiscoveryFile(request, MANIFEST_JSON, 'application/json; charset=utf-8')

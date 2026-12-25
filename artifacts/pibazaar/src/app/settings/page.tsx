@@ -121,7 +121,7 @@ export default function SettingsPage() {
         <Empty>
           <EmptyHeader>
             <EmptyMedia>🔒</EmptyMedia>
-            <EmptyTitle>Sign in required</EmptyTitle>
+            <h1 className="text-lg font-medium tracking-tight">Sign in required</h1>
             <EmptyDescription>Log in to manage your settings.</EmptyDescription>
           </EmptyHeader>
           <Button variant="default" onClick={() => navigate('/login')}>

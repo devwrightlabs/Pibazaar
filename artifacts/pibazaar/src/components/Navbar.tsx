@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link } from 'wouter'
+import { Link, useLocation } from 'wouter'
 import { motion } from 'framer-motion'
 import { Globe2, MapPin } from 'lucide-react'
 import { useStore } from '@/store/useStore'
@@ -10,12 +10,23 @@ import NotificationBell from '@/components/NotificationBell'
 import ProfileDrawer from '@/components/ProfileDrawer'
 import BazaarNetLogo from '@/components/BazaarNetLogo'
 
+// Mirrors the phone bottom nav destinations 1:1 (Search -> /browse, + Sell -> /create, Dash -> /dashboard), plus Messages.
+const DESKTOP_NAV_ITEMS = [
+  { href: '/', label: 'Home' },
+  { href: '/browse', label: 'Browse' },
+  { href: '/create', label: 'Sell' },
+  { href: '/orders', label: 'Orders' },
+  { href: '/messages', label: 'Messages' },
+  { href: '/dashboard', label: 'Dashboard' },
+]
+
 export default function Navbar() {
   const { currentUser, isAuthenticated } = useStore()
   const jurisdictionMode = useUIStore((s) => s.jurisdictionMode)
   const setJurisdictionMode = useUIStore((s) => s.setJurisdictionMode)
   const { isLoading } = useAuth()
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const pathname = useLocation()[0]
   const isLocal = jurisdictionMode === 'local'
 
   return (
@@ -28,7 +39,7 @@ export default function Navbar() {
         WebkitBackdropFilter: 'saturate(180%) blur(16px)',
       }}
     >
-      <div className="phone-shell flex items-center justify-between gap-2 h-14">
+      <div className="phone-shell desktop-header-shell flex items-center justify-between gap-2 h-14">
         {/* Original geometric BazaarNet logo — links home */}
         <Link href="/" className="flex shrink-0 items-center gap-2 min-h-[44px]" aria-label="BazaarNet home">
           <motion.div
@@ -42,6 +53,27 @@ export default function Navbar() {
             BazaarNet
           </span>
         </Link>
+
+        {/* Desktop navigation — replaces the phone bottom nav at md+ */}
+        <nav aria-label="Desktop navigation" className="hidden md:flex flex-1 min-w-0 items-center justify-center gap-1">
+          {DESKTOP_NAV_ITEMS.map((item) => {
+            const isActive = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href)
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={isActive ? 'page' : undefined}
+                className="inline-flex items-center justify-center min-h-[44px] px-3 rounded-full text-[14px] font-semibold whitespace-nowrap transition-colors hover:bg-[#F5EDE0] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F6B73]"
+                style={{
+                  color: isActive ? '#0B555C' : '#182026',
+                  backgroundColor: isActive ? 'rgba(15, 107, 115, 0.10)' : 'transparent',
+                }}
+              >
+                {item.label}
+              </Link>
+            )
+          })}
+        </nav>
 
         {/* Jurisdiction toggle */}
         <motion.button

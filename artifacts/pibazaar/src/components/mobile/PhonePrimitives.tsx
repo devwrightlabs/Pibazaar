@@ -185,17 +185,24 @@ export function ErrorStateCard({
   title,
   description,
   onRetry,
+  titleAs = 'h2',
 }: {
   title: string
   description: string
   onRetry?: () => void
+  /** Heading level for the error title (use h1 when the screen shell title is not a heading). */
+  titleAs?: 'h1' | 'h2'
 }) {
   return (
     <div className="flex flex-col items-center text-center py-10 px-4 rounded-[24px] border border-[#F3D3CE] bg-white" role="alert">
       <div className="w-16 h-16 rounded-[20px] bg-[#FCE8E6] text-[#C62828] flex items-center justify-center mb-4">
         <AlertCircle className="w-7 h-7" />
       </div>
-      <h2 className="text-[18px] font-semibold font-heading text-[#182026] mb-1">{title}</h2>
+      {titleAs === 'h1' ? (
+        <h1 className="text-[18px] font-semibold font-heading text-[#182026] mb-1">{title}</h1>
+      ) : (
+        <h2 className="text-[18px] font-semibold font-heading text-[#182026] mb-1">{title}</h2>
+      )}
       <p className="text-[14px] text-[#5A6570] max-w-[280px] mb-2">{description}</p>
       <p className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#1D6F42] mb-6">
         <ShieldCheck className="w-3.5 h-3.5" />

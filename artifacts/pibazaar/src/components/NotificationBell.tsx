@@ -194,7 +194,7 @@ export default function NotificationBell() {
             {notifications.length === 0 ? (
               <li
                 className="px-4 py-6 text-center text-sm"
-                style={{ color: 'rgba(255,255,255,0.45)' }}
+                style={{ color: '#475569' }}
               >
                 You&apos;re all caught up! 🎉
               </li>

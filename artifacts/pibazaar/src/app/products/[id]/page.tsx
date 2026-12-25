@@ -126,9 +126,10 @@ export default function ProductDetailPage() {
 
   if (error && !isMissing) {
     return (
-      <PhoneScreen title="Listing" backHref="/marketplace">
+      <PhoneScreen title="Listing" titleAs="p" backHref="/marketplace">
         <ErrorStateCard
           title="Couldn't load listing"
+          titleAs="h1"
           description="Check your connection and try again."
           onRetry={() => void refetch()}
         />
@@ -183,6 +184,7 @@ export default function ProductDetailPage() {
   return (
     <PhoneScreen
       title={listing.category || 'Listing'}
+      titleAs="p"
       backHref="/marketplace"
       rightSlot={<ShareListingButton listingId={listing.id} />}
       bottomBar={
@@ -324,9 +326,9 @@ export default function ProductDetailPage() {
             <span className="text-[15px] font-semibold text-[#5F6A73]">≈ {usdText} USD</span>
           )}
         </div>
-        <h2 className="text-[20px] leading-[26px] font-semibold font-heading text-[#182026]">
+        <h1 className="text-[20px] leading-[26px] font-semibold font-heading text-[#182026]">
           {listing.title}
-        </h2>
+        </h1>
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center h-7 px-2.5 rounded-full bg-white border border-[#EADFCF] text-[12px] font-semibold text-[#182026]">
             {conditionLabel}

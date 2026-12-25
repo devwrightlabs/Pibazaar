@@ -2533,3 +2533,20 @@ test('Wave 5: /sitemap.xml is real XML and /manifest.json is BazaarNet JSON', as
   assert.equal(head.status, 200)
   assert.match(head.headers.get('content-type') || '', /application\/xml/)
 })
+
+test('Wave 6: /robots.txt is 200 text/plain and references the sitemap', async () => {
+  for (const mode of ['missing404', 'spaFallback']) {
+    const env = wave2AssetEnv(mode)
+    for (const method of ['GET', 'HEAD']) {
+      const res = await handleRequest(new Request('https://pibazaar-j7v.pages.dev/robots.txt', { method }), env)
+      assert.equal(res.status, 200, mode + ' ' + method + ' robots status')
+      assert.match(res.headers.get('content-type') || '', /text\/plain/, mode + ' ' + method + ' robots type')
+      if (method === 'GET') {
+        const body = await res.text()
+        assert.ok(body.includes('User-agent: *'), mode + ' user-agent')
+        assert.ok(body.includes('Sitemap: https://pibazaar-j7v.pages.dev/sitemap.xml'), mode + ' sitemap line')
+        assert.ok(!body.includes('<!DOCTYPE html'), mode + ' not spa shell')
+      }
+    }
+  }
+})

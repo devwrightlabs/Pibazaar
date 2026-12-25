@@ -111,7 +111,7 @@ function BrowseContent() {
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search listings, brands, categories…"
             aria-label="Search listings"
-            className="flex-1 self-stretch min-h-[44px] bg-transparent text-[15px] text-[#182026] placeholder:text-[#5A6570] focus:outline-none min-w-0"
+            className="flex-1 self-stretch min-h-[44px] bg-transparent text-[15px] text-[#182026] placeholder:text-[#5A6570] focus:outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F6B73] min-w-0"
           />
           {searchInput && (
             <button

@@ -36,8 +36,8 @@ const ICONS: Record<string, LucideIcon> = {
 
 export default function CategoryNav({ activeCategory, onSelect }: CategoryNavProps) {
   return (
-    <div className="overflow-x-auto scrollbar-hide -mx-4 px-4 pb-fade-edge" role="tablist" aria-label="Categories">
-      <div className="flex gap-2 pb-1 pr-6" style={{ minWidth: 'max-content' }}>
+    <div className="category-chip-row overflow-x-auto scrollbar-hide -mx-4 px-4 pb-fade-edge md:overflow-visible" role="tablist" aria-label="Categories">
+      <div className="category-chip-track flex gap-2 pb-1 pr-6 md:flex-wrap md:pr-0">
         {MARKETPLACE_CATEGORIES.map((category, i) => {
           const isActive = category === activeCategory
           const Icon = ICONS[category] ?? Shapes
