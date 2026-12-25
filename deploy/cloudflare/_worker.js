@@ -4349,7 +4349,6 @@ export async function isMissingProductDetail(id, env, fetchImpl = fetch) {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), PRODUCT_LOOKUP_TIMEOUT_MS)
   try {
-    const key = sbKey(env, false)
     const base = String(env.SUPABASE_URL).replace(/\/+$/, '')
     const res = await fetchImpl(
       base + '/rest/v1/listings?select=id&id=eq.' + encodeURIComponent(id.toLowerCase()) + '&limit=1',

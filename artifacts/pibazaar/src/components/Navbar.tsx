@@ -44,6 +44,9 @@ export default function Navbar() {
         <Link href="/" className="flex shrink-0 items-center gap-2 min-h-[44px]" aria-label="BazaarNet home">
           <motion.div
             whileTap={{ scale: 0.92 }}
+            // Framer Motion adds tabindex=0 to whileTap elements; keep this decorative
+            // logo wrapper out of the tab order so the parent link is the only stop.
+            tabIndex={-1}
             className="shrink-0 rounded-[12px]"
             style={{ boxShadow: '0 6px 14px -6px rgba(15,107,115,0.55)' }}
           >

@@ -34,6 +34,8 @@ export default function BottomNav() {
       >
         <motion.span
           whileTap={{ scale: 0.88 }}
+          // Framer Motion adds tabindex=0 to whileTap elements; the parent link is the tab stop.
+          tabIndex={-1}
           className="relative flex items-center justify-center h-8 w-12 rounded-full transition-colors"
           style={{ backgroundColor: isActive ? 'rgba(15, 107, 115, 0.10)' : 'transparent' }}
         >
@@ -81,6 +83,8 @@ export default function BottomNav() {
           >
             <motion.span
               whileTap={{ scale: 0.9 }}
+              // Framer Motion adds tabindex=0 to whileTap elements; the parent link is the tab stop.
+              tabIndex={-1}
               className="absolute -top-[26px] flex items-center justify-center w-[56px] h-[56px] rounded-full border-[4px]"
               style={{
                 borderColor: '#FBF7F1',
