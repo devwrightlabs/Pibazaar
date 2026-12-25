@@ -181,7 +181,6 @@ export default function ProfileDrawer({ open, onClose }: ProfileDrawerProps) {
                 border: '1px solid rgba(240, 192, 64, 0.25)',
               }}
             >
-              <span>π</span>
               <span>1 Pi = ${piPriceUsd.toFixed(2)}</span>
             </div>
           )}
@@ -208,7 +207,7 @@ export default function ProfileDrawer({ open, onClose }: ProfileDrawerProps) {
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <span className="font-bold text-xl text-black">{initials}</span>
+                  <span className="font-bold text-xl text-white">{initials}</span>
                 )}
               </div>
               <div className="flex flex-col min-w-0">
@@ -351,7 +350,6 @@ export default function ProfileDrawer({ open, onClose }: ProfileDrawerProps) {
               className="flex items-center gap-3 px-3 py-2.5 rounded-xl transition-colors disabled:opacity-60"
               style={{ color: 'var(--color-gold)' }}
             >
-              <span className="text-base leading-none">π</span>
               <span className="text-sm font-medium">
                 {linking ? 'Linking…' : 'Link Pi account'}
               </span>

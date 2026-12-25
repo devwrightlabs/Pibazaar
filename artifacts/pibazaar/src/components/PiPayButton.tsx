@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { createPiPayment } from '@/lib/pi-sdk'
 import { escrowApi, ApiError } from '@/lib/api/client'
 import { useStore } from '@/store/useStore'
+import { formatPi } from '@/lib/formatPi'
 
 interface PiPayButtonProps {
   /** Escrow record this payment funds. Bound into approve/complete + metadata. */
@@ -95,7 +96,7 @@ export default function PiPayButton({
       className="w-full py-4 rounded-xl font-bold text-lg flex items-center justify-center gap-3 transition-opacity"
       style={{
         backgroundColor: 'var(--color-gold)',
-        color: '#000',
+        color: '#FFFFFF',
         fontFamily: 'Sora, sans-serif',
         opacity: processing || disabled ? 0.7 : 1,
       }}
@@ -106,7 +107,7 @@ export default function PiPayButton({
           Processing…
         </>
       ) : (
-        <>Pay {amount.toFixed(2)} π</>
+        <>Pay {formatPi(amount)} Pi</>
       )}
     </button>
   )

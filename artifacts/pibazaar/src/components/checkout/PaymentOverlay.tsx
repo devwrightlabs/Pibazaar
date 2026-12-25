@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { createPiPayment } from '@/lib/pi-sdk'
 import { escrowApi, ApiError } from '@/lib/api/client'
+import { formatPi } from '@/lib/formatPi'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -173,7 +174,7 @@ export default function PaymentOverlay({
         {/* Amount display */}
         <div className="text-center py-2">
           <p className="text-3xl font-bold" style={{ color: 'var(--color-gold)' }}>
-            {amount.toFixed(2)} π
+            {formatPi(amount)} Pi
           </p>
           <p className="text-sm mt-1" style={{ color: 'var(--color-subtext)' }}>
             {memo}
@@ -227,12 +228,12 @@ export default function PaymentOverlay({
               className="w-full rounded-xl font-bold text-lg flex items-center justify-center gap-3 transition-opacity"
               style={{
                 backgroundColor: 'var(--color-gold)',
-                color: '#000',
+                color: '#FFFFFF',
                 minHeight: '44px',
                 padding: '12px 16px',
               }}
             >
-              {stage === 'error' ? 'Retry Payment' : `Pay ${amount.toFixed(2)} π`}
+              {stage === 'error' ? 'Retry Payment' : `Pay ${formatPi(amount)} Pi`}
             </button>
           )}
 
@@ -242,7 +243,7 @@ export default function PaymentOverlay({
               className="w-full rounded-xl font-bold text-lg flex items-center justify-center gap-3 transition-opacity"
               style={{
                 backgroundColor: 'var(--color-gold)',
-                color: '#000',
+                color: '#FFFFFF',
                 minHeight: '44px',
                 padding: '12px 16px',
               }}

@@ -1,38 +1,572 @@
+/**
+ * Support & Feedback Hub — BazaarNet (Ported from PegPay Cycle 3)
+ *
+ * Tabs: Feature Requests, Bug Reports, My Private Tickets.
+ * Supports live upvoting, authenticated submission, private ticket ownership
+ * isolation, ticket detail & comments, and all 4 UI states.
+ */
+
+import { useState, useEffect, useCallback } from 'react'
 import { Link } from 'wouter'
+import {
+  Bug,
+  Lightbulb,
+  Lock,
+  ThumbsUp,
+  MessageSquare,
+  Plus,
+  Send,
+  Mail,
+  ChevronDown,
+  ChevronUp,
+} from 'lucide-react'
+import { supportApi } from '@/lib/api/client'
+import type { SupportItem, SupportItemKind, SupportComment } from '@/lib/api/types'
+import { useStore } from '@/store/useStore'
+import {
+  PhoneScreen,
+  EmptyStateCard,
+  SkeletonList,
+  ErrorStateCard,
+  SuccessToast,
+} from '@/components/mobile/PhonePrimitives'
+
+type HubTab = 'feature' | 'bug' | 'ticket'
+
+const STATUS_STYLE: Record<string, { bg: string; fg: string; label: string }> = {
+  open: { bg: '#E6F2F3', fg: '#0F6B73', label: 'Open' },
+  triaged: { bg: '#FBEFD9', fg: '#9A6416', label: 'Triaged' },
+  in_progress: { bg: '#E8EEF9', fg: '#1E4E8C', label: 'In progress' },
+  resolved: { bg: '#E3F2E8', fg: '#1D6F42', label: 'Resolved' },
+  closed: { bg: '#ECEAE6', fg: '#5A6570', label: 'Closed' },
+}
 
 export default function SupportPage() {
+  const { isAuthenticated } = useStore()
+  const [tab, setTab] = useState<HubTab>('feature')
+  const [items, setItems] = useState<SupportItem[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
+
+  // New submission drawer
+  const [showForm, setShowForm] = useState(false)
+  const [formKind, setFormKind] = useState<SupportItemKind>('feature')
+  const [formCategory, setFormCategory] = useState('general')
+  const [formTitle, setFormTitle] = useState('')
+  const [formDesc, setFormDesc] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [formError, setFormError] = useState<string | null>(null)
+
+  // Expanded item detail & comments
+  const [expandedId, setExpandedId] = useState<string | null>(null)
+  const [commentsByItem, setCommentsByItem] = useState<Record<string, SupportComment[]>>({})
+  const [loadingDetail, setLoadingDetail] = useState<string | null>(null)
+  const [commentDraft, setCommentDraft] = useState('')
+  const [postingComment, setPostingComment] = useState(false)
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg)
+    setTimeout(() => setToast(null), 3200)
+  }, [])
+
+  const loadItems = useCallback(async () => {
+    if (tab === 'ticket' && !isAuthenticated) {
+      setItems([])
+      setLoading(false)
+      setError(null)
+      return
+    }
+    setLoading(true)
+    setError(null)
+    try {
+      const res = await supportApi.listItems(
+        tab === 'ticket'
+          ? { scope: 'mine', visibility: 'private' }
+          : { kind: tab, scope: 'public' },
+      )
+      setItems(res.items ?? [])
+    } catch {
+      setError("Couldn't load support items. Check your connection. Your tickets are safe.")
+    } finally {
+      setLoading(false)
+    }
+  }, [tab, isAuthenticated])
+
+  useEffect(() => {
+    void loadItems()
+  }, [loadItems])
+
+  const openNewForm = (kind: SupportItemKind) => {
+    setFormKind(kind)
+    setFormError(null)
+    setShowForm(true)
+  }
+
+  const handleCreate = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setFormError(null)
+    if (!isAuthenticated) {
+      setFormError('Please sign in with Pi first to submit feedback or a private ticket.')
+      return
+    }
+    const title = formTitle.trim()
+    const description = formDesc.trim()
+    if (title.length < 3) {
+      setFormError('Please enter a title of at least 3 characters.')
+      return
+    }
+    if (description.length < 5) {
+      setFormError('Please share a few details (at least 5 characters).')
+      return
+    }
+    setSubmitting(true)
+    try {
+      const res = await supportApi.createItem({
+        kind: formKind,
+        visibility: formKind === 'ticket' ? 'private' : 'public',
+        title,
+        description,
+        category: formCategory,
+      })
+      setFormTitle('')
+      setFormDesc('')
+      setShowForm(false)
+      if (formKind === tab) {
+        setItems((prev) => [res.item, ...prev])
+      } else {
+        setTab(formKind)
+      }
+      showToast(
+        formKind === 'ticket'
+          ? 'Private ticket submitted'
+          : formKind === 'bug'
+            ? 'Bug report submitted'
+            : 'Feature request posted',
+      )
+    } catch (err) {
+      setFormError(err instanceof Error ? err.message : 'Could not submit right now. Try again.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleUpvote = async (item: SupportItem) => {
+    if (!isAuthenticated) {
+      showToast('Sign in with Pi to upvote')
+      return
+    }
+    try {
+      const res = await supportApi.toggleUpvote(item.id)
+      setItems((prev) =>
+        prev.map((it) =>
+          it.id === item.id
+            ? { ...it, hasUpvoted: res.upvoted, upvoteCount: res.upvoteCount }
+            : it,
+        ),
+      )
+      showToast(res.upvoted ? 'Upvoted' : 'Upvote removed')
+    } catch {
+      showToast("Couldn't update upvote. Try again.")
+    }
+  }
+
+  const toggleExpand = async (item: SupportItem) => {
+    if (expandedId === item.id) {
+      setExpandedId(null)
+      return
+    }
+    setExpandedId(item.id)
+    setCommentDraft('')
+    setLoadingDetail(item.id)
+    try {
+      const res = await supportApi.getItem(item.id)
+      setCommentsByItem((prev) => ({ ...prev, [item.id]: res.comments ?? [] }))
+    } catch {
+      setCommentsByItem((prev) => ({ ...prev, [item.id]: prev[item.id] ?? [] }))
+    } finally {
+      setLoadingDetail(null)
+    }
+  }
+
+  const handlePostComment = async (itemId: string) => {
+    const body = commentDraft.trim()
+    if (!body || !isAuthenticated) return
+    setPostingComment(true)
+    try {
+      const res = await supportApi.addComment(itemId, body)
+      setCommentsByItem((prev) => ({
+        ...prev,
+        [itemId]: [...(prev[itemId] ?? []), res.comment],
+      }))
+      setCommentDraft('')
+      showToast('Reply posted')
+    } catch {
+      showToast("Couldn't post reply. Try again.")
+    } finally {
+      setPostingComment(false)
+    }
+  }
+
   return (
-    <main className="min-h-screen bg-background px-4 pt-6">
-      <article className="mx-auto max-w-2xl space-y-6">
-        <header>
-          <h1 className="font-heading text-2xl font-bold" style={{ color: 'var(--color-text)' }}>Support</h1>
-          <p className="mt-2 text-sm" style={{ color: 'var(--color-subtext)' }}>
-            BazaarNet support for Pioneers. We reply to marketplace questions about listings, orders, and account access.
-          </p>
-        </header>
+    <PhoneScreen
+      title="Support & Feedback"
+      subtitle="Vote on features, report bugs, or open a private ticket"
+      backHref="/"
+      rightSlot={
+        <button
+          type="button"
+          onClick={() => openNewForm(tab)}
+          className="inline-flex items-center gap-1 h-9 px-3 rounded-xl bg-[#0F6B73] text-white text-[13px] font-semibold active:scale-95 transition-transform"
+        >
+          <Plus className="w-4 h-4" />
+          New
+        </button>
+      }
+    >
+      <div className="space-y-4">
+        {/* 3-Tab Switcher */}
+        <div
+          className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#F5EDE0]"
+          role="tablist"
+          aria-label="Support hub sections"
+        >
+          {(
+            [
+              { key: 'feature', label: 'Features', Icon: Lightbulb },
+              { key: 'bug', label: 'Bugs', Icon: Bug },
+              { key: 'ticket', label: 'My Tickets', Icon: Lock },
+            ] as const
+          ).map(({ key, label, Icon }) => {
+            const active = tab === key
+            return (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setTab(key)}
+                className="flex items-center justify-center gap-1.5 h-10 rounded-xl text-[13px] font-semibold transition-colors"
+                style={{
+                  backgroundColor: active ? '#FFFFFF' : 'transparent',
+                  color: active ? '#0F6B73' : '#5A6570',
+                  boxShadow: active ? '0 1px 3px rgba(24,32,38,0.08)' : 'none',
+                }}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                <span>{label}</span>
+              </button>
+            )
+          })}
+        </div>
 
-        <section className="rounded-2xl p-4 shadow-card" style={{ backgroundColor: 'var(--color-card-bg)' }}>
-          <h2 className="font-heading text-base font-bold" style={{ color: 'var(--color-text)' }}>Contact</h2>
-          <p className="mt-2 text-sm leading-relaxed" style={{ color: 'var(--color-subtext)' }}>
-            Email{' '}
-            <a href="mailto:support@bazaarnet.app" className="font-semibold" style={{ color: 'var(--color-gold)' }}>
-              support@bazaarnet.app
+        {/* Submission Form */}
+        {showForm && (
+          <form
+            onSubmit={handleCreate}
+            className="p-4 rounded-2xl bg-[#F5EDE0] border border-[#E2D7C5] space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="text-[15px] font-bold font-heading text-[#182026]">
+                Submit to Support Hub
+              </h2>
+              <button
+                type="button"
+                onClick={() => setShowForm(false)}
+                className="text-[13px] font-medium text-[#5A6570]"
+              >
+                Cancel
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 gap-1.5">
+              {(
+                [
+                  { key: 'feature', label: 'Feature' },
+                  { key: 'bug', label: 'Bug' },
+                  { key: 'ticket', label: 'Private Ticket' },
+                ] as const
+              ).map(({ key, label }) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setFormKind(key)}
+                  className="h-9 rounded-xl text-[12px] font-semibold border transition-colors"
+                  style={{
+                    backgroundColor: formKind === key ? '#0F6B73' : '#FFFFFF',
+                    color: formKind === key ? '#FFFFFF' : '#182026',
+                    borderColor: formKind === key ? '#0F6B73' : '#E2D7C5',
+                  }}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <div>
+              <label className="block text-[12px] font-semibold text-[#5A6570] mb-1">
+                Category
+              </label>
+              <select
+                value={formCategory}
+                onChange={(e) => setFormCategory(e.target.value)}
+                className="w-full h-11 px-3 rounded-xl bg-white border border-[#E2D7C5] text-[14px] text-[#182026]"
+              >
+                <option value="general">General</option>
+                <option value="escrow">Escrow &amp; Payments</option>
+                <option value="listings">Listings &amp; Discovery</option>
+                <option value="messaging">Buyer / Seller Chat</option>
+                <option value="account">Pi Auth &amp; Account</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[12px] font-semibold text-[#5A6570] mb-1">
+                Title
+              </label>
+              <input
+                type="text"
+                value={formTitle}
+                onChange={(e) => setFormTitle(e.target.value)}
+                placeholder={
+                  formKind === 'ticket'
+                    ? 'e.g. Question about escrow order #104'
+                    : formKind === 'bug'
+                      ? 'e.g. Photo upload stalled on mobile'
+                      : 'e.g. Add local island pickup filter'
+                }
+                maxLength={160}
+                className="w-full h-11 px-3 rounded-xl bg-white border border-[#E2D7C5] text-[14px] text-[#182026] placeholder:text-[#5A6570]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[12px] font-semibold text-[#5A6570] mb-1">
+                Details
+              </label>
+              <textarea
+                rows={3}
+                value={formDesc}
+                onChange={(e) => setFormDesc(e.target.value)}
+                placeholder="Share what happened or what you'd like to see..."
+                maxLength={4000}
+                className="w-full p-3 rounded-xl bg-white border border-[#E2D7C5] text-[14px] text-[#182026] placeholder:text-[#5A6570]"
+              />
+            </div>
+
+            {formKind === 'ticket' && (
+              <p className="text-[12px] text-[#5A6570] flex items-center gap-1.5">
+                <Lock className="w-3.5 h-3.5 text-[#0F6B73]" />
+                Private tickets are visible only to you and BazaarNet support.
+              </p>
+            )}
+
+            {formError && (
+              <p role="alert" className="text-[13px] font-medium text-[#C62828]">
+                {formError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full h-12 rounded-xl bg-[#0F6B73] text-white font-semibold text-[15px] disabled:opacity-60"
+            >
+              {submitting ? 'Submitting…' : 'Submit'}
+            </button>
+          </form>
+        )}
+
+        {/* List / 4-State Handling */}
+        {loading ? (
+          <SkeletonList rows={3} />
+        ) : tab === 'ticket' && !isAuthenticated ? (
+          <EmptyStateCard
+            icon={<Lock className="w-7 h-7" />}
+            title="Sign in for private tickets"
+            description="Your private support tickets are protected and visible only to your Pi account."
+            ctaLabel="Sign in with Pi"
+            ctaHref="/login"
+          />
+        ) : error ? (
+          <ErrorStateCard
+            title="Couldn't load support hub"
+            description={error}
+            onRetry={loadItems}
+          />
+        ) : items.length === 0 ? (
+          <EmptyStateCard
+            icon={
+              tab === 'bug' ? (
+                <Bug className="w-7 h-7" />
+              ) : tab === 'ticket' ? (
+                <Lock className="w-7 h-7" />
+              ) : (
+                <Lightbulb className="w-7 h-7" />
+              )
+            }
+            title={
+              tab === 'ticket'
+                ? 'No private tickets yet'
+                : tab === 'bug'
+                  ? 'No open bug reports'
+                  : 'No feature requests yet'
+            }
+            description={
+              tab === 'ticket'
+                ? 'Need help with an order, escrow, or account? Open a private ticket anytime.'
+                : 'Be the first Pioneer to share an idea or report an issue.'
+            }
+            ctaLabel={tab === 'ticket' ? 'Open private ticket' : 'Post first item'}
+            onCta={() => openNewForm(tab)}
+          />
+        ) : (
+          <div className="space-y-3">
+            {items.map((item) => {
+              const st = STATUS_STYLE[item.status] ?? STATUS_STYLE.open
+              const isOpen = expandedId === item.id
+              const comments = commentsByItem[item.id] ?? []
+              return (
+                <article
+                  key={item.id}
+                  className="p-4 rounded-2xl bg-[#F5EDE0] space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span
+                          className="px-2 py-0.5 rounded-full text-[11px] font-semibold"
+                          style={{ backgroundColor: st.bg, color: st.fg }}
+                        >
+                          {st.label}
+                        </span>
+                        <span className="text-[11px] font-medium text-[#5A6570] capitalize">
+                          {item.category}
+                        </span>
+                        {item.visibility === 'private' && (
+                          <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#0F6B73]">
+                            <Lock className="w-3 h-3" /> Private
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="text-[15px] font-semibold text-[#182026] leading-snug">
+                        {item.title}
+                      </h3>
+                      <p className="text-[13px] text-[#5A6570] leading-relaxed">
+                        {item.description}
+                      </p>
+                    </div>
+
+                    {item.visibility === 'public' && (
+                      <button
+                        type="button"
+                        onClick={() => void handleUpvote(item)}
+                        aria-label={`Upvote ${item.title}`}
+                        className="shrink-0 flex flex-col items-center justify-center w-12 h-14 rounded-xl border transition-colors active:scale-95"
+                        style={{
+                          backgroundColor: item.hasUpvoted ? '#0F6B73' : '#FFFFFF',
+                          color: item.hasUpvoted ? '#FFFFFF' : '#182026',
+                          borderColor: item.hasUpvoted ? '#0F6B73' : '#E2D7C5',
+                        }}
+                      >
+                        <ThumbsUp className="w-4 h-4" />
+                        <span className="text-[12px] font-bold mt-0.5">{item.upvoteCount}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {item.adminNote && (
+                    <div className="p-2.5 rounded-xl bg-white border border-[#E2D7C5] text-[12px] text-[#182026]">
+                      <span className="font-semibold text-[#0F6B73]">BazaarNet note: </span>
+                      {item.adminNote}
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => void toggleExpand(item)}
+                    className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#0F6B73]"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>{isOpen ? 'Hide replies' : 'View replies'}</span>
+                    {isOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+                  </button>
+
+                  {isOpen && (
+                    <div className="pt-2 border-t border-[#182026]/10 space-y-2.5">
+                      {loadingDetail === item.id ? (
+                        <p className="text-[12px] text-[#5A6570]">Loading replies…</p>
+                      ) : comments.length === 0 ? (
+                        <p className="text-[12px] text-[#5A6570]">No replies yet.</p>
+                      ) : (
+                        <div className="space-y-2">
+                          {comments.map((c) => (
+                            <div
+                              key={c.id}
+                              className="p-2.5 rounded-xl bg-white text-[13px] text-[#182026]"
+                            >
+                              <div className="flex items-center justify-between text-[11px] text-[#5A6570] mb-0.5">
+                                <span className="font-semibold text-[#0F6B73]">
+                                  {c.isAdmin ? 'BazaarNet Support' : 'Pioneer'}
+                                </span>
+                                <span>{new Date(c.createdAt).toLocaleDateString()}</span>
+                              </div>
+                              <p>{c.body}</p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {isAuthenticated && (
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            value={commentDraft}
+                            onChange={(e) => setCommentDraft(e.target.value)}
+                            placeholder="Add a reply…"
+                            className="flex-1 h-10 px-3 rounded-xl bg-white border border-[#E2D7C5] text-[13px] text-[#182026] placeholder:text-[#5A6570]"
+                          />
+                          <button
+                            type="button"
+                            disabled={postingComment || !commentDraft.trim()}
+                            onClick={() => void handlePostComment(item.id)}
+                            className="h-10 px-3 rounded-xl bg-[#0F6B73] text-white disabled:opacity-50"
+                            aria-label="Send reply"
+                          >
+                            <Send className="w-4 h-4" />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </article>
+              )
+            })}
+          </div>
+        )}
+
+        {/* Direct Email & Policy Fallback */}
+        <section className="p-4 rounded-2xl bg-[#F5EDE0] space-y-2">
+          <div className="flex items-center gap-2 text-[#182026] font-semibold text-[14px]">
+            <Mail className="w-4 h-4 text-[#0F6B73]" />
+            <span>Direct email support</span>
+          </div>
+          <p className="text-[13px] text-[#5A6570]">
+            Prefer email? Reach us anytime at{' '}
+            <a href="mailto:devwrightlabs@gmail.com" className="font-semibold text-[#0F6B73] underline">
+              devwrightlabs@gmail.com
             </a>
-            . Include your Pi username, the listing or order id, and what you expected to happen.
-            We aim to reply within 2 business days.
+            . Include your Pi username and order ID if applicable.
           </p>
+          <div className="flex flex-wrap gap-3 pt-1 text-[13px] font-semibold text-[#0F6B73]">
+            <Link href="/refund" className="hover:underline">Refund Policy</Link>
+            <Link href="/terms" className="hover:underline">Terms of Service</Link>
+            <Link href="/privacy" className="hover:underline">Privacy Policy</Link>
+          </div>
         </section>
+      </div>
 
-        <section className="space-y-2">
-          <h2 className="font-heading text-lg font-bold" style={{ color: 'var(--color-text)' }}>Before you write</h2>
-          <ul className="list-disc space-y-2 pl-5 text-sm leading-relaxed" style={{ color: 'var(--color-subtext)' }}>
-            <li>BazaarNet never asks for your Pi wallet passphrase.</li>
-            <li>Sign-in only works inside the Pi Browser.</li>
-            <li>Community showcase cards are samples. They cannot be purchased.</li>
-            <li>Refund rules are on the <Link href="/refund" className="font-semibold" style={{ color: 'var(--color-gold)' }}>refunds</Link> page.</li>
-          </ul>
-        </section>
-      </article>
-    </main>
+      <SuccessToast message={toast} visible={Boolean(toast)} />
+    </PhoneScreen>
   )
 }

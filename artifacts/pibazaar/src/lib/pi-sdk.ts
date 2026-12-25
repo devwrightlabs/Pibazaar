@@ -11,7 +11,7 @@ declare global {
 interface PiSDK {
   // Pi SDK 2.0 returns a Promise from init(); older builds returned void. Treat
   // it as a Promise and await it fully before any authenticate()/payment call.
-  init: (config: { version: string; sandbox?: boolean }) => Promise<void> | void
+  init: (config: { version: '2.0' }) => Promise<void> | void
   authenticate: (scopes: string[], onIncompletePaymentFound: (payment: PiPayment) => void) => Promise<PiAuthResult>
   createPayment: (paymentData: PiPaymentData, callbacks: PiPaymentCallbacks) => void
   openShareDialog: (title: string, message: string) => void
@@ -65,7 +65,6 @@ interface PiPaymentCallbacks {
 
 let piSdkInitialised = false
 let piInitPromise: Promise<boolean> | null = null
-let resolvedSandboxMode: boolean | null = null
 
 function getPiSdk(): PiSDK | null {
   if (!(typeof window !== 'undefined' && window.Pi)) {
@@ -117,9 +116,34 @@ export function describePiSdkUnavailable(): string {
   )
 }
 
-/** The `sandbox` value the SDK was last initialised with (null before init). */
-export function getResolvedSandboxMode(): boolean | null {
-  return resolvedSandboxMode
+/**
+ * Plain-English message shown when Pi sign-in cannot work in the current browser.
+ */
+export const PI_BROWSER_REQUIRED_MESSAGE =
+  'Pi sign-in requires the Pi Browser. Please open BazaarNet inside the Pi Browser app, then tap "Login with Pi" again.'
+
+/**
+ * True when Pi sign-in can work here: inside the Pi Browser (its user agent
+ * contains "PiBrowser") or inside the Pi Sandbox (embedded by sandbox.minepi.com).
+ * The Pi SDK script also loads in ordinary browsers and defines window.Pi, but
+ * Pi.authenticate() never resolves there, which left the login button stuck on
+ * "Connecting…".
+ */
+export function isPiBrowserEnvironment(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false
+  if (/PiBrowser/i.test(navigator.userAgent ?? '')) return true
+  return isEmbeddedByPiSandbox()
+}
+
+/** Reject if the promise does not settle within ms milliseconds. */
+export function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(message)), ms)
+    promise.then(
+      (v) => { clearTimeout(timer); resolve(v) },
+      (e) => { clearTimeout(timer); reject(e) },
+    )
+  })
 }
 
 // ─── Visual debugging ─────────────────────────────────────────────────────────
@@ -162,21 +186,14 @@ export function piDebugAlert(message: string): void {
 }
 
 /**
- * Decide whether to start the Pi SDK in sandbox (test) mode.
- *
- * The Pi Sandbox (https://sandbox.minepi.com) embeds the app in an iframe and
- * REQUIRES `Pi.init({ sandbox: true })` — otherwise its handshake never
- * completes and the sandbox sits forever on its "Translation loading…" screen.
- * The real Pi Browser (production) requires `sandbox: false`.
- *
- * Resolution order:
- *  1. Explicit build-time override `VITE_PI_SANDBOX` ("true" / "false").
- *  2. Auto-detect: if the app is embedded by a `sandbox.minepi.com` host
- *     (via iframe ancestor origins or the document referrer), use sandbox mode.
- *  3. Default to production mode (`false`).
+ * Detect whether the app is embedded by the Pi Sandbox (https://sandbox.minepi.com)
+ * iframe. Used ONLY to decide whether Pi sign-in can work in this environment
+ * (see isPiBrowserEnvironment). Per the Pi App Studio spec, Pi.init is always
+ * called as `Pi.init({ version: '2.0' })` with no environment flag — the SDK
+ * auto-detects its mode.
  */
 /** True only when `value` is a URL whose host is exactly the Pi Sandbox. */
-function isPiSandboxUrl(value: string): boolean {
+function isPiSandboxHostUrl(value: string): boolean {
   try {
     return new URL(value).hostname === 'sandbox.minepi.com'
   } catch {
@@ -184,11 +201,7 @@ function isPiSandboxUrl(value: string): boolean {
   }
 }
 
-function resolvePiSandboxMode(): boolean {
-  const override = import.meta.env.VITE_PI_SANDBOX
-  if (override === 'true') return true
-  if (override === 'false') return false
-
+function isEmbeddedByPiSandbox(): boolean {
   if (typeof window === 'undefined') return false
 
   try {
@@ -196,7 +209,7 @@ function resolvePiSandboxMode(): boolean {
       .ancestorOrigins
     if (ancestors) {
       for (let i = 0; i < ancestors.length; i++) {
-        if (isPiSandboxUrl(ancestors[i])) return true
+        if (isPiSandboxHostUrl(ancestors[i])) return true
       }
     }
   } catch {
@@ -204,7 +217,7 @@ function resolvePiSandboxMode(): boolean {
   }
 
   try {
-    if (typeof document !== 'undefined' && isPiSandboxUrl(document.referrer)) {
+    if (typeof document !== 'undefined' && isPiSandboxHostUrl(document.referrer)) {
       return true
     }
   } catch {
@@ -218,7 +231,7 @@ function resolvePiSandboxMode(): boolean {
  * Initialise the Pi SDK.
  *
  * Call this once on app startup (e.g. in a top-level layout or provider).
- * The `sandbox` flag controls whether the SDK operates in test mode.
+ * Always initialises with exactly `{ version: '2.0' }` (mode auto-detected).
  * The Pi SDK script (`https://sdk.minepi.com/pi-sdk.js`) must already be
  * loaded via a `<script>` tag before calling this function.
  *
@@ -235,15 +248,12 @@ export async function initPiSdk(): Promise<boolean> {
     return false
   }
 
-  // PiNet: initialise with version only. Passing `sandbox` is not allowed.
-  resolvedSandboxMode = null
-
   piInitPromise = (async () => {
     try {
       // Pi.init() returns a Promise in SDK 2.0 — await it fully before auth.
       await pi.init({ version: '2.0' })
       piSdkInitialised = true
-      console.info('[pi-sdk] Initialized successfully')
+      console.info('[pi-sdk] Initialized successfully (version: 2.0, auto-detected mode)')
       return true
     } catch (error) {
       console.error('[pi-sdk] Initialization failed:', error)
@@ -266,7 +276,7 @@ export async function authenticateWithPi(): Promise<PiAuthResult | null> {
       return null
     }
 
-    const scopes = ['username']
+    const scopes = ['username', 'payments', 'wallet_address']
 
     // Handle any payment that was started but not finished (e.g. app crashed
     // mid-flow). We relay it to the backend which approves + completes it so
@@ -319,7 +329,7 @@ export function createPiPayment(
 export const LISTING_FEE_PI = 0.5
 
 /**
- * Collect the 0.5π listing fee from the seller before publishing a listing.
+ * Collect the 0.5 Pi listing fee from the seller before publishing a listing.
  *
  * Returns a Promise that resolves when the listing has been activated on the
  * server (after onReadyForServerCompletion), or rejects with an error message
@@ -471,10 +481,10 @@ export async function fetchPiPrice(): Promise<number | null> {
   try {
     const response = await fetch('/api/pi-price')
     if (!response.ok) throw new Error('Failed to fetch Pi price')
-    const data = await response.json() as { price?: number | null }
-    return typeof data.price === 'number' ? data.price : null
+    const data = await response.json() as { price?: number }
+    return data.price ?? null
   } catch (error) {
-    console.error('Failed to fetch Pi price:', error)
+    // Same-origin /api/pi-price is optional display data; stay quiet if unavailable.
     return null
   }
 }

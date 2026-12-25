@@ -5,7 +5,7 @@
  * Express backend (`/api/auth/*`). There is no manual username/password flow:
  * the sole entry point is "Login with Pi", which runs the Pi SDK inside the Pi
  * Browser, then exchanges the access token with the backend, which validates it
- * via POST to the Pi auth login endpoint (sessionToken, uid, username only) before issuing our
+ * via Pi App Studio POST /pi/auth/v1/login (no Pi API key) before issuing our
  * JWT. The JWT is the single source of truth, persisted via the API client's
  * token helpers. On mount we restore the session from GET /auth/me.
  */
@@ -25,8 +25,10 @@ import { useRealtimeSync } from '@/lib/api/hooks'
 import {
   initPiSdk,
   piDebugAlert,
-  getResolvedSandboxMode,
   describePiSdkUnavailable,
+  isPiBrowserEnvironment,
+  withTimeout,
+  PI_BROWSER_REQUIRED_MESSAGE,
 } from '@/lib/pi-sdk'
 import { useStore } from '@/store/useStore'
 import type { SelfUser } from '@/lib/api/types'
@@ -157,7 +159,7 @@ export default function PiAuthProvider({ children }: { children: React.ReactNode
   // saved JWT session), which runs on mount without any SDK call.
   //
   // Awaits Pi.init() fully, authenticates with the `username` scope, then
-  // exchanges the access token with the backend (validated via GET /v2/me before
+  // exchanges the access token with the backend (verified via App Studio /pi/auth/v1/login before
   // a session is issued). A single in-flight promise dedupes rapid double-taps.
   const piLoginInFlight = useRef<
     Promise<{ user: SelfUser; isNewUser: boolean } | null> | null
@@ -172,12 +174,20 @@ export default function PiAuthProvider({ children }: { children: React.ReactNode
         setAuthError(null)
         piDebugAlert('1/5 Login started')
 
+        // Outside the Pi Browser / Pi Sandbox, Pi.authenticate() never settles.
+        // Fail fast with a clear message instead of hanging on "Connecting…".
+        if (!isPiBrowserEnvironment()) {
+          piDebugAlert('Not running inside the Pi Browser — Pi login unavailable here')
+          setAuthError(PI_BROWSER_REQUIRED_MESSAGE)
+          return null
+        }
+
         // Initialise the Pi SDK when present, but do NOT gate login on init
         // reporting success — the reliable signal that we are inside the Pi
         // Browser is simply that `window.Pi` has been injected.
-        const ready = await initPiSdk()
+        const ready = await withTimeout(initPiSdk(), 8000, PI_BROWSER_REQUIRED_MESSAGE).catch(() => false)
         piDebugAlert(
-          `2/5 Pi.init ready=${ready}, sandbox=${getResolvedSandboxMode()}, ` +
+          `2/5 Pi.init ready=${ready}, ` +
             `window.Pi present=${!!(typeof window !== 'undefined' && window.Pi)}`,
         )
 
@@ -199,9 +209,12 @@ export default function PiAuthProvider({ children }: { children: React.ReactNode
         let piAuth: PiAuthResultLite
         try {
           piDebugAlert('3/5 Calling Pi.authenticate(["username"])…')
-          piAuth = (await window.Pi.authenticate(
-            ['username'],
-            onIncompletePaymentFound,
+          // Safety net: if the Pi dialog never answers (e.g. the SDK cannot
+          // reach its host), stop waiting and reset the button.
+          piAuth = (await withTimeout(
+            window.Pi.authenticate(['username'], onIncompletePaymentFound),
+            20000,
+            PI_BROWSER_REQUIRED_MESSAGE,
           )) as PiAuthResultLite
           piDebugAlert(`4/5 Pi.authenticate OK — user=${piAuth?.user?.username ?? '(none)'}`)
         } catch (err) {

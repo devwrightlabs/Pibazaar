@@ -43,7 +43,7 @@ export default class ErrorBoundary extends React.Component<Props, State> {
           <button
             onClick={() => this.setState({ hasError: false, error: null })}
             className="px-4 py-2 rounded-lg font-medium text-sm"
-            style={{ backgroundColor: 'var(--color-gold)', color: '#000' }}
+            style={{ backgroundColor: 'var(--color-gold)', color: '#FFFFFF' }}
           >
             Try Again
           </button>

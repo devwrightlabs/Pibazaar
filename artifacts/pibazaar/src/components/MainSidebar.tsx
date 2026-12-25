@@ -241,7 +241,6 @@ export default function MainSidebar({ open, onClose }: MainSidebarProps) {
                 border: '1px solid rgba(240, 192, 64, 0.25)',
               }}
             >
-              <span>π</span>
               <span>1 Pi = ${piPriceUsd.toFixed(2)}</span>
             </div>
           )}
@@ -302,7 +301,7 @@ export default function MainSidebar({ open, onClose }: MainSidebarProps) {
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <span className="font-bold text-xl text-black">{initials}</span>
+                      <span className="font-bold text-xl text-white">{initials}</span>
                     )}
                   </div>
                   <div className="flex flex-col min-w-0">

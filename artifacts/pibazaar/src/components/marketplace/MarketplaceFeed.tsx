@@ -9,6 +9,8 @@ import GridFeed from './GridFeed'
 import ListFeed from './ListFeed'
 import SwipeFeed from './SwipeFeed'
 import PullToRefresh from './PullToRefresh'
+import ProductCardSkeleton from './ProductCardSkeleton'
+import { FeedEmptyState, FeedErrorState } from './FeedStates'
 
 const SKELETON_COUNT = 6
 
@@ -52,73 +54,33 @@ function FeedContent({ initialListings = [] }: MarketplaceFeedProps) {
 
         {/* Category navigation */}
         {viewMode !== 'swipe' && (
-          <div className="mt-3 mb-4 pl-4">
+          <div className="px-4 mt-3 mb-4">
             <CategoryNav activeCategory={activeCategory} onSelect={setCategory} />
           </div>
         )}
 
-        {/* Initial loading state */}
+        {/* Initial loading state — layout-matching shimmer skeletons */}
         {loading && listings.length === 0 && (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 px-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 px-4" aria-busy="true" aria-label="Loading listings">
             {Array.from({ length: SKELETON_COUNT }).map((_, i) => (
-              <div
-                key={i}
-                className="rounded-2xl overflow-hidden"
-                style={{ backgroundColor: 'var(--color-card-bg)', border: '1px solid var(--color-border)' }}
-              >
-                <div className="skeleton-shimmer w-full aspect-square" />
-                <div className="p-3 space-y-2">
-                  <div className="skeleton-shimmer h-3 rounded w-4/5" />
-                  <div className="skeleton-shimmer h-3 rounded w-3/5" />
-                  <div className="skeleton-shimmer h-4 rounded w-2/5" />
-                </div>
-                <div className="flex gap-2 px-3 pb-3">
-                  <div className="skeleton-shimmer h-8 rounded-lg flex-1" />
-                  <div className="skeleton-shimmer h-8 rounded-lg flex-1" />
-                </div>
-              </div>
+              <ProductCardSkeleton key={i} />
             ))}
           </div>
         )}
 
         {/* Error state */}
-        {error && listings.length === 0 && (
-          <div className="mx-4 flex flex-col items-center justify-center rounded-2xl px-4 py-16 text-center" style={{ backgroundColor: 'var(--color-card-bg)' }}>
-            <p className="mb-2 font-semibold" style={{ color: 'var(--color-text)' }}>
-              Listings did not load
-            </p>
-            <p className="mb-4 text-sm" style={{ color: 'var(--color-subtext)' }}>
-              The marketplace is still here. Try again in a moment.
-            </p>
-            <button
-              onClick={retry}
-              className="rounded-full px-6 py-3 text-sm font-semibold"
-              style={{ backgroundColor: 'var(--color-gold)', color: '#FFF8F2' }}
-            >
-              Try again
-            </button>
-          </div>
-        )}
+        {error && listings.length === 0 && <FeedErrorState message={error} onRetry={retry} />}
 
         {/* Empty state */}
         {!loading && !error && listings.length === 0 && (
-          <div className="mx-4 flex flex-col items-center justify-center rounded-2xl px-4 py-16 text-center" style={{ backgroundColor: 'var(--color-card-bg)' }}>
-            <p className="mb-2 font-semibold" style={{ color: 'var(--color-text)' }}>
-              {searchQuery ? 'No results found' : 'Be the first to list in your area'}
-            </p>
-            <p className="mb-4 text-sm" style={{ color: 'var(--color-subtext)' }}>
-              {searchQuery
-                ? `No listings match "${searchQuery}". Try different keywords.`
-                : 'Neighbors have not posted here yet. A photo and a Pi price is enough to start.'}
-            </p>
-            <a
-              href="/create"
-              className="rounded-full px-6 py-3 text-sm font-semibold"
-              style={{ backgroundColor: 'var(--color-gold)', color: '#FFF8F2' }}
-            >
-              List an item
-            </a>
-          </div>
+          <FeedEmptyState
+            filtered={Boolean(searchQuery) || activeCategory !== 'All'}
+            query={searchQuery || undefined}
+            onClear={() => {
+              setQ('')
+              setCategory('All')
+            }}
+          />
         )}
 
         {/* Feed — routed by viewMode */}

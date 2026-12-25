@@ -20,6 +20,7 @@ import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from '@/components/u
 import StarRating from '@/components/ui/StarRating'
 import { ApiError } from '@/lib/api/client'
 import type { Listing } from '@/lib/api/types'
+import { formatPi } from '@/lib/formatPi'
 
 function StatusBadge({ label }: { label: string }) {
   return (
@@ -44,7 +45,7 @@ function ListingTile({ listing }: { listing: Listing }) {
         {image ? (
           <img src={image} alt={listing.title} className="w-full h-full object-cover" loading="lazy" />
         ) : (
-          <div className="w-full h-full flex items-center justify-center text-muted-foreground text-2xl">π</div>
+          <div className="w-full h-full flex items-center justify-center text-muted-foreground text-2xl">Pi</div>
         )}
         {listing.status !== 'active' && (
           <span className="absolute top-2 left-2 text-[10px] font-bold px-2 py-0.5 rounded-full bg-background/80 text-muted-foreground uppercase">
@@ -56,7 +57,7 @@ function ListingTile({ listing }: { listing: Listing }) {
         <h3 className="text-sm font-semibold leading-tight line-clamp-2 font-heading text-foreground">
           {listing.title}
         </h3>
-        <p className="text-base font-bold text-primary">{listing.priceInPi.toFixed(2)} π</p>
+        <p className="text-base font-bold text-primary">{formatPi(listing.priceInPi)} Pi</p>
       </div>
     </Link>
   )
@@ -109,7 +110,7 @@ export default function ProfilePage() {
           <h1 className="text-2xl font-bold mb-6 font-heading text-foreground">Profile</h1>
           <Empty className="border border-border">
             <EmptyHeader>
-              <div className="text-5xl text-primary mb-2" aria-hidden="true">π</div>
+              <div className="text-5xl text-primary mb-2" aria-hidden="true">Pi</div>
               <EmptyTitle>Sign in to view your profile</EmptyTitle>
               <EmptyDescription>
                 Log in or create an account to manage your listings, reviews, and Pi identity.
@@ -245,7 +246,7 @@ export default function ProfilePage() {
                   </Button>
                   {!user.piUid && (
                     <Button size="sm" onClick={() => void handleLinkPi()} loading={linking} disabled={linking} className="gap-1.5">
-                      <span aria-hidden="true">π</span> Link Pi account
+                      Link Pi account
                     </Button>
                   )}
                 </div>

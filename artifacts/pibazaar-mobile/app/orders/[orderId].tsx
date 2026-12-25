@@ -470,10 +470,10 @@ export default function OrderDetailScreen() {
           <Text style={[styles.sectionLabel, { color: colors.mutedForeground }]}>
             Payment
           </Text>
-          <Row label="Item price" value={`π ${itemPrice.toFixed(2)}`} colors={colors} />
+          <Row label="Item price" value={`Pi ${itemPrice.toFixed(2)}`} colors={colors} />
           <Row
             label="Platform fee"
-            value={`π ${escrow.platformFeePi.toFixed(2)}`}
+            value={`Pi ${escrow.platformFeePi.toFixed(2)}`}
             colors={colors}
             muted
           />
@@ -481,7 +481,7 @@ export default function OrderDetailScreen() {
           <View style={styles.breakdownRow}>
             <Text style={[styles.totalKey, { color: colors.text }]}>Total</Text>
             <Text style={[styles.totalVal, { color: colors.gold }]}>
-              π {escrow.amountPi.toFixed(2)}
+              Pi {escrow.amountPi.toFixed(2)}
             </Text>
           </View>
         </View>
@@ -620,7 +620,7 @@ export default function OrderDetailScreen() {
                   <Text
                     style={[styles.milestoneMeta, { color: colors.mutedForeground }]}
                   >
-                    π {m.amountPi.toFixed(2)} · {m.status}
+                    Pi {m.amountPi.toFixed(2)} · {m.status}
                   </Text>
                 </View>
                 {isBuyer && m.status === "pending" && (
@@ -658,7 +658,7 @@ export default function OrderDetailScreen() {
               Complete payment
             </Text>
             <Text style={[styles.helpText, { color: colors.mutedForeground }]}>
-              Pay π {escrow.amountPi.toFixed(2)} to fund this order. Your Pi is
+              Pay Pi {escrow.amountPi.toFixed(2)} to fund this order. Your Pi is
               held in escrow and only released to the seller once you confirm
               receipt.
             </Text>
@@ -677,7 +677,7 @@ export default function OrderDetailScreen() {
               </View>
             ) : (
               <ActionButton
-                label={`Pay π ${escrow.amountPi.toFixed(2)} with Pi`}
+                label={`Pay Pi ${escrow.amountPi.toFixed(2)} with Pi`}
                 icon="credit-card"
                 onPress={onPayWithPi}
                 disabled={anyPending}

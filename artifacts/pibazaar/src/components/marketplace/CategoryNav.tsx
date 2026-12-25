@@ -1,56 +1,62 @@
-
+import { motion } from 'framer-motion'
+import {
+  LayoutGrid,
+  Package,
+  Download,
+  Briefcase,
+  Smartphone,
+  Shirt,
+  Sofa,
+  Car,
+  Dumbbell,
+  BookOpen,
+  Shapes,
+} from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
+import { MARKETPLACE_CATEGORIES } from '@/lib/categories'
 
 interface CategoryNavProps {
   activeCategory: string
   onSelect: (category: string) => void
 }
 
-const CATEGORIES: { value: string; label: string }[] = [
-  { value: 'All', label: 'All' },
-  { value: 'Physical Goods', label: 'Goods' },
-  { value: 'Digital Assets', label: 'Digital' },
-  { value: 'Professional Services', label: 'Services' },
-  { value: 'Electronics', label: 'Electronics' },
-  { value: 'Fashion', label: 'Fashion' },
-  { value: 'Home', label: 'Home' },
-  { value: 'Vehicles', label: 'Vehicles' },
-  { value: 'Sports', label: 'Sports' },
-  { value: 'Books', label: 'Books' },
-  { value: 'Other', label: 'Other' },
-]
+const ICONS: Record<string, LucideIcon> = {
+  All: LayoutGrid,
+  'Physical Goods': Package,
+  'Digital Assets': Download,
+  'Professional Services': Briefcase,
+  Electronics: Smartphone,
+  Fashion: Shirt,
+  Home: Sofa,
+  Vehicles: Car,
+  Sports: Dumbbell,
+  Books: BookOpen,
+  Other: Shapes,
+}
 
 export default function CategoryNav({ activeCategory, onSelect }: CategoryNavProps) {
   return (
-    <div
-      className="scrollbar-hide"
-      style={{
-        width: '100%',
-        maxWidth: '100%',
-        overflowX: 'auto',
-        paddingRight: 16,
-      }}
-    >
-      <div style={{ display: 'flex', gap: 8, width: 'max-content', paddingBottom: 4 }}>
-        {CATEGORIES.map((category) => {
-          const isActive = category.value === activeCategory
+    <div className="overflow-x-auto scrollbar-hide -mx-4 px-4 pb-fade-edge" role="tablist" aria-label="Categories">
+      <div className="flex gap-2 pb-1 pr-6" style={{ minWidth: 'max-content' }}>
+        {MARKETPLACE_CATEGORIES.map((category, i) => {
+          const isActive = category === activeCategory
+          const Icon = ICONS[category] ?? Shapes
           return (
-            <button
-              key={category.value}
-              onClick={() => onSelect(category.value)}
-              style={{
-                flexShrink: 0,
-                whiteSpace: 'nowrap',
-                padding: '8px 16px',
-                borderRadius: 999,
-                fontSize: 14,
-                fontWeight: 600,
-                backgroundColor: isActive ? 'var(--color-gold)' : 'var(--color-card-bg)',
-                color: isActive ? '#FFF8F2' : 'var(--color-text)',
-                border: isActive ? 'none' : '1px solid var(--color-border-token)',
-              }}
+            <motion.button
+              key={category}
+              role="tab"
+              aria-selected={isActive}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.25, delay: Math.min(i, 8) * 0.03 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => onSelect(category)}
+              className="pb-chip"
+              data-active={isActive ? 'true' : 'false'}
             >
-              {category.label}
-            </button>
+              <Icon className="w-3.5 h-3.5" strokeWidth={2.2} />
+              {category}
+            </motion.button>
           )
         })}
       </div>

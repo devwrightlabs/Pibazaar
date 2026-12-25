@@ -1,6 +1,7 @@
 
 
 import { useEffect, useState } from 'react'
+import { formatPi } from '@/lib/formatPi'
 
 interface PaymentBreakdownProps {
   amountPi: number
@@ -38,7 +39,7 @@ export default function PaymentBreakdown({ amountPi }: PaymentBreakdownProps) {
         <div className="flex justify-between items-center">
           <span style={{ color: 'var(--color-subtext)' }}>Item price</span>
           <div className="text-right">
-            <span style={{ color: 'var(--color-text)' }}>{amountPi} π</span>
+            <span style={{ color: 'var(--color-text)' }}>{formatPi(amountPi)} Pi</span>
             {usdPrice !== null && (
               <span className="ml-2 text-xs" style={{ color: 'var(--color-subtext)' }}>{toUsd(amountPi)}</span>
             )}
@@ -47,7 +48,7 @@ export default function PaymentBreakdown({ amountPi }: PaymentBreakdownProps) {
         <div className="flex justify-between items-center">
           <span style={{ color: 'var(--color-subtext)' }}>Escrow fee (2.5%)</span>
           <div className="text-right">
-            <span style={{ color: 'var(--color-subtext)' }}>{fee} π</span>
+            <span style={{ color: 'var(--color-subtext)' }}>{formatPi(fee)} Pi</span>
             {usdPrice !== null && (
               <span className="ml-2 text-xs" style={{ color: 'var(--color-subtext)' }}>{toUsd(fee)}</span>
             )}
@@ -57,7 +58,7 @@ export default function PaymentBreakdown({ amountPi }: PaymentBreakdownProps) {
           <div className="flex justify-between items-center">
             <span className="font-semibold" style={{ color: 'var(--color-text)' }}>Total</span>
             <div className="text-right">
-              <span className="font-bold" style={{ color: 'var(--color-gold)' }}>{total} π</span>
+              <span className="font-bold" style={{ color: 'var(--color-gold)' }}>{formatPi(total)} Pi</span>
               {usdPrice !== null && (
                 <span className="ml-2 text-xs" style={{ color: 'var(--color-subtext)' }}>{toUsd(total)}</span>
               )}

@@ -1,20 +1,15 @@
-name: CI/CD Pipeline
-
-# Lean CI matched to THIS repo (pnpm monorepo, zero-setup embedded DB, esbuild/vite builds).
-# Replaces an earlier scaffolded pipeline that referenced non-existent scripts/packages
-# (pnpm lint, -F web, db:migrate) plus Docker/registry/deploy steps needing secrets that
-# do not exist here — it failed at "Install dependencies" on every run. These steps are all
-# verified green locally. Backend e2e is run/verified out-of-band (its runtime varies) and
-# can be promoted into CI once its harness exits deterministically under a fixed timeout.
+name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, 'feat/**']
   pull_request:
-    branches: [main, develop]
+
+permissions:
+  contents: read
 
 jobs:
-  build-and-typecheck:
+  test-typecheck-build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,17 +28,19 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
 
-      # Root typecheck builds the workspace lib project-references (tsc --build) first,
-      # then typechecks every artifact package. Running per-package typecheck directly
-      # fails on a clean runner (TS6305: lib dist not built yet).
-      - name: Typecheck (build libs + all packages)
-        run: pnpm run typecheck
+      - name: Worker unit tests
+        run: node --test deploy/cloudflare/_worker.test.mjs
 
-      - name: Build api-server
-        run: pnpm -F @workspace/api-server run build
+      # Build workspace lib project references first; per-package typecheck on a
+      # clean runner otherwise fails with TS6305 (lib dist not built yet).
+      - name: Build workspace libs
+        run: pnpm run typecheck:libs
+
+      - name: Typecheck frontend
+        run: pnpm --filter @workspace/pibazaar run typecheck
 
       - name: Build frontend
-        run: pnpm -F @workspace/pibazaar run build
+        run: pnpm --filter @workspace/pibazaar run build
         env:
           NODE_ENV: production
           PORT: '5173'

@@ -1,3 +1,4 @@
+import { ErrorStateCard } from '@/components/mobile/PhonePrimitives'
 import { useState } from 'react'
 import { Link, useLocation } from 'wouter'
 import { useAuth } from '@/components/providers/PiAuthProvider'
@@ -12,7 +13,7 @@ type Tab = 'purchases' | 'sales'
 const STATUS_META: Record<EscrowStatus, { label: string; color: string }> = {
   pending: { label: 'Pending', color: 'var(--color-gold)' },
   funded: { label: 'Funded', color: '#3B82F6' },
-  shipped: { label: 'Shipped', color: '#8B5CF6' },
+  shipped: { label: 'Shipped', color: '#C8643B' },
   delivered: { label: 'Delivered', color: '#14B8A6' },
   released: { label: 'Released', color: 'var(--color-success)' },
   completed: { label: 'Completed', color: 'var(--color-success)' },
@@ -40,7 +41,7 @@ function EscrowRow({ escrow }: { escrow: Escrow }) {
             Order #{escrow.id.slice(0, 8)}
           </p>
           <p className="text-sm font-bold mt-0.5" style={{ color: 'var(--color-gold)' }}>
-            {escrow.amountPi.toFixed(2)} π
+            {formatPi(escrow.amountPi)} Pi
           </p>
           <div className="flex items-center justify-between mt-2">
             <span
@@ -59,6 +60,10 @@ function EscrowRow({ escrow }: { escrow: Escrow }) {
   )
 }
 
+import SignInGate from '@/components/mobile/SignInGate'
+import { SkeletonList } from '@/components/mobile/PhonePrimitives'
+import { formatPi } from '@/lib/formatPi'
+
 export default function OrdersPage() {
   const { isAuthenticated } = useAuth()
   const [, navigate] = useLocation()
@@ -71,8 +76,9 @@ export default function OrdersPage() {
 
   return (
     <main className="min-h-screen pb-24" style={{ backgroundColor: 'var(--color-bg)' }}>
-      <div className="px-4 pt-6 max-w-lg mx-auto">
-        <h1 className="text-2xl font-bold mb-4" style={{ color: 'var(--color-text)' }}>
+      <div className="px-4 pt-4 max-w-lg mx-auto">
+        <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#C8643B]">Escrow activity</p>
+        <h1 className="text-[26px] leading-[32px] font-bold font-heading tracking-tight mb-4 text-[#182026]">
           Orders
         </h1>
 
@@ -82,11 +88,9 @@ export default function OrdersPage() {
             <button
               key={t}
               onClick={() => setTab(t)}
-              className="px-5 py-2 rounded-full text-sm font-medium capitalize transition-colors"
-              style={{
-                backgroundColor: tab === t ? 'var(--color-gold)' : 'var(--color-card-bg)',
-                color: tab === t ? '#000' : 'var(--color-text)',
-              }}
+              aria-pressed={tab === t}
+              className="pb-chip !h-10 px-5 capitalize"
+              data-active={tab === t ? 'true' : 'false'}
             >
               {t}
             </button>
@@ -94,34 +98,19 @@ export default function OrdersPage() {
         </div>
 
         {!isAuthenticated ? (
-          <Empty>
-            <EmptyHeader>
-              <EmptyMedia>🔒</EmptyMedia>
-              <EmptyTitle>Sign in required</EmptyTitle>
-              <EmptyDescription>Log in to view your orders.</EmptyDescription>
-            </EmptyHeader>
-            <Button variant="default" onClick={() => navigate('/login')}>
-              Log In
-            </Button>
-          </Empty>
+          <SignInGate
+            title="Sign in to see your orders"
+            description="Track escrow-protected purchases and sales, shipping, and delivery confirmations."
+          />
         ) : active.isLoading ? (
-          <div className="space-y-3">
-            {Array.from({ length: 4 }).map((_, i) => (
-              <Skeleton key={i} className="h-20" />
-            ))}
-          </div>
+          <SkeletonList rows={4} />
         ) : active.isError ? (
-          <Empty>
-            <EmptyHeader>
-              <EmptyMedia>⚠️</EmptyMedia>
-              <EmptyTitle>Something went wrong</EmptyTitle>
-              <EmptyDescription>We couldn’t load your orders.</EmptyDescription>
-            </EmptyHeader>
-            <Button variant="outline" onClick={() => active.refetch()}>
-              Try Again
-            </Button>
-          </Empty>
-        ) : escrows.length === 0 ? (
+          <ErrorStateCard
+            title="Couldn't load your orders"
+            description="We couldn't reach the marketplace. Your orders and escrow funds are safe."
+            onRetry={() => void active.refetch()}
+          />
+                ) : escrows.length === 0 ? (
           <Empty>
             <EmptyHeader>
               <EmptyMedia>📦</EmptyMedia>

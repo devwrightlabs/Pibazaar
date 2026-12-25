@@ -73,9 +73,7 @@ export function useMarketplace(_initialListings: RecommendedListing[] = []) {
     loading: isLoading,
     loadingMore: isFetching && !isLoading,
     error: isError
-      ? error instanceof Error
-        ? error.message
-        : 'Failed to load listings'
+      ? 'Unable to load listings right now — the marketplace API is temporarily unavailable.'
       : null,
     hasMore,
     activeCategory,

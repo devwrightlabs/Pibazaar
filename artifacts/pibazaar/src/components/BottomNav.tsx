@@ -1,91 +1,107 @@
 import { Link, useLocation } from 'wouter'
+import { motion } from 'framer-motion'
+import { House, Search, Plus, ReceiptText, LayoutDashboard } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 
-function HomeIcon({ active }: { active: boolean }) {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={active ? 'var(--color-gold)' : 'var(--color-subtext)'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5z" />
-      <path d="M9 21V12h6v9" />
-    </svg>
-  )
+interface NavItem {
+  href: string
+  label: string
+  Icon: LucideIcon
 }
 
-function BrowseIcon({ active }: { active: boolean }) {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={active ? 'var(--color-gold)' : 'var(--color-subtext)'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="11" cy="11" r="7" />
-      <path d="M20 20l-3.5-3.5" />
-    </svg>
-  )
-}
+const LEFT_ITEMS: NavItem[] = [
+  { href: '/', label: 'Home', Icon: House },
+  { href: '/browse', label: 'Search', Icon: Search },
+]
 
-function SellIcon({ active }: { active: boolean }) {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={active ? 'var(--color-gold)' : 'var(--color-subtext)'} strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 8v8M8 12h8" />
-    </svg>
-  )
-}
-
-function SavedIcon({ active }: { active: boolean }) {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill={active ? 'var(--color-gold)' : 'none'} stroke={active ? 'var(--color-gold)' : 'var(--color-subtext)'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M12 21s-7-4.4-7-10a4 4 0 0 1 7-2 4 4 0 0 1 7 2c0 5.6-7 10-7 10z" />
-    </svg>
-  )
-}
-
-function ProfileIcon({ active }: { active: boolean }) {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={active ? 'var(--color-gold)' : 'var(--color-subtext)'} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="12" cy="8" r="3.5" />
-      <path d="M5 19.5c1.6-3 4-4.5 7-4.5s5.4 1.5 7 4.5" />
-    </svg>
-  )
-}
-
-const ITEMS = [
-  { href: '/', label: 'Home', Icon: HomeIcon },
-  { href: '/browse', label: 'Browse', Icon: BrowseIcon },
-  { href: '/create', label: 'Sell', Icon: SellIcon },
-  { href: '/saved', label: 'Saved', Icon: SavedIcon },
-  { href: '/profile', label: 'Profile', Icon: ProfileIcon },
-] as const
+const RIGHT_ITEMS: NavItem[] = [
+  { href: '/orders', label: 'Orders', Icon: ReceiptText },
+  { href: '/dashboard', label: 'Dash', Icon: LayoutDashboard },
+]
 
 export default function BottomNav() {
   const pathname = useLocation()[0]
 
+  const renderItem = (item: NavItem) => {
+    const isActive = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href)
+    const Icon = item.Icon
+    return (
+      <Link
+        key={item.href}
+        href={item.href}
+        aria-current={isActive ? 'page' : undefined}
+        className="relative flex flex-1 basis-0 min-w-0 flex-col items-center justify-center gap-1 min-h-[48px] pt-1.5 pb-1"
+      >
+        <motion.span
+          whileTap={{ scale: 0.88 }}
+          className="relative flex items-center justify-center h-8 w-12 rounded-full transition-colors"
+          style={{ backgroundColor: isActive ? 'rgba(15, 107, 115, 0.10)' : 'transparent' }}
+        >
+          <Icon
+            className="w-[22px] h-[22px]"
+            strokeWidth={isActive ? 2.4 : 1.9}
+            color={isActive ? '#0F6B73' : '#6B7680'}
+          />
+        </motion.span>
+        <span
+          className="max-w-full truncate whitespace-nowrap text-[11px] leading-[14px] tracking-tight"
+          style={{ color: isActive ? '#0F6B73' : '#6B7680', fontWeight: isActive ? 700 : 600 }}
+        >
+          {item.label}
+        </span>
+      </Link>
+    )
+  }
+
+  const sellActive = pathname.startsWith('/create')
+
   return (
     <nav
       aria-label="Primary"
-      className="fixed bottom-0 left-0 right-0 z-40 border-t"
-      style={{
-        backgroundColor: 'var(--color-card-bg)',
-        borderColor: 'var(--color-border-token)',
-        paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-        boxShadow: '0 -8px 24px rgba(36, 28, 22, 0.06)',
-      }}
+      className="fixed bottom-0 left-0 right-0 z-40 pointer-events-none"
+      style={{ paddingBottom: 'max(8px, env(safe-area-inset-bottom))' }}
     >
-      <div className="mx-auto grid h-16 max-w-lg grid-cols-5">
-        {ITEMS.map((item) => {
-          const isActive = item.href === '/' ? pathname === '/' : pathname.startsWith(item.href)
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              className="flex min-h-11 flex-col items-center justify-center gap-1 px-1"
-              aria-current={isActive ? 'page' : undefined}
+      <div className="phone-shell pointer-events-auto">
+        <div
+          className="relative flex items-end justify-around rounded-[24px] border border-[#EADFCF] px-1 pt-1.5 pb-1.5"
+          style={{
+            backgroundColor: 'rgba(255,255,255,0.92)',
+            backdropFilter: 'saturate(180%) blur(18px)',
+            WebkitBackdropFilter: 'saturate(180%) blur(18px)',
+            boxShadow: '0 2px 6px rgba(24,32,38,0.05), 0 18px 40px -18px rgba(24,32,38,0.30)',
+          }}
+        >
+          {LEFT_ITEMS.map(renderItem)}
+
+          {/* Center Sell — elevated focal button */}
+          <Link
+            href="/create"
+            aria-label="Sell an item"
+            className="relative flex flex-1 basis-0 min-w-0 flex-col items-center justify-end gap-1 min-h-[48px] pb-1"
+          >
+            <motion.span
+              whileTap={{ scale: 0.9 }}
+              className="absolute -top-[26px] flex items-center justify-center w-[56px] h-[56px] rounded-full border-[4px]"
+              style={{
+                borderColor: '#FBF7F1',
+                background: sellActive
+                  ? 'linear-gradient(160deg, #C8643B 0%, #B3542E 100%)'
+                  : 'linear-gradient(160deg, #17808A 0%, #0F6B73 55%, #0B555C 100%)',
+                boxShadow: '0 10px 22px -8px rgba(15, 107, 115, 0.75), 0 1px 0 rgba(255,255,255,0.25) inset',
+              }}
             >
-              <item.Icon active={isActive} />
-              <span
-                className="text-[11px] font-semibold leading-none"
-                style={{ color: isActive ? 'var(--color-gold)' : 'var(--color-subtext)' }}
-              >
-                {item.label}
-              </span>
-            </Link>
-          )
-        })}
+              <Plus className="w-7 h-7 text-white" strokeWidth={2.6} />
+            </motion.span>
+            <span
+              className="max-w-full truncate whitespace-nowrap text-[11px] leading-[14px] font-bold tracking-tight"
+              style={{ color: sellActive ? '#C8643B' : '#0F6B73' }}
+            >
+              + Sell
+            </span>
+          </Link>
+
+          {RIGHT_ITEMS.map(renderItem)}
+        </div>
       </div>
     </nav>
   )

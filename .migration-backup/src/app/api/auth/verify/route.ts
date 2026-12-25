@@ -25,8 +25,8 @@
  *   SUPABASE_SERVICE_ROLE_KEY — Service role key
  *   SUPABASE_JWT_SECRET     — Supabase JWT signing secret
  *
- * Pi token verification is performed by sending the client-provided access token
- * as a Bearer token to `https://api.minepi.com/v2/me`.
+ * Pi token verification is performed by exchanging the client-provided access
+ * token server-side via Pi App Studio `POST /pi/auth/v1/login`.
  * The token originates from the client, but trust is established only after Pi's
  * server validates it and returns the authoritative user identity.
  */
@@ -70,12 +70,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'Missing or invalid accessToken' }, { status: 400 })
     }
 
-    // 2. Verify the token with the Pi Network Developer API (server-to-server).
-    //    The Pi API returns the user's verified uid and username.
-    const piResponse = await fetch('https://api.minepi.com/v2/me', {
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-      },
+    // 2. Exchange the Pi SDK accessToken server-side via Pi App Studio
+    //    (POST /pi/auth/v1/login). No Pi API key is needed, and any
+    //    browser-supplied uid/username is ignored.
+    const piResponse = await fetch('https://backend.appstudio-u7cm9zhmha0ruwv8.piappengine.com/pi/auth/v1/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ accessToken }),
     })
 
     if (!piResponse.ok) {
@@ -87,7 +88,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       )
     }
 
-    const piUser = await piResponse.json() as PiMeResponse
+    const piLogin = await piResponse.json() as { user?: PiMeResponse }
+    const piUser: PiMeResponse = { uid: piLogin?.user?.uid ?? '', username: piLogin?.user?.username ?? '' }
 
     if (!piUser.uid) {
       return NextResponse.json({ error: 'Invalid Pi API response: missing uid' }, { status: 502 })

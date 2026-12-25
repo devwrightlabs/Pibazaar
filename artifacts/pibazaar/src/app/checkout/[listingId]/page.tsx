@@ -1,366 +1,280 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useParams, useLocation } from 'wouter'
+import { ShieldCheck, Lock } from 'lucide-react'
+import { motion } from 'framer-motion'
+import { usePiUsdPrice, formatUsd } from '@/hooks/usePiUsdPrice'
+import { useListing, useCreateEscrow } from '@/lib/api/hooks'
+import { pegpayApi, type PegPayStatusResponse } from '@/lib/api/client'
 import { useAuth } from '@/components/providers/PiAuthProvider'
-import { useListing, useAddresses, useCreateAddress, useCreateEscrow } from '@/lib/api/hooks'
-import { useStore } from '@/store/useStore'
-import { Button } from '@/components/ui/button'
-import { Skeleton } from '@/components/ui/skeleton'
-import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyMedia } from '@/components/ui/empty'
-import PiPayButton from '@/components/PiPayButton'
-import type { Address, CreateAddressBody, Escrow } from '@/lib/api/types'
-import { ApiError } from '@/lib/api/client'
-
-const EMPTY_ADDRESS: CreateAddressBody = {
-  fullName: '',
-  streetAddress: '',
-  city: '',
-  stateProvince: '',
-  postalCode: '',
-  countryCode: '',
-  phoneNumber: '',
-  isDefault: false,
-}
-
-function inputStyle(): React.CSSProperties {
-  return {
-    backgroundColor: 'var(--color-secondary-bg)',
-    color: 'var(--color-text)',
-    border: '1px solid var(--color-border-token)',
-  }
-}
+import {
+  PhoneScreen,
+  EmptyStateCard,
+  SkeletonList,
+  ErrorStateCard,
+  SuccessToast,
+} from '@/components/mobile/PhonePrimitives'
+import { formatPi } from '@/lib/formatPi'
 
 export default function CheckoutPage() {
   const { listingId } = useParams<{ listingId: string }>()
-  const [, navigate] = useLocation()
-  const { isAuthenticated } = useAuth()
-  const { openModal } = useStore()
-
-  const listingQuery = useListing(listingId)
-  const addressesQuery = useAddresses()
-  const createAddress = useCreateAddress()
+  const [, setLocation] = useLocation()
+  const { user } = useAuth()
+  const { data, isLoading, error, refetch } = useListing(listingId)
   const createEscrow = useCreateEscrow()
+  const [submitError, setSubmitError] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
+  const [rail, setRail] = useState<'pi_wallet' | 'pipeg'>('pi_wallet')
+  const [pegpayStatus, setPegpayStatus] = useState<PegPayStatusResponse | null>(null)
+  const [pegpayPending, setPegpayPending] = useState(false)
+  const usdPerPi = usePiUsdPrice()
 
-  const [escrow, setEscrow] = useState<Escrow | null>(null)
-  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null)
-  const [showAddrForm, setShowAddrForm] = useState(false)
-  const [form, setForm] = useState<CreateAddressBody>(EMPTY_ADDRESS)
+  useEffect(() => {
+    let cancelled = false
+    pegpayApi
+      .getStatus()
+      .then((s) => { if (!cancelled) setPegpayStatus(s) })
+      .catch(() => { if (!cancelled) setPegpayStatus(null) })
+    return () => { cancelled = true }
+  }, [])
 
-  const listing = listingQuery.data?.listing
-  const isPhysical = listing?.productType === 'physical'
-  const addresses: Address[] = addressesQuery.data?.addresses ?? []
+  const listing = data?.listing
+  const seller = data?.seller
 
-  /* ── Loading ─────────────────────────────────────────────────────────── */
-  if (listingQuery.isLoading) {
+  if (isLoading) {
     return (
-      <main className="min-h-screen pb-24" style={{ backgroundColor: 'var(--color-bg)' }}>
-        <div className="px-4 pt-6 max-w-lg mx-auto space-y-5">
-          <Skeleton className="h-8 w-1/3" />
-          <Skeleton shape="card" />
-          <Skeleton className="h-24" />
-          <Skeleton className="h-12" />
+      <PhoneScreen title="Checkout" backHref="/marketplace">
+        <div className="space-y-4" aria-busy="true" aria-label="Loading checkout">
+          <div className="pb-card p-4 space-y-3">
+            <div className="flex items-center gap-3">
+              <div className="skeleton-shimmer w-16 h-16 rounded-2xl" />
+              <div className="flex-1 space-y-2">
+                <div className="skeleton-shimmer h-4 w-3/4 rounded-md" />
+                <div className="skeleton-shimmer h-3 w-1/2 rounded-md" />
+              </div>
+            </div>
+            <div className="skeleton-shimmer h-3 w-full rounded-md" />
+            <div className="skeleton-shimmer h-3 w-full rounded-md" />
+            <div className="skeleton-shimmer h-5 w-full rounded-md" />
+          </div>
+          <div className="skeleton-shimmer h-20 w-full rounded-[20px]" />
         </div>
-      </main>
+      </PhoneScreen>
     )
   }
 
-  if (listingQuery.isError || !listing) {
+  if (error) {
     return (
-      <main className="min-h-screen flex items-center justify-center px-6" style={{ backgroundColor: 'var(--color-bg)' }}>
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia>📦</EmptyMedia>
-            <EmptyTitle>Listing not found</EmptyTitle>
-            <EmptyDescription>This listing may have been removed or is no longer available.</EmptyDescription>
-          </EmptyHeader>
-          <Button variant="default" onClick={() => navigate('/browse')}>
-            Browse Listings
-          </Button>
-        </Empty>
-      </main>
+      <PhoneScreen title="Checkout" backHref="/marketplace">
+        <ErrorStateCard
+          title="Couldn't load checkout"
+          description="Check your connection. You haven't been charged."
+          onRetry={() => void refetch()}
+        />
+      </PhoneScreen>
     )
   }
 
-  if (!isAuthenticated) {
+  if (!listing) {
     return (
-      <main className="min-h-screen flex items-center justify-center px-6" style={{ backgroundColor: 'var(--color-bg)' }}>
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia>🔒</EmptyMedia>
-            <EmptyTitle>Sign in to continue</EmptyTitle>
-            <EmptyDescription>Log in to your account to complete this purchase.</EmptyDescription>
-          </EmptyHeader>
-          <Button variant="default" onClick={() => navigate('/login')}>
-            Log In
-          </Button>
-        </Empty>
-      </main>
+      <PhoneScreen title="Checkout" backHref="/marketplace">
+        <EmptyStateCard
+          icon={<ShieldCheck className="w-7 h-7" />}
+          title="Item unavailable"
+          description="This listing is no longer available for purchase."
+          ctaLabel="Browse marketplace"
+          ctaHref="/marketplace"
+        />
+      </PhoneScreen>
     )
   }
 
-  // The buyer pays the item price into escrow. The 2% platform fee is deducted
-  // from the seller's payout on release, so it is NOT added to the buyer's total.
-  const payAmount = escrow ? escrow.amountPi : listing.priceInPi
-  const sellerFeePi = escrow ? escrow.platformFeePi : Number((listing.priceInPi * 0.02).toFixed(6))
+  const sellerName = seller?.username || 'Pioneer'
+  const amountUnits = Math.round(listing.priceInPi * 10_000)
+  const feeUnits = Math.round((amountUnits * 2) / 100)
+  const priceText = `${formatPi(amountUnits / 10_000)} Pi`
+  const feeText = `${formatPi(feeUnits / 10_000)} Pi`
 
-  const handleSaveAddress = () => {
-    if (!form.fullName.trim() || !form.streetAddress.trim() || !form.city.trim() || !form.countryCode.trim()) {
-      openModal({
-        title: 'Missing Details',
-        message: 'Please fill in your name, street address, city, and country.',
-        variant: 'alert',
-      })
+  async function handlePegpaySettle() {
+    if (!listing) return
+    setPegpayPending(true)
+    try {
+      const started = await pegpayApi.initiate(listing.id)
+      if (started.payment.status === 'completed' && started.escrow) {
+        setToast('PegPay settlement confirmed')
+        window.setTimeout(() => setLocation('/orders/' + started.escrow!.id), 900)
+        return
+      }
+      if (started.mode === 'live') {
+        // Live PegPay settlement is completed by the Pi transaction; the order stays open.
+        setToast('PegPay order created')
+        window.setTimeout(() => setLocation('/orders/' + started.escrow!.id), 900)
+        return
+      }
+      const done = await pegpayApi.confirm(started.payment.paymentId)
+      setToast('PegPay settlement confirmed')
+      const orderId = done.escrow?.id ?? started.escrow?.id
+      window.setTimeout(() => setLocation(orderId ? '/orders/' + orderId : '/orders'), 900)
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Could not settle with PegPay. Try again.')
+    } finally {
+      setPegpayPending(false)
+    }
+  }
+
+  async function handleConfirmOrder() {
+    if (!listing) return
+    if (!user) {
+      setLocation('/login')
       return
     }
-    createAddress.mutate(
-      {
-        ...form,
-        stateProvince: form.stateProvince?.trim() || undefined,
-        postalCode: form.postalCode?.trim() || undefined,
-        phoneNumber: form.phoneNumber?.trim() || undefined,
-      },
-      {
-        onSuccess: ({ address }) => {
-          setSelectedAddressId(address.id)
-          setShowAddrForm(false)
-          setForm(EMPTY_ADDRESS)
-        },
-        onError: (err) =>
-          openModal({
-            title: 'Could Not Save Address',
-            message: err instanceof ApiError ? err.message : 'Please try again.',
-            variant: 'alert',
-          }),
-      },
-    )
-  }
-
-  const handlePrepareOrder = () => {
-    if (isPhysical && !selectedAddressId) {
-      openModal({
-        title: 'Shipping Address Required',
-        message: 'Please select or add a shipping address to continue.',
-        variant: 'alert',
-      })
+    setSubmitError(null)
+    if (rail === 'pipeg') {
+      await handlePegpaySettle()
       return
     }
-    createEscrow.mutate(
-      {
+    try {
+      const res = await createEscrow.mutateAsync({
         listingId: listing.id,
-        releaseType: isPhysical ? 'shipping' : 'digital',
-        ...(isPhysical && selectedAddressId ? { shippingAddressId: selectedAddressId } : {}),
-      },
-      {
-        onSuccess: ({ escrow: created }) => setEscrow(created),
-        onError: (err) =>
-          openModal({
-            title: 'Checkout Error',
-            message: err instanceof ApiError ? err.message : 'Could not prepare your order. Please try again.',
-            variant: 'alert',
-          }),
-      },
-    )
+        releaseType: listing.productType === 'digital' ? 'digital' : 'shipping',
+      })
+      setToast('Escrow order created')
+      window.setTimeout(() => setLocation(`/orders/${res.escrow.id}`), 900)
+    } catch (err) {
+      setSubmitError(err instanceof Error ? err.message : 'Could not start escrow payment. Try again.')
+    }
   }
 
   return (
-    <main className="min-h-screen pb-24" style={{ backgroundColor: 'var(--color-bg)' }}>
-      <div className="px-4 pt-6 max-w-lg mx-auto space-y-5">
-        {/* Header */}
-        <div className="flex items-center gap-3 mb-1">
-          <button onClick={() => window.history.back()} className="text-xl" style={{ color: 'var(--color-gold)' }} aria-label="Go back">
-            ←
+    <PhoneScreen
+      title={`Pay @${sellerName}`}
+      backHref={`/products/${listing.id}`}
+      bottomBar={
+        <div className="space-y-1">
+          <motion.button
+            whileTap={{ scale: 0.97 }}
+            type="button"
+            onClick={handleConfirmOrder}
+            disabled={createEscrow.isPending || pegpayPending}
+            className="pb-cta w-full !min-h-[52px]"
+          >
+            <Lock className="w-4 h-4" />
+            {createEscrow.isPending || pegpayPending
+              ? rail === 'pipeg' ? 'Preparing PegPay…' : 'Preparing Pi Wallet…'
+              : `Pay ${priceText} into Escrow`}
+          </motion.button>
+          <button
+            type="button"
+            onClick={() => setLocation(`/products/${listing.id}`)}
+            className="w-full py-2 text-center text-[14px] font-semibold text-[#5F6A73] hover:text-[#182026]"
+          >
+            Cancel
           </button>
-          <h1 className="text-xl font-bold" style={{ color: 'var(--color-text)' }}>
-            Checkout
-          </h1>
+        </div>
+      }
+    >
+      {/* Itemized summary card */}
+      <section className="pb-card p-4 space-y-4">
+        <div className="flex items-center gap-3">
+          <div className="w-16 h-16 rounded-2xl bg-[#F5EDE0] overflow-hidden shrink-0 flex items-center justify-center">
+            {listing.images[0] ? (
+              <img src={listing.images[0]} alt={listing.title} className="w-full h-full object-cover" />
+            ) : (
+              <span className="text-[13px] font-bold text-[#0F6B73]">Pi</span>
+            )}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-semibold text-[#182026] truncate">{listing.title}</p>
+            <p className="text-[13px] text-[#5A6570]">Sold by @{sellerName}</p>
+          </div>
         </div>
 
-        {/* Listing summary */}
-        <div className="rounded-xl overflow-hidden" style={{ backgroundColor: 'var(--color-card-bg)' }}>
-          <div className="flex gap-3 p-4">
-            <div className="w-20 h-20 rounded-lg overflow-hidden flex-shrink-0" style={{ backgroundColor: 'var(--color-bg)' }}>
-              {listing.images[0] ? (
-                <img src={listing.images[0]} alt={listing.title} className="w-full h-full object-cover" />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center text-2xl">📦</div>
+        <div className="pt-4 border-t border-dashed border-[#EADFCF] space-y-2.5 text-[14px]">
+          <div className="flex items-center justify-between">
+            <span className="text-[#5A6570]">Item price</span>
+            <span className="font-medium text-[#182026]">{priceText}</span>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-[#5A6570]">Platform escrow fee (2%, paid by seller)</span>
+            <span className="font-medium text-[#182026]">{feeText}</span>
+          </div>
+          <div className="flex items-center justify-between pt-3 border-t border-[#EADFCF]">
+            <span className="text-[16px] font-semibold text-[#182026]">Total due today</span>
+            <span className="text-right">
+              <span className="block text-[22px] leading-[26px] font-bold font-heading text-[#182026]">{priceText}</span>
+              {formatUsd(amountUnits / 10_000, usdPerPi) && (
+                <span className="block text-[12px] font-semibold text-[#5F6A73]">≈ {formatUsd(amountUnits / 10_000, usdPerPi)} USD</span>
               )}
-            </div>
-            <div className="flex-1 min-w-0">
-              <span
-                className="inline-block px-2 py-0.5 rounded-full text-xs font-medium mb-1 capitalize"
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* Optional settlement rail: quiet text choice, keeps one primary CTA */}
+      <section className="space-y-2" aria-label="Payment method">
+        <p className="px-1 text-[13px] font-bold uppercase tracking-[0.06em] text-[#5F6A73]">Pay with</p>
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Payment method">
+          {(['pi_wallet', 'pipeg'] as const).map((option) => {
+            const active = rail === option
+            return (
+              <motion.button
+                key={option}
+                whileTap={{ scale: 0.97 }}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => setRail(option)}
+                className="flex items-center gap-2.5 p-3 rounded-2xl border text-left transition-colors"
                 style={{
-                  backgroundColor: 'var(--color-secondary-bg)',
-                  color: isPhysical ? '#8B5CF6' : 'var(--color-success)',
-                  border: `1px solid ${isPhysical ? '#8B5CF6' : 'var(--color-success)'}`,
+                  backgroundColor: active ? '#F1F8F7' : '#FFFFFF',
+                  borderColor: active ? '#0F6B73' : '#EADFCF',
+                  boxShadow: active ? '0 0 0 3px rgba(15,107,115,0.12)' : '0 1px 2px rgba(74,52,25,0.04)',
                 }}
               >
-                {listing.productType}
-              </span>
-              <h2 className="font-semibold text-sm" style={{ color: 'var(--color-text)' }}>
-                {listing.title}
-              </h2>
-              <p className="font-bold mt-1" style={{ color: 'var(--color-gold)' }}>
-                {listing.priceInPi.toFixed(2)} π
-              </p>
-            </div>
-          </div>
+                <span
+                  className="w-9 h-9 rounded-xl flex items-center justify-center text-[15px] font-bold shrink-0"
+                  style={{ backgroundColor: active ? '#0F6B73' : '#F5EDE0', color: active ? '#FFFFFF' : '#0F6B73' }}
+                >
+                  Pi
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-[14px] font-bold text-[#182026]">{option === 'pi_wallet' ? 'Pi Wallet' : 'PegPay'}</span>
+                  <span className="block text-[11px] text-[#5F6A73] truncate">{option === 'pi_wallet' ? 'Pay in Pi' : 'Settlement rail'}</span>
+                </span>
+              </motion.button>
+            )
+          })}
         </div>
+      </section>
 
-        {/* Shipping address (physical) or digital note */}
-        {isPhysical ? (
-          <div className="space-y-3">
-            <h2 className="font-semibold" style={{ color: 'var(--color-text)' }}>
-              Shipping Address
-            </h2>
-
-            {addressesQuery.isLoading ? (
-              <Skeleton className="h-16" />
-            ) : (
-              <div className="space-y-2">
-                {addresses.map((addr) => (
-                  <button
-                    key={addr.id}
-                    onClick={() => setSelectedAddressId(addr.id)}
-                    disabled={!!escrow}
-                    className="w-full text-left rounded-xl p-3 transition-colors"
-                    style={{
-                      backgroundColor: 'var(--color-card-bg)',
-                      border: `1px solid ${selectedAddressId === addr.id ? 'var(--color-gold)' : 'var(--color-border-token)'}`,
-                    }}
-                  >
-                    <p className="text-sm font-semibold" style={{ color: 'var(--color-text)' }}>
-                      {addr.fullName}
-                      {addr.isDefault && (
-                        <span className="ml-2 text-[10px] font-bold" style={{ color: 'var(--color-gold)' }}>
-                          DEFAULT
-                        </span>
-                      )}
-                    </p>
-                    <p className="text-xs mt-0.5" style={{ color: 'var(--color-subtext)' }}>
-                      {addr.streetAddress}, {addr.city}
-                      {addr.stateProvince ? `, ${addr.stateProvince}` : ''} {addr.postalCode ?? ''} ({addr.countryCode})
-                    </p>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {!showAddrForm ? (
-              <Button variant="outline" onClick={() => setShowAddrForm(true)} disabled={!!escrow} className="w-full">
-                + Add New Address
-              </Button>
-            ) : (
-              <div className="rounded-xl p-4 space-y-3" style={{ backgroundColor: 'var(--color-card-bg)' }}>
-                {([
-                  ['fullName', 'Full name'],
-                  ['streetAddress', 'Street address'],
-                  ['city', 'City'],
-                  ['stateProvince', 'State / Province (optional)'],
-                  ['postalCode', 'Postal code (optional)'],
-                  ['countryCode', 'Country code (e.g. US, BS)'],
-                  ['phoneNumber', 'Phone number (optional)'],
-                ] as [keyof CreateAddressBody, string][]).map(([key, placeholder]) => (
-                  <input
-                    key={key}
-                    value={(form[key] as string) ?? ''}
-                    onChange={(ev) => setForm((f) => ({ ...f, [key]: ev.target.value }))}
-                    placeholder={placeholder}
-                    className="w-full px-3 py-2.5 rounded-lg text-sm outline-none"
-                    style={inputStyle()}
-                  />
-                ))}
-                <div className="flex gap-2">
-                  <Button variant="default" loading={createAddress.isPending} onClick={handleSaveAddress} className="flex-1">
-                    Save Address
-                  </Button>
-                  <Button variant="ghost" onClick={() => setShowAddrForm(false)} className="flex-1">
-                    Cancel
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
-        ) : (
-          <div
-            className="rounded-xl p-4"
-            style={{ backgroundColor: 'var(--color-card-bg)', border: '1px solid rgba(34,197,94,0.2)' }}
-          >
-            <p className="text-sm font-semibold mb-1" style={{ color: 'var(--color-success)' }}>
-              📥 Digital Delivery — No Shipping Required
-            </p>
-            <p className="text-sm" style={{ color: 'var(--color-subtext)' }}>
-              The seller will deliver this item via chat or a download link after payment is confirmed.
-            </p>
-          </div>
-        )}
-
-        {/* Payment breakdown */}
-        <div className="rounded-xl p-4 space-y-2" style={{ backgroundColor: 'var(--color-card-bg)' }}>
-          <h3 className="font-semibold text-sm mb-1" style={{ color: 'var(--color-text)' }}>
-            Payment Breakdown
-          </h3>
-          <div className="flex justify-between text-sm">
-            <span style={{ color: 'var(--color-subtext)' }}>Item price</span>
-            <span style={{ color: 'var(--color-text)' }}>{payAmount.toFixed(2)} π</span>
-          </div>
-          <div className="flex justify-between text-xs">
-            <span style={{ color: 'var(--color-subtext)' }}>Platform fee (2%, paid by seller on release)</span>
-            <span style={{ color: 'var(--color-subtext)' }}>{sellerFeePi.toFixed(2)} π</span>
-          </div>
-          <div className="border-t pt-2 flex justify-between" style={{ borderColor: 'var(--color-border-token)' }}>
-            <span className="font-semibold" style={{ color: 'var(--color-text)' }}>
-              You pay
-            </span>
-            <span className="font-bold" style={{ color: 'var(--color-gold)' }}>
-              {payAmount.toFixed(2)} π
-            </span>
-          </div>
-        </div>
-
-        {/* Escrow protection */}
-        <div className="rounded-xl p-4" style={{ backgroundColor: 'var(--color-card-bg)', border: '1px solid rgba(240,192,64,0.2)' }}>
-          <p className="text-sm font-semibold mb-1" style={{ color: 'var(--color-gold)' }}>
-            🔒 Escrow Protection
-          </p>
-          <p className="text-sm" style={{ color: 'var(--color-subtext)' }}>
-            Your Pi is held securely until you confirm receipt. If there&apos;s a problem, you can open a dispute and our team will help resolve it.
+      <section className="flex items-start gap-3 rounded-[20px] border border-[#CFE3E2] bg-[#F1F8F7] p-4">
+        <span className="w-9 h-9 rounded-xl bg-[#0F6B73] text-white flex items-center justify-center shrink-0">
+          <ShieldCheck className="w-5 h-5" />
+        </span>
+        <div>
+          <p className="text-[14px] font-bold text-[#182026]">Protected by Pi Escrow</p>
+          <p className="text-[12.5px] leading-[18px] text-[#5F6A73]">
+            Funds are held safely and released to the seller only after you confirm delivery.
           </p>
         </div>
+      </section>
 
-        {/* Pay / prepare action */}
-        {escrow ? (
-          <PiPayButton
-            escrowId={escrow.id}
-            amount={escrow.amountPi}
-            memo={`BazaarNet: ${listing.title}`}
-            metadata={{ listingId: listing.id }}
-            onComplete={() => navigate(`/orders/${escrow.id}`)}
-            onCancel={() =>
-              openModal({
-                title: 'Payment Cancelled',
-                message: 'Your payment was cancelled. No Pi was charged.',
-                variant: 'info',
-              })
-            }
-          />
-        ) : (
-          <Button
-            variant="default"
-            size="lg"
-            loading={createEscrow.isPending}
-            onClick={handlePrepareOrder}
-            disabled={isPhysical && !selectedAddressId}
-            className="w-full"
-          >
-            {createEscrow.isPending ? 'Preparing Order…' : 'Proceed to Payment'}
-          </Button>
+      {/* Plain reassurance */}
+      <p className="text-[13px] leading-[19px] text-[#5F6A73] px-1">
+        {rail === 'pipeg'
+          ? `You're sending ${priceText} to @${sellerName} through PegPay settlement into BazaarNet escrow. Funds release only after you confirm delivery.`
+          : `You're sending ${priceText} to @${sellerName} via BazaarNet escrow. You'll confirm it in your Pi Wallet, and funds release only after you confirm delivery.`}
+        {rail === 'pipeg' && pegpayStatus?.mode === 'simulated' && (
+          <span className="block mt-1">PegPay is running in simulated mode until live PegPay credentials are configured. No Pi leaves your wallet.</span>
         )}
+      </p>
 
-        {isPhysical && !selectedAddressId && !escrow && (
-          <p className="text-xs text-center" style={{ color: 'var(--color-subtext)' }}>
-            Please select a shipping address to enable payment.
-          </p>
-        )}
-      </div>
-    </main>
+      {submitError && (
+        <p className="p-3 rounded-xl bg-[#FCE8E6] text-[#C62828] text-[13px] font-medium" role="alert">
+          {submitError}
+        </p>
+      )}
+
+      <SuccessToast message={toast} visible={Boolean(toast)} />
+    </PhoneScreen>
   )
 }

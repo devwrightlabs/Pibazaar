@@ -366,3 +366,211 @@ export const EMPTY_DRAFT: ListingDraft = {
   allowOffers: true,
   shippingCarrier: null,
 }
+
+// ─── Marketplace 8 Features Types ─────────────────────────────────────────────
+
+export interface SellerBadge {
+  username: string
+  isVerified: boolean
+  isKycVerified: boolean
+  verifiedPioneer: boolean
+  trustScore: number
+  reviewCount: number
+}
+
+export interface EscrowReview {
+  id: string
+  reviewerId: string
+  revieweeId: string
+  escrowId: string | null
+  reviewerRole: 'buyer' | 'seller'
+  rating: number
+  comment: string | null
+  sellerResponse: string | null
+  sellerRespondedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SavedSearch {
+  id: string
+  userId: string
+  query: string
+  category: string | null
+  maxPricePi: number | null
+  notifyEnabled: boolean
+  createdAt: string
+  updatedAt: string
+}
+
+export interface RecentlyViewedItem {
+  listingId: string
+  viewedAt: string
+  listing: Listing
+}
+
+export interface PersonalizedDiscoveryResponse {
+  personalized: boolean
+  recentlyViewed: RecentlyViewedItem[]
+  topCategories: string[]
+  categoryRows: { category: string; listings: Listing[] }[]
+}
+
+export interface ListingShareCard {
+  listingId: string
+  title: string
+  priceInPi: number
+  priceFormatted: string
+  sellerUsername: string
+  isVerifiedSeller: boolean
+  category: string
+  canonicalUrl: string
+  firesideText: string
+  ogMeta: {
+    title: string
+    description: string
+    image: string | null
+    url: string
+    type: string
+  }
+}
+
+export interface SellerListingAnalytics {
+  listingId: string
+  title: string
+  category: string
+  status: ListingStatus
+  views: number
+  saves: number
+  orders: number
+  completedOrders: number
+  conversionRate: number
+  revenuePi: string
+  netPayoutPi: string
+}
+
+export interface SellerAnalyticsResponse {
+  totalViews: number
+  totalSaves: number
+  totalOrders: number
+  completedOrders: number
+  conversionRate: number
+  totalRevenuePi: string
+  platformFeesPi: string
+  netPayoutPi: string
+  listings: SellerListingAnalytics[]
+}
+
+export type DisputeStatus =
+  | 'open'
+  | 'evidence_requested'
+  | 'under_review'
+  | 'resolved_buyer'
+  | 'resolved_seller'
+  | 'closed'
+
+export type DisputeReasonCode =
+  | 'item_not_received'
+  | 'item_not_as_described'
+  | 'damaged_in_transit'
+  | 'counterfeit_or_prohibited'
+  | 'seller_unresponsive'
+  | 'buyer_unresponsive'
+  | 'other'
+
+export interface Dispute {
+  id: string
+  escrowId: string
+  openedBy: string
+  reasonCode: DisputeReasonCode | string
+  description: string
+  status: DisputeStatus
+  resolutionNote: string | null
+  resolvedBy: string | null
+  resolvedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface DisputeEvidence {
+  id: string
+  disputeId: string
+  submittedBy: string
+  evidenceType: string
+  fileUrl: string
+  caption: string | null
+  createdAt: string
+}
+
+export interface DisputeTimelineEvent {
+  id: string
+  disputeId: string
+  actorId: string | null
+  eventType: string
+  summary: string
+  createdAt: string
+}
+
+// ─── Portable Support & Feedback Hub ─────────────────────────────────────────
+
+export type SupportItemKind = 'bug' | 'feature' | 'ticket'
+export type SupportItemVisibility = 'public' | 'private'
+export type SupportItemStatus = 'open' | 'triaged' | 'in_progress' | 'resolved' | 'closed'
+
+export interface SupportItem {
+  id: string
+  userId: string
+  kind: SupportItemKind
+  visibility: SupportItemVisibility
+  title: string
+  description: string
+  category: string
+  status: SupportItemStatus
+  upvoteCount: number
+  hasUpvoted: boolean
+  adminNote: string | null
+  triagedAt: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface SupportComment {
+  id: string
+  itemId: string
+  authorId: string | null
+  isAdmin: boolean
+  body: string
+  createdAt: string
+}
+
+// ─── Non-Custodial Seller / Listing Add-Ons ──────────────────────────────────
+
+export type SellerAddonCode = 'featured_boost_7d' | 'pro_seller_monthly'
+export type SellerAddonRail = 'pi_u2a' | 'pipeg' | 'simulated'
+export type SellerAddonStatus = 'pending' | 'active' | 'expired' | 'canceled'
+
+export interface SellerAddonCatalogItem {
+  code: SellerAddonCode
+  name: string
+  description: string
+  amountPi: string
+  durationDays: number
+  requiresListing: boolean
+  nonCustodial: true
+}
+
+export interface SellerAddonOrder {
+  id: string
+  sellerId: string
+  listingId: string | null
+  addonCode: SellerAddonCode | string
+  addonName: string
+  amountPi: string
+  paymentRail: SellerAddonRail | string
+  paymentId: string
+  status: SellerAddonStatus | string
+  expiresAt: string | null
+  nonCustodial: true
+  createdAt: string
+  updatedAt: string
+}

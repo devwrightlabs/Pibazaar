@@ -1,3 +1,4 @@
+import { formatPi } from '@/lib/formatPi'
 
 
 interface PricePoint {
@@ -18,7 +19,7 @@ const PAD_TOP = 12
 const PAD_BOTTOM = 28 // room for date labels
 
 function formatPrice(v: number): string {
-  return `π ${v % 1 === 0 ? v.toFixed(0) : v.toFixed(2)}`
+  return `${formatPi(v)} Pi`
 }
 
 function formatDate(iso: string): string {

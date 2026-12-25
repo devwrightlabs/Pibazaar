@@ -1,3 +1,4 @@
+import SignInGate from '@/components/mobile/SignInGate'
 /**
  * Saved / Wishlist page
  *
@@ -12,6 +13,7 @@ import ErrorBoundary from '@/components/ErrorBoundary'
 import { useFavorites, useToggleFavorite } from '@/lib/api/hooks'
 import { useStore } from '@/store/useStore'
 import type { FavoriteEntry } from '@/lib/api/types'
+import { formatPi } from '@/lib/formatPi'
 
 // ─── Skeleton ──────────────────────────────────────────────────────────────────
 
@@ -76,7 +78,7 @@ function FavRow({ entry }: { entry: FavoriteEntry }) {
         </Link>
         <p className="text-xs text-text-sub mt-1 capitalize">{listing.category}</p>
         <p className="text-sm font-bold mt-1" style={{ color: 'var(--color-gold)' }}>
-          π {listing.priceInPi.toFixed(2)}
+          {formatPi(listing.priceInPi)} Pi
         </p>
       </div>
 
@@ -104,19 +106,11 @@ function SavedContent() {
 
   if (!user) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 px-6 text-center">
-        <span className="text-5xl mb-4" aria-hidden="true">🔒</span>
-        <p className="font-semibold text-text-primary mb-2">Sign in to save listings</p>
-        <p className="text-sm text-text-sub mb-6">
-          Your saved listings are private and tied to your Pi account.
-        </p>
-        <Link
-          href="/login"
-          className="px-6 py-3 rounded-xl font-semibold text-sm text-black transition-all active:scale-95"
-          style={{ backgroundColor: 'var(--color-gold)' }}
-        >
-          Sign in with Pi
-        </Link>
+      <div className="px-4 pt-2">
+        <SignInGate
+          title="Sign in to save listings"
+          description="Your saved items are private, curated, and tied to your Pi account."
+        />
       </div>
     )
   }
@@ -159,7 +153,7 @@ function SavedContent() {
         </p>
         <Link
           href="/marketplace"
-          className="px-6 py-3 rounded-xl font-semibold text-sm text-black transition-all active:scale-95"
+          className="px-6 py-3 rounded-xl font-semibold text-sm text-white transition-all active:scale-95"
           style={{ backgroundColor: 'var(--color-gold)' }}
         >
           Browse Marketplace
@@ -182,7 +176,7 @@ function SavedContent() {
 
 export default function SavedPage() {
   return (
-    <main className="min-h-screen pb-24" style={{ backgroundColor: 'var(--color-bg, #0A0A0F)' }}>
+    <main className="min-h-screen pb-32" style={{ backgroundColor: "var(--color-bg)" }}>
       <div className="px-4 pt-6 pb-4 max-w-2xl mx-auto">
         <h1 className="text-2xl font-bold text-text-primary">Saved</h1>
         <p className="text-sm text-text-sub">Your wishlist, private to you</p>

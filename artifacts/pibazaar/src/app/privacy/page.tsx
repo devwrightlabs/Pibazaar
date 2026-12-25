@@ -11,7 +11,7 @@ const LAST_UPDATED = 'June 6, 2026'
 
 export default function PrivacyPage() {
   return (
-    <main className="min-h-screen bg-background px-4 py-10">
+    <main className="min-h-screen bg-background px-4 pt-10 pb-32">
       <article className="mx-auto w-full max-w-2xl space-y-6">
         <header className="space-y-1">
           <h1 className="text-2xl font-bold font-heading text-foreground">Privacy Policy</h1>
@@ -116,7 +116,15 @@ export default function PrivacyPage() {
           <Section title="9. Contact">
             <p>
               If you have questions about this Privacy Policy, please contact us
-              through the support channel listed in the app.
+              through our{' '}
+              <Link href="/support" className="text-primary hover:underline">
+                Support page
+              </Link>{' '}
+              or by email at{' '}
+              <a href="mailto:devwrightlabs@gmail.com" className="text-primary hover:underline">
+                devwrightlabs@gmail.com
+              </a>
+              .
             </p>
           </Section>
         </div>
@@ -124,6 +132,14 @@ export default function PrivacyPage() {
         <footer className="border-t border-border pt-4 text-sm">
           <Link href="/terms" className="text-primary hover:underline">
             Terms of Service
+          </Link>
+          <span className="mx-2 text-muted-foreground">·</span>
+          <Link href="/support" className="text-primary hover:underline">
+            Support
+          </Link>
+          <span className="mx-2 text-muted-foreground">·</span>
+          <Link href="/refund" className="text-primary hover:underline">
+            Refund Policy
           </Link>
           <span className="mx-2 text-muted-foreground">·</span>
           <Link href="/login" className="text-primary hover:underline">

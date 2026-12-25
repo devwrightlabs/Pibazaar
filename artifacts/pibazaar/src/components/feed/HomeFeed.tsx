@@ -161,7 +161,7 @@ function SearchFilterBar({
           {/* Price range */}
           <div>
             <label className="text-xs font-semibold mb-1.5 block" style={{ color: 'var(--color-subtext)' }}>
-              Price Range (π)
+              Price Range (Pi)
             </label>
             <div className="flex gap-2 items-center">
               <input
@@ -356,7 +356,7 @@ function FeedContent({ initialListings = [] }: HomeFeedProps) {
         {error && listings.length === 0 && (
           <div className="flex flex-col items-center justify-center py-16 text-center px-4">
             <p className="font-semibold mb-2" style={{ color: 'var(--color-text)' }}>
-              Something went wrong
+              Couldn&apos;t load listings
             </p>
             <p className="text-sm mb-4" style={{ color: 'var(--color-subtext)' }}>
               {error}
@@ -364,7 +364,7 @@ function FeedContent({ initialListings = [] }: HomeFeedProps) {
             <button
               onClick={retry}
               className="px-6 py-3 rounded-xl font-semibold text-sm transition-all active:scale-95"
-              style={{ backgroundColor: 'var(--color-gold)', color: '#000' }}
+              style={{ backgroundColor: 'var(--color-gold)', color: '#FFFFFF' }}
             >
               Try Again
             </button>
@@ -387,7 +387,7 @@ function FeedContent({ initialListings = [] }: HomeFeedProps) {
               <button
                 onClick={() => setFilters({ query: '', condition: '', priceMin: '', priceMax: '' })}
                 className="mt-3 px-5 py-2 rounded-xl text-sm font-semibold"
-                style={{ backgroundColor: 'var(--color-gold)', color: '#000' }}
+                style={{ backgroundColor: 'var(--color-gold)', color: '#FFFFFF' }}
               >
                 Clear Filters
               </button>

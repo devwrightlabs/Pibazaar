@@ -1,21 +1,25 @@
 import { Link } from 'wouter'
-import { Button } from '@/components/ui/button'
+import { Plus } from 'lucide-react'
 import { ConversationList } from '@/app/chat/page'
+import { PhoneScreen } from '@/components/mobile/PhonePrimitives'
 
 export default function MessagesPage() {
   return (
-    <main className="min-h-screen bg-background">
-      <div className="mx-auto max-w-2xl px-4 pt-6 pb-24">
-        <div className="flex items-center justify-between mb-6">
-          <h1 className="font-heading text-2xl font-bold text-foreground">Messages</h1>
-          <Link href="/chat/new">
-            <Button size="icon" aria-label="New message" className="rounded-full">
-              +
-            </Button>
-          </Link>
-        </div>
-        <ConversationList />
-      </div>
-    </main>
+    <PhoneScreen
+      title="Messages"
+      subtitle="Buyer & seller order threads"
+      backHref="/marketplace"
+      rightSlot={
+        <Link
+          href="/chat/new"
+          aria-label="New message"
+          className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#0F6B73] text-[#FFFFFF] active:scale-95 transition"
+        >
+          <Plus className="w-5 h-5" />
+        </Link>
+      }
+    >
+      <ConversationList />
+    </PhoneScreen>
   )
 }

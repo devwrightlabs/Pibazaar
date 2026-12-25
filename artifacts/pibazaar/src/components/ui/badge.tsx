@@ -6,7 +6,7 @@ export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 const variantStyles: Record<NonNullable<BadgeProps['variant']>, string> = {
-  default: 'bg-gold text-black',
+  default: 'bg-gold text-white',
   error: 'bg-error text-white',
 }
 

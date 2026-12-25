@@ -109,6 +109,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   const res = await fetch(buildUrl(path, query), {
     method,
     headers,
+    credentials: 'include',
     body: body !== undefined ? JSON.stringify(body) : undefined,
     signal,
   })
@@ -126,6 +127,17 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     // A 401 means our token is stale — clear it so the UI can re-auth.
     if (res.status === 401) setToken(null)
     throw new ApiError(res.status, message, payload)
+  }
+
+  // A successful response that is not JSON (e.g. an HTML page served when the
+  // API host is unavailable) must be treated as a failure, otherwise callers
+  // read undefined fields and show misleading empty states or crash.
+  if (!isJson) {
+    throw new ApiError(
+      res.status,
+      'The marketplace API is temporarily unavailable. Please try again shortly.',
+      payload,
+    )
   }
 
   return payload as T
@@ -275,4 +287,258 @@ export async function uploadFile(file: File | Blob, name: string): Promise<strin
   })
   if (!res.ok) throw new ApiError(res.status, `Upload failed (${res.status})`, null)
   return objectPath
+}
+
+// ─── Marketplace 8 Features APIs ───────────────────────────────────────────
+
+import type {
+  SellerBadge,
+  EscrowReview,
+  SavedSearch,
+  RecentlyViewedItem,
+  PersonalizedDiscoveryResponse,
+  ListingShareCard,
+  SellerAnalyticsResponse,
+  Dispute,
+  DisputeEvidence,
+  DisputeTimelineEvent,
+  DisputeReasonCode,
+} from './types'
+
+export const marketplaceFeaturesApi = {
+  // Feature 1: Reviews & Verified Pioneer badges
+  listUserReviews: (userId: string) =>
+    request<{ reviews: EscrowReview[]; summary: SellerBadge | null }>(`/users/${userId}/reviews`),
+  createEscrowReview: (escrowId: string, body: { rating: number; comment?: string }) =>
+    request<{ review: EscrowReview; trustScore: number; reviewCount: number }>(`/escrow/${escrowId}/reviews`, {
+      method: 'POST',
+      body,
+      auth: true,
+    }),
+  respondToReview: (reviewId: string, response: string) =>
+    request<{ review: EscrowReview }>(`/reviews/${reviewId}/response`, {
+      method: 'POST',
+      body: { response },
+      auth: true,
+    }),
+
+  // Feature 2: Saved searches
+  listSavedSearches: () =>
+    request<{ savedSearches: SavedSearch[] }>('/saved-searches', { auth: true }),
+  createSavedSearch: (body: { query?: string; category?: string; maxPricePi?: number; notifyEnabled?: boolean }) =>
+    request<{ savedSearch: SavedSearch }>('/saved-searches', { method: 'POST', body, auth: true }),
+  deleteSavedSearch: (id: string) =>
+    request<{ ok: true }>(`/saved-searches/${id}`, { method: 'DELETE', auth: true }),
+
+  // Feature 3: Recently viewed & personalized discovery
+  recordListingView: (listingId: string) =>
+    request<{ ok: true; listingId: string; trackedForUser: boolean }>(`/listings/${listingId}/view`, {
+      method: 'POST',
+    }),
+  getRecentlyViewed: () =>
+    request<{ items: RecentlyViewedItem[] }>('/users/me/recently-viewed', { auth: true }),
+  getPersonalizedDiscovery: () =>
+    request<PersonalizedDiscoveryResponse>('/discovery/personalized'),
+
+  // Feature 4: Photo proof of delivery & buyer confirmation
+  submitDeliveryProof: (orderId: string, body: { proofUrls: string[]; note?: string }) =>
+    request<{ escrow: Escrow }>(`/orders/${orderId}/delivery-proof`, {
+      method: 'POST',
+      body,
+      auth: true,
+    }),
+  confirmOrderDelivery: (orderId: string, body: { confirmed: boolean; requireDeliveryProof?: boolean } = { confirmed: true }) =>
+    request<{ escrow: Escrow }>(`/orders/${orderId}/confirm`, {
+      method: 'POST',
+      body,
+      auth: true,
+    }),
+
+  // Feature 5: Listing/order messaging threads
+  listConversationsByContext: (params?: { listingId?: string; escrowId?: string }) =>
+    request<{ conversations: Conversation[] }>('/conversations', { query: params, auth: true }),
+  createContextualConversation: (body: { recipientId: string; content: string; listingId?: string; escrowId?: string }) =>
+    request<{ conversationId: string; conversation: Conversation; message: Message }>('/conversations', {
+      method: 'POST',
+      body,
+      auth: true,
+    }),
+
+  // Feature 6: Shareable listing card
+  getListingShareCard: (listingId: string) =>
+    request<{ shareCard: ListingShareCard }>(`/listings/${listingId}/share-card`),
+
+  // Feature 7: Seller analytics
+  getSellerAnalytics: () =>
+    request<SellerAnalyticsResponse>('/seller/analytics', { auth: true }),
+
+  // Feature 8: Structured disputes
+  listDisputes: (status?: string) =>
+    request<{ disputes: Dispute[] }>('/disputes', { query: status ? { status } : undefined, auth: true }),
+  createDispute: (body: { escrowId: string; reasonCode: DisputeReasonCode; description: string }) =>
+    request<{ dispute: Dispute; timeline: DisputeTimelineEvent[] }>('/disputes', {
+      method: 'POST',
+      body,
+      auth: true,
+    }),
+  getDisputeDetail: (id: string) =>
+    request<{ dispute: Dispute; escrow: Escrow | null; evidence: DisputeEvidence[]; timeline: DisputeTimelineEvent[] }>(
+      `/disputes/${id}`,
+      { auth: true },
+    ),
+  addDisputeEvidence: (id: string, body: { evidenceType: string; fileUrl: string; caption?: string }) =>
+    request<{ evidence: DisputeEvidence; timelineEvent: DisputeTimelineEvent | null }>(`/disputes/${id}/evidence`, {
+      method: 'POST',
+      body,
+      auth: true,
+    }),
+  resolveDispute: (id: string, body: { resolution: string; resolutionNote: string }) =>
+    request<{ dispute: Dispute; timelineEvent: DisputeTimelineEvent | null }>(`/disputes/${id}/resolve`, {
+      method: 'POST',
+      body,
+      auth: true,
+    }),
+}
+
+// ─── PegPay optional settlement rail ────────────────────────────────────────
+
+export type PegPayMode = 'live' | 'simulated'
+
+export interface PegPayBreakdown {
+  itemPricePi: string
+  buyerFeePi: string
+  buyerTotalPi: string
+  platformFeePi: string
+  sellerPayoutPi: string
+  listingFeePi: string
+  currency: 'PI'
+  terms: string
+}
+
+export interface PegPayPayment {
+  paymentId: string
+  status: 'initiated' | 'completed' | string
+  amountPi: string
+  listingId: string | null
+  escrowId: string | null
+  txid: string | null
+  rail: 'pipeg'
+  mode: PegPayMode
+}
+
+export interface PegPayStatusResponse {
+  rail: 'pipeg'
+  mode: PegPayMode
+  simulated: boolean
+  settlement: 'pi_denominated'
+}
+
+export interface PegPayQuoteResponse {
+  rail: 'pipeg'
+  mode: PegPayMode
+  simulated: boolean
+  quoteId: string
+  paymentId: string
+  listingId: string
+  breakdown: PegPayBreakdown
+}
+
+export interface PegPaySettlementResponse {
+  rail: 'pipeg'
+  mode: PegPayMode
+  simulated: boolean
+  idempotent: boolean
+  payment: PegPayPayment
+  escrow: Escrow | null
+  breakdown?: PegPayBreakdown
+}
+
+export const pegpayApi = {
+  getStatus: () => request<PegPayStatusResponse>('/payments/pegpay'),
+  getQuote: (listingId: string) =>
+    request<PegPayQuoteResponse>('/payments/pegpay/quote', { query: { listingId }, auth: true }),
+  initiate: (listingId: string) =>
+    request<PegPaySettlementResponse>('/payments/pegpay/initiate', {
+      method: 'POST',
+      body: { listingId },
+      auth: true,
+    }),
+  confirm: (paymentId: string, txid?: string) =>
+    request<PegPaySettlementResponse>('/payments/pegpay/confirm', {
+      method: 'POST',
+      body: txid ? { paymentId, txid } : { paymentId },
+      auth: true,
+    }),
+}
+
+import type {
+  SupportItem,
+  SupportItemKind,
+  SupportItemVisibility,
+  SupportComment,
+  SellerAddonCatalogItem,
+  SellerAddonOrder,
+  SellerAddonCode,
+  SellerAddonRail,
+} from './types'
+
+export const supportApi = {
+  listItems: (params?: { kind?: SupportItemKind; scope?: 'public' | 'mine'; visibility?: SupportItemVisibility }) =>
+    request<{ items: SupportItem[] }>('/support/items', {
+      query: params,
+      auth: params?.scope === 'mine' || params?.visibility === 'private',
+    }),
+  getItem: (id: string) =>
+    request<{ item: SupportItem; comments: SupportComment[] }>(`/support/items/${encodeURIComponent(id)}`, { auth: true }),
+  createItem: (body: {
+    kind: SupportItemKind
+    visibility?: SupportItemVisibility
+    title: string
+    description: string
+    category?: string
+  }) =>
+    request<{ item: SupportItem }>('/support/items', {
+      method: 'POST',
+      body,
+      auth: true,
+    }),
+  toggleUpvote: (id: string) =>
+    request<{ upvoted: boolean; upvoteCount: number }>(`/support/items/${encodeURIComponent(id)}/upvote`, {
+      method: 'POST',
+      auth: true,
+    }),
+  addComment: (id: string, body: string) =>
+    request<{ comment: SupportComment }>(`/support/items/${encodeURIComponent(id)}/comments`, {
+      method: 'POST',
+      body: { body },
+      auth: true,
+    }),
+}
+
+export const sellerAddonsApi = {
+  getCatalog: () =>
+    request<{
+      addons: SellerAddonCatalogItem[]
+      nonCustodial: true
+      currency: 'PI'
+      disclosure: string
+    }>('/seller/addons/catalog'),
+  listOrders: () =>
+    request<{ orders: SellerAddonOrder[]; nonCustodial: true }>('/seller/addons', { auth: true }),
+  purchase: (body: {
+    addonCode: SellerAddonCode
+    listingId?: string
+    paymentRail?: SellerAddonRail
+    paymentId?: string
+  }) =>
+    request<{
+      idempotent: boolean
+      simulated: boolean
+      nonCustodial: true
+      order: SellerAddonOrder
+    }>('/seller/addons/purchase', {
+      method: 'POST',
+      body,
+      auth: true,
+    }),
 }

@@ -7,7 +7,7 @@ declare global {
 }
 
 interface PiSDK {
-  init: (config: { version: string; sandbox: boolean }) => void
+  init: (config: { version: '2.0' }) => void
   authenticate: (scopes: string[], onIncompletePaymentFound: (payment: PiPayment) => void) => Promise<PiAuthResult>
   createPayment: (paymentData: PiPaymentData, callbacks: PiPaymentCallbacks) => void
   openShareDialog: (title: string, message: string) => void
@@ -89,9 +89,9 @@ export function initPiSdk(): boolean {
 
   try {
     // Explicitly initialize the Pi SDK in production mode
-    pi.init({ version: '2.0', sandbox: false })
+    pi.init({ version: '2.0' })
     piSdkInitialised = true
-    console.info('[pi-sdk] Initialized successfully (sandbox: false)')
+    console.info('[pi-sdk] Initialized successfully (version: 2.0)')
     return true
   } catch (error) {
     console.error('[pi-sdk] Initialization failed:', error)

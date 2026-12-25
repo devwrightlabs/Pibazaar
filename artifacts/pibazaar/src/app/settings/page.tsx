@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useLocation } from 'wouter'
 import { useAuth } from '@/components/providers/PiAuthProvider'
 import { useUIStore } from '@/store/useUIStore'
 import { useUpdateProfile } from '@/lib/api/hooks'
@@ -39,7 +40,7 @@ function DeleteModal({ onClose }: { onClose: () => void }) {
         </h3>
         <p className="text-sm" style={{ color: 'var(--color-subtext)' }}>
           Contact support to delete your account. Please reach out to{' '}
-          the Support page and we will process your request within 7 business days.
+          <span style={{ color: 'var(--color-gold)' }}>devwrightlabs@gmail.com</span> and we will process your request within 7 business days.
         </p>
         <Button variant="default" onClick={onClose} className="w-full">
           Got it
@@ -50,6 +51,7 @@ function DeleteModal({ onClose }: { onClose: () => void }) {
 }
 
 export default function SettingsPage() {
+  const [, navigate] = useLocation()
   const { user, isAuthenticated, isLoading, refresh, logout } = useAuth()
   const themeMode = useUIStore((s) => s.themeMode)
   const setThemeMode = useUIStore((s) => s.setThemeMode)
@@ -122,6 +124,9 @@ export default function SettingsPage() {
             <EmptyTitle>Sign in required</EmptyTitle>
             <EmptyDescription>Log in to manage your settings.</EmptyDescription>
           </EmptyHeader>
+          <Button variant="default" onClick={() => navigate('/login')}>
+            Log In
+          </Button>
         </Empty>
       </main>
     )
@@ -290,31 +295,6 @@ function SettingsInner(props: InnerProps) {
           </Card>
         </section>
 
-        <section>
-          <SectionLabel>Help and policies</SectionLabel>
-          <Card>
-            {[
-              { href: '/help', label: 'Help' },
-              { href: '/support', label: 'Support' },
-              { href: '/refund', label: 'Refunds' },
-              { href: '/terms', label: 'Terms' },
-              { href: '/privacy', label: 'Privacy' },
-            ].map((item, index) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="flex items-center justify-between px-4 py-4 text-sm font-semibold"
-                style={{
-                  color: 'var(--color-text)',
-                  borderTop: index === 0 ? undefined : DIVIDER,
-                }}
-              >
-                {item.label}
-              </a>
-            ))}
-          </Card>
-        </section>
-
         {/* Account actions — Log Out sits directly above Delete Account */}
         <section>
           <SectionLabel>Account Actions</SectionLabel>
@@ -350,7 +330,7 @@ function SettingsInner(props: InnerProps) {
       {toast && (
         <div
           className="fixed bottom-28 left-1/2 -translate-x-1/2 px-6 py-3 rounded-2xl font-semibold text-sm shadow-xl z-50"
-          style={{ backgroundColor: 'var(--color-gold)', color: '#000' }}
+          style={{ backgroundColor: 'var(--color-gold)', color: '#FFFFFF' }}
         >
           ✓ Settings saved!
         </div>

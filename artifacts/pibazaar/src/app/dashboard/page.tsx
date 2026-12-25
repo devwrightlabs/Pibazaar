@@ -1,3 +1,4 @@
+import SignInGate from '@/components/mobile/SignInGate'
 import { useState } from 'react'
 import { Link, useLocation } from 'wouter'
 import { useAuth } from '@/components/providers/PiAuthProvider'
@@ -13,13 +14,14 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyMedia } from '@/components/ui/empty'
 import type { Listing, Escrow, EscrowStatus } from '@/lib/api/types'
+import { formatPi } from '@/lib/formatPi'
 
 type Tab = 'listings' | 'orders'
 
 const ESCROW_META: Record<EscrowStatus, { label: string; color: string }> = {
   pending: { label: 'Pending', color: 'var(--color-gold)' },
   funded: { label: 'Funded', color: '#3B82F6' },
-  shipped: { label: 'Shipped', color: '#8B5CF6' },
+  shipped: { label: 'Shipped', color: '#C8643B' },
   delivered: { label: 'Delivered', color: '#14B8A6' },
   released: { label: 'Released', color: 'var(--color-success)' },
   completed: { label: 'Completed', color: 'var(--color-success)' },
@@ -113,7 +115,7 @@ function ListingRow({ listing }: { listing: Listing }) {
           {listing.title}
         </p>
         <p className="text-xs mt-0.5" style={{ color: 'var(--color-gold)' }}>
-          {listing.priceInPi.toFixed(2)} π
+          {formatPi(listing.priceInPi)} Pi
         </p>
         <span
           className="inline-block mt-1 text-[10px] font-semibold px-2 py-0.5 rounded-full capitalize"
@@ -158,7 +160,7 @@ function OrderRow({ escrow }: { escrow: Escrow }) {
         </div>
         <div className="text-right">
           <p className="text-sm font-bold" style={{ color: 'var(--color-gold)' }}>
-            {escrow.amountPi.toFixed(2)} π
+            {formatPi(escrow.amountPi)} Pi
           </p>
           <span
             className="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
@@ -218,17 +220,22 @@ export default function DashboardPage() {
 
   if (!isAuthenticated || !user) {
     return (
-      <main className="min-h-screen flex items-center justify-center px-6" style={{ backgroundColor: 'var(--color-bg)' }}>
-        <Empty>
-          <EmptyHeader>
-            <EmptyMedia>🔒</EmptyMedia>
-            <EmptyTitle>Sign in required</EmptyTitle>
-            <EmptyDescription>Log in to view your seller dashboard.</EmptyDescription>
-          </EmptyHeader>
-          <Button variant="default" onClick={() => navigate('/login')}>
-            Log In
-          </Button>
-        </Empty>
+      <main className="min-h-screen pb-32" style={{ backgroundColor: 'var(--color-bg)' }}>
+        <div className="px-4 pt-4 max-w-lg mx-auto">
+          <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#C8643B]">Seller hub</p>
+          <h1 className="text-[26px] leading-[32px] font-bold font-heading tracking-tight mb-4 text-[#182026]">
+            Dashboard
+          </h1>
+          <SignInGate
+            title="Sign in to open your dashboard"
+            description="Manage your listings, track sales and escrow, and see how your shop is performing."
+          />
+          <div className="mt-4 grid grid-cols-3 gap-2">
+            <Link href="/saved" className="pb-chip !h-10 justify-center">Saved</Link>
+            <Link href="/saved-searches" className="pb-chip !h-10 justify-center !px-2 text-center">Searches</Link>
+            <Link href="/settings" className="pb-chip !h-10 justify-center">Settings</Link>
+          </div>
+        </div>
       </main>
     )
   }
@@ -240,11 +247,18 @@ export default function DashboardPage() {
   return (
     <main className="min-h-screen pb-24" style={{ backgroundColor: 'var(--color-bg)' }}>
       <div className="px-4 pt-6 max-w-2xl mx-auto space-y-5">
+
+        <nav className="flex flex-wrap gap-2" aria-label="Saved and settings">
+          <Link href="/saved" className="inline-flex items-center h-10 px-4 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold">Saved</Link>
+          <Link href="/saved-searches" className="inline-flex items-center h-10 px-4 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold">Saved searches</Link>
+          <Link href="/settings" className="inline-flex items-center h-10 px-4 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold">Settings</Link>
+        </nav>
+
         {/* Header */}
         <div className="flex items-center gap-4">
           <div
-            className="w-16 h-16 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center text-2xl"
-            style={{ backgroundColor: 'var(--color-card-bg)' }}
+            className="w-16 h-16 rounded-full overflow-hidden flex-shrink-0 flex items-center justify-center text-2xl font-bold text-[#0F6B73] border border-[#EADFCF]"
+            style={{ backgroundColor: '#F5EDE0' }}
           >
             {user.avatarUrl ? (
               <img src={user.avatarUrl} alt={user.username} className="w-full h-full object-cover" />
@@ -275,10 +289,10 @@ export default function DashboardPage() {
           </div>
         ) : summary ? (
           <div className="grid grid-cols-2 gap-3">
-            <BentoCard label="Revenue" value={`${summary.revenuePi.toFixed(2)} π`} icon="💰" accent="#F0C040" />
-            <BentoCard label="Sales" value={summary.sales} icon="🛍️" accent="#8B5CF6" />
+            <BentoCard label="Revenue" value={`${formatPi(summary.revenuePi)} Pi`} icon="💰" accent="#D9922E" />
+            <BentoCard label="Sales" value={summary.sales} icon="🛍️" accent="#C8643B" />
             <BentoCard label="Active Listings" value={summary.activeListings} icon="🏪" accent="#14B8A6" />
-            <BentoCard label="Active Escrows" value={summary.activeEscrows} icon="🔒" accent="#3B82F6" />
+            <BentoCard label="Active Escrows" value={summary.activeEscrows} icon="🔒" accent="#0F6B73" />
           </div>
         ) : null}
 
@@ -296,7 +310,7 @@ export default function DashboardPage() {
               className="px-5 py-2 rounded-full text-sm font-medium transition-all"
               style={{
                 backgroundColor: tab === t.key ? 'var(--color-gold)' : 'var(--color-card-bg)',
-                color: tab === t.key ? '#000' : 'var(--color-text)',
+                color: tab === t.key ? '#FFFFFF' : 'var(--color-text)',
               }}
             >
               {t.label}

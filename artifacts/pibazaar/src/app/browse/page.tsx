@@ -1,30 +1,20 @@
-
-
 import { useEffect, useMemo, useState } from 'react'
-import { useSearch, useLocation } from 'wouter'
+import { useSearch, useLocation, Link } from 'wouter'
+import { motion } from 'framer-motion'
+import { Search, X, ArrowUpDown, Bookmark, SlidersHorizontal } from 'lucide-react'
 
 import { useListings } from '@/lib/api/hooks'
 import type { ListingQuery, ListingCondition } from '@/lib/api/types'
 import ProductCard from '@/components/marketplace/ProductCard'
 import ProductCardSkeleton from '@/components/marketplace/ProductCardSkeleton'
-import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from '@/components/ui/empty'
-import { Button } from '@/components/ui/button'
+import CategoryNav from '@/components/marketplace/CategoryNav'
+import { FeedEmptyState, FeedErrorState } from '@/components/marketplace/FeedStates'
 import ErrorBoundary from '@/components/ErrorBoundary'
-
-const CATEGORIES = [
-  'All',
-  'Electronics',
-  'Fashion',
-  'Home',
-  'Vehicles',
-  'Sports',
-  'Books',
-  'Art',
-  'Other',
-]
+import SiteFooter from '@/components/SiteFooter'
+import { useStore } from '@/store/useStore'
 
 const CONDITIONS: { label: string; value: '' | ListingCondition }[] = [
-  { label: 'Any', value: '' },
+  { label: 'Any condition', value: '' },
   { label: 'New', value: 'new' },
   { label: 'Like New', value: 'like_new' },
   { label: 'Good', value: 'good' },
@@ -37,11 +27,12 @@ const SORTS: { label: string; value: NonNullable<ListingQuery['sort']> }[] = [
   { label: 'Price: high to low', value: 'price_desc' },
 ]
 
-const SKELETON_COUNT = 8
+const SKELETON_COUNT = 6
 
 function BrowseContent() {
   const searchString = useSearch()
   const [, navigate] = useLocation()
+  const isAuthenticated = useStore((s) => s.isAuthenticated)
 
   const initialParams = useMemo(
     () => new URLSearchParams(searchString),
@@ -54,9 +45,9 @@ function BrowseContent() {
   const [condition, setCondition] = useState<'' | ListingCondition>('')
   const [sort, setSort] = useState<NonNullable<ListingQuery['sort']>>('recent')
 
-  // Debounce the search box (~350ms).
+  // Debounce the search box (~250ms) so filtering feels instant.
   useEffect(() => {
-    const t = setTimeout(() => setDebouncedQuery(searchInput), 350)
+    const t = setTimeout(() => setDebouncedQuery(searchInput), 250)
     return () => clearTimeout(t)
   }, [searchInput])
 
@@ -78,71 +69,101 @@ function BrowseContent() {
     offset: 0,
   }
 
-  const { data, isLoading, isError, error, refetch } = useListings(query)
+  const { data, isLoading, isFetching, isError, error, refetch } = useListings(query)
   const listings = data?.listings ?? []
+  const filtered = Boolean(debouncedQuery) || category !== 'All' || Boolean(condition)
+
+  const clearAll = () => {
+    setSearchInput('')
+    setDebouncedQuery('')
+    setCategory('All')
+    setCondition('')
+  }
 
   return (
-    <main className="min-h-screen bg-background pb-24">
-      <div className="px-4 pt-6 max-w-7xl mx-auto">
-        <h1 className="text-2xl font-bold font-heading text-foreground mb-4">
-          Browse
-        </h1>
-
-        {/* Search */}
-        <input
-          type="text"
-          value={searchInput}
-          onChange={(e) => setSearchInput(e.target.value)}
-          placeholder="Search listings…"
-          className="w-full px-4 py-3 rounded-xl text-sm outline-none mb-4 bg-card text-foreground border border-border focus:border-primary"
-        />
-
-        {/* Category pills */}
-        <div className="flex gap-2 overflow-x-auto pb-3 mb-3 scrollbar-hide">
-          {CATEGORIES.map((cat) => {
-            const isActive = category === cat
-            return (
-              <button
-                key={cat}
-                onClick={() => setCategory(cat)}
-                className={`px-4 py-2 rounded-full text-sm font-medium flex-shrink-0 transition-colors ${
-                  isActive
-                    ? 'bg-primary text-primary-foreground'
-                    : 'bg-card text-foreground border border-border'
-                }`}
-              >
-                {cat}
-              </button>
-            )
-          })}
-          <div className="flex-shrink-0 w-2" aria-hidden="true" />
+    <main className="min-h-screen bg-background" style={{ paddingBottom: "calc(112px + env(safe-area-inset-bottom))" }}>
+      <div className="px-4 pt-4">
+        <div className="flex items-end justify-between gap-3 mb-4">
+          <div>
+            <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#C8643B]">Marketplace</p>
+            <h1 className="text-[26px] leading-[32px] font-bold font-heading tracking-tight text-[#182026]">
+              Search &amp; discover
+            </h1>
+          </div>
+          {isAuthenticated && (
+            <Link
+              href="/saved-searches"
+              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-white border border-[#EADFCF] shadow-sm text-[12px] font-bold text-[#0F6B73] active:scale-95 transition"
+            >
+              <Bookmark className="w-3.5 h-3.5" />
+              Saved
+            </Link>
+          )}
         </div>
 
-        {/* Condition pills + sort */}
-        <div className="flex items-center justify-between gap-3 mb-5 flex-wrap">
-          <div className="flex gap-2 overflow-x-auto scrollbar-hide">
-            {CONDITIONS.map((c) => {
-              const isActive = condition === c.value
-              return (
-                <button
-                  key={c.label}
-                  onClick={() => setCondition(c.value)}
-                  className={`px-3 py-1.5 rounded-full text-xs font-medium flex-shrink-0 transition-colors ${
-                    isActive
-                      ? 'bg-primary text-primary-foreground'
-                      : 'bg-card text-muted-foreground border border-border'
-                  }`}
-                >
-                  {c.label}
-                </button>
-              )
-            })}
-          </div>
+        {/* Search */}
+        <div className="pb-search mb-3">
+          <Search className="w-[18px] h-[18px] text-[#5F6A73] shrink-0" />
+          <input
+            type="search"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Search listings, brands, categories…"
+            aria-label="Search listings"
+            className="flex-1 bg-transparent text-[15px] text-[#182026] placeholder:text-[#8A939B] focus:outline-none min-w-0"
+          />
+          {searchInput && (
+            <button
+              type="button"
+              onClick={() => setSearchInput('')}
+              aria-label="Clear search"
+              className="shrink-0 w-7 h-7 rounded-full bg-[#F3EBDD] text-[#5F6A73] flex items-center justify-center active:scale-90 transition"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          )}
+        </div>
+      </div>
 
+      {/* Category chips */}
+      <div className="px-4 mb-3">
+        <CategoryNav activeCategory={category} onSelect={setCategory} />
+      </div>
+
+      {/* Condition chips — own row, horizontally scrollable, never overlaps sort */}
+      <div className="px-4 mb-2">
+        <div
+          className="flex gap-2 overflow-x-auto scrollbar-hide w-full min-w-0"
+          role="group"
+          aria-label="Filter by condition"
+          data-testid="browse-condition-chips"
+        >
+          <SlidersHorizontal className="w-4 h-4 text-[#5F6A73] shrink-0 self-center" aria-hidden="true" />
+          {CONDITIONS.map((c) => {
+            const isActive = condition === c.value
+            return (
+              <motion.button
+                key={c.label}
+                whileTap={{ scale: 0.95 }}
+                onClick={() => setCondition(c.value)}
+                aria-pressed={isActive}
+                className="pb-chip !h-8 !text-[12px]"
+              >
+                {c.label}
+              </motion.button>
+            )
+          })}
+        </div>
+      </div>
+
+      {/* Sort — dedicated row below the condition chips */}
+      <div className="px-4 flex items-center justify-end mb-4">
+        <label className="relative inline-flex items-center shrink-0" data-testid="browse-sort">
+          <ArrowUpDown className="w-3.5 h-3.5 text-[#0F6B73] absolute left-3 pointer-events-none" />
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value as NonNullable<ListingQuery['sort']>)}
-            className="px-3 py-2 rounded-xl text-sm bg-card text-foreground border border-border outline-none"
+            className="h-8 max-w-[124px] rounded-full pl-8 pr-2 text-[12px] font-bold bg-white text-[#0F6B73] border border-[#EADFCF] shadow-sm appearance-none cursor-pointer focus:outline-none truncate"
             aria-label="Sort listings"
           >
             {SORTS.map((s) => (
@@ -151,43 +172,47 @@ function BrowseContent() {
               </option>
             ))}
           </select>
-        </div>
-
-        {/* Results */}
-        {isLoading ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-            {Array.from({ length: SKELETON_COUNT }).map((_, i) => (
-              <ProductCardSkeleton key={i} />
-            ))}
-          </div>
-        ) : isError ? (
-          <Empty className="border border-border">
-            <EmptyHeader>
-              <EmptyTitle>Something went wrong</EmptyTitle>
-              <EmptyDescription>
-                {error instanceof Error ? error.message : 'Failed to load listings.'}
-              </EmptyDescription>
-            </EmptyHeader>
-            <Button onClick={() => refetch()}>Try Again</Button>
-          </Empty>
-        ) : listings.length === 0 ? (
-          <Empty className="border border-border">
-            <EmptyHeader>
-              <EmptyTitle>Be the first to list in your area</EmptyTitle>
-              <EmptyDescription>
-                Nothing matches this search yet. Post a photo and a Pi price to start the marketplace here.
-              </EmptyDescription>
-            </EmptyHeader>
-            <Button onClick={() => navigate('/create')}>List an item</Button>
-          </Empty>
-        ) : (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-            {listings.map((listing) => (
-              <ProductCard key={listing.id} item={listing} layout="grid" />
-            ))}
-          </div>
-        )}
+        </label>
       </div>
+
+      {/* Results header */}
+      {!isLoading && !isError && listings.length > 0 && (
+        <div className="px-4 flex items-center justify-between mb-3">
+          <p className="text-[13px] font-semibold text-[#5F6A73]">
+            <span className="text-[#182026] font-bold">{data?.total ?? listings.length}</span>{' '}
+            {(data?.total ?? listings.length) === 1 ? 'listing' : 'listings'}
+            {category !== 'All' ? ` in ${category}` : ''}
+          </p>
+          {isFetching && <span className="text-[12px] font-semibold text-[#0F6B73]">Updating…</span>}
+        </div>
+      )}
+
+      {/* Results */}
+      {isLoading ? (
+        <div className="grid grid-cols-2 gap-3 px-4" aria-busy="true" aria-label="Loading listings">
+          {Array.from({ length: SKELETON_COUNT }).map((_, i) => (
+            <ProductCardSkeleton key={i} />
+          ))}
+        </div>
+      ) : isError ? (
+        <FeedErrorState message={error instanceof Error ? error.message : undefined} onRetry={() => void refetch()} />
+      ) : listings.length === 0 ? (
+        <FeedEmptyState filtered={filtered} query={debouncedQuery || undefined} onClear={filtered ? clearAll : undefined} />
+      ) : (
+        <motion.div
+          key={`${category}-${condition}-${sort}-${debouncedQuery}`}
+          initial={{ opacity: 0.4 }}
+          animate={{ opacity: isFetching ? 0.7 : 1 }}
+          transition={{ duration: 0.2 }}
+          className="grid grid-cols-2 gap-3 px-4"
+        >
+          {listings.map((listing, i) => (
+            <ProductCard key={listing.id} item={listing} layout="grid" index={i} />
+          ))}
+        </motion.div>
+      )}
+
+      <SiteFooter />
     </main>
   )
 }

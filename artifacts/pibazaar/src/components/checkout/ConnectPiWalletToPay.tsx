@@ -127,7 +127,6 @@ export default function ConnectPiWalletToPay({
           </>
         ) : (
           <>
-            <span>π</span>
             {label}
           </>
         )}

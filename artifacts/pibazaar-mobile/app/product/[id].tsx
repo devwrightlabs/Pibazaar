@@ -160,7 +160,7 @@ export default function ProductDetailScreen() {
             <View style={styles.details}>
               <View style={styles.priceRow}>
                 <Text style={[styles.price, { color: colors.gold }]}>
-                  π {listing.priceInPi.toFixed(2)}
+                  Pi {listing.priceInPi.toFixed(2)}
                 </Text>
                 {listing.isBoosted && (
                   <View

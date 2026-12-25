@@ -1,6 +1,7 @@
 
 
 import { useState } from 'react'
+import { formatPi } from '@/lib/formatPi'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -118,7 +119,7 @@ export default function MakeOfferModal({ listing, isOpen, onClose, onSuccess }: 
 
         {/* Asking price */}
         <p className="text-sm font-semibold mb-5" style={{ color: '#F0C040' }}>
-          Asking price: {listing.price_in_pi} π
+          Asking price: {formatPi(listing.price_in_pi)} Pi
         </p>
 
         {/* Quick offer buttons */}
@@ -136,7 +137,7 @@ export default function MakeOfferModal({ listing, isOpen, onClose, onSuccess }: 
                   border: '1px solid rgba(240, 192, 64, 0.3)',
                 }}
               >
-                {label} · {amount} π
+                {label} · {formatPi(amount)} Pi
               </button>
             )
           })}
@@ -148,7 +149,7 @@ export default function MakeOfferModal({ listing, isOpen, onClose, onSuccess }: 
             className="absolute left-3 top-1/2 -translate-y-1/2 text-base font-bold pointer-events-none"
             style={{ color: '#F0C040' }}
           >
-            π
+            Pi
           </span>
           <input
             type="number"

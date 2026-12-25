@@ -7,6 +7,7 @@ import MapFallback from './MapFallback'
 import RadiusSlider from './RadiusSlider'
 import LoadingSkeleton from './LoadingSkeleton'
 import { useListings } from '@/lib/api/hooks'
+import { formatPi } from '@/lib/formatPi'
 
 const DEFAULT_CENTER: [number, number] = [25.0343, -77.3963]
 const DEFAULT_ZOOM = 12
@@ -93,7 +94,7 @@ function MapViewInner({ center, zoom, listings, radius, onError }: MapViewInnerP
           title.style.cssText = 'font-weight:600;font-size:13px;margin-bottom:3px;color:#fff;'
           popupContent.appendChild(title)
           const price = document.createElement('div')
-          price.textContent = `${listing.priceInPi.toFixed(2)} π`
+          price.textContent = `${formatPi(listing.priceInPi)} Pi`
           price.style.cssText = 'color:#F0C040;font-weight:700;font-size:15px;'
           popupContent.appendChild(price)
           const location = document.createElement('div')
@@ -200,7 +201,7 @@ export default function MapView() {
         <button
           onClick={() => setMapError(null)}
           className="px-4 py-2 rounded-lg font-medium text-sm"
-          style={{ backgroundColor: 'var(--color-gold)', color: '#000' }}
+          style={{ backgroundColor: 'var(--color-gold)', color: '#FFFFFF' }}
         >
           Retry
         </button>
@@ -230,7 +231,7 @@ export default function MapView() {
             <button
               onClick={() => window.location.reload()}
               className="px-4 py-2 rounded-lg font-medium text-sm"
-              style={{ backgroundColor: 'var(--color-gold)', color: '#000' }}
+              style={{ backgroundColor: 'var(--color-gold)', color: '#FFFFFF' }}
             >
               Reload Page
             </button>

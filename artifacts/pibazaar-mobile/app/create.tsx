@@ -331,7 +331,7 @@ export default function CreateScreen() {
               />
             </Field>
 
-            <Field label="Price (π)" colors={colors}>
+            <Field label="Price (Pi)" colors={colors}>
               <TextInput
                 style={inputStyle(colors)}
                 value={priceText}

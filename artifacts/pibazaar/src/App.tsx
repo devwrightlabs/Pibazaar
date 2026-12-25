@@ -7,7 +7,6 @@ import Navbar from "@/components/Navbar";
 import RootErrorBoundary from "@/components/RootErrorBoundary";
 import GlobalModal from "@/components/GlobalModal";
 import BottomNav from "@/components/BottomNav";
-import LegalFooter from "@/components/LegalFooter";
 import ErrorBoundary from "@/components/ErrorBoundary";
 
 // Pages
@@ -37,11 +36,27 @@ import ShippingPage from "@/app/shipping/page";
 import EscrowPage from "@/app/transactions/escrow/[transactionId]/page";
 import NotFound from "@/app/not-found";
 import SavedPage from "@/app/saved/page";
-import HelpPage from "@/app/help/page";
 import SupportPage from "@/app/support/page";
 import RefundPage from "@/app/refund/page";
+import SavedSearchesPage from "@/app/saved-searches/page";
+import DiscoveryPage from "@/app/discovery/page";
+import SellerAnalyticsPage from "@/app/seller/analytics/page";
+import DisputesPage from "@/app/disputes/page";
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      // Client errors (404 not found, 401/403 unauthorized, ...) will not succeed
+      // on retry, so fail fast instead of leaving pages on skeletons for seconds.
+      // Server (5xx) and network errors keep React Query's default retry behavior.
+      retry: (failureCount, error) => {
+        const status = (error as { status?: unknown } | null)?.status;
+        if (typeof status === "number" && status >= 400 && status < 500) return false;
+        return failureCount < 3;
+      },
+    },
+  },
+});
 
 function AppRoutes() {
   return (
@@ -69,12 +84,18 @@ function AppRoutes() {
         <Route path="/profile" component={ProfilePage} />
         <Route path="/settings" component={SettingsPage} />
         <Route path="/terms" component={TermsPage} />
+        <Route path="/support" component={SupportPage} />
+        <Route path="/help" component={SupportPage} />
+        <Route path="/refund" component={RefundPage} />
+        <Route path="/refunds" component={RefundPage} />
         <Route path="/shipping" component={ShippingPage} />
         <Route path="/transactions/escrow/:transactionId" component={EscrowPage} />
         <Route path="/saved" component={SavedPage} />
-        <Route path="/help" component={HelpPage} />
-        <Route path="/support" component={SupportPage} />
-        <Route path="/refund" component={RefundPage} />
+        <Route path="/saved-searches" component={SavedSearchesPage} />
+        <Route path="/discovery" component={DiscoveryPage} />
+        <Route path="/analytics" component={SellerAnalyticsPage} />
+        <Route path="/seller/analytics" component={SellerAnalyticsPage} />
+        <Route path="/disputes" component={DisputesPage} />
         <Route component={NotFound} />
       </Switch>
     </ErrorBoundary>
@@ -93,7 +114,6 @@ function App() {
               <AppRoutes />
             </RootErrorBoundary>
             <GlobalModal />
-            <LegalFooter />
             <BottomNav />
           </PiAuthProvider>
         </ThemeProvider>

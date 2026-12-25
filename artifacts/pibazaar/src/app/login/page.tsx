@@ -1,10 +1,10 @@
 /**
  * Login — BazaarNet
  *
- * Single-step authentication: one "Login with Pi" button that runs the Pi SDK
+ * Single-step authentication: one "Sign in with Pi" button that runs the Pi SDK
  * (`username` scope) via the shared auth provider. The provider awaits Pi.init()
  * fully before authenticating, sends the access token to the backend, and the
- * backend validates it via POST to the Pi auth login endpoint (no API key)
+ * backend exchanges it server-side via Pi App Studio POST /pi/auth/v1/login (no Pi API key)
  * before issuing our JWT session. Login is gesture-only — `Pi.authenticate()` is
  * never called automatically on load (the Pi Browser only opens its "Allow"
  * dialog from a user tap). Returning users with a saved session are restored by
@@ -13,9 +13,11 @@
 
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'wouter'
+import { motion } from 'framer-motion'
+import { ShieldCheck, Lock, Store } from 'lucide-react'
 import { useAuth } from '@/components/providers/PiAuthProvider'
 import { piDebugAlert } from '@/lib/pi-sdk'
-import { Button } from '@/components/ui/button'
+import BazaarNetLogo from '@/components/BazaarNetLogo'
 
 export default function LoginPage() {
   const [, navigate] = useLocation()
@@ -47,35 +49,32 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-background p-4">
-      <div className="w-full max-w-xs space-y-6">
-        {/* Header */}
-        <div className="text-center">
-          <div className="inline-flex items-center justify-center w-12 h-12 rounded-full mb-4 bg-primary">
-            <span className="font-bold text-primary-foreground text-xl">π</span>
+    <main className="min-h-[calc(100dvh-56px)] flex items-start justify-center bg-background px-4 pt-6 pb-32">
+      <motion.div
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, ease: [0.2, 0.8, 0.2, 1] }}
+        className="w-full max-w-[398px] space-y-4"
+      >
+        <section className="pb-hero text-center">
+          <div className="relative z-10 flex flex-col items-center">
+            <div className="mb-4 rounded-[18px] p-1 bg-white/15 backdrop-blur border border-white/20">
+              <BazaarNetLogo size={56} />
+            </div>
+            <h1 className="text-[26px] leading-[32px] font-bold font-heading tracking-tight text-white">Welcome to BazaarNet</h1>
+            <p className="mt-1 text-[14px] leading-[20px] text-white/80 max-w-[280px]">
+              The escrow-protected marketplace for Pioneers.
+            </p>
           </div>
-          <h1 className="text-2xl font-bold mb-1 font-heading text-foreground">BazaarNet</h1>
-          <p className="text-sm text-muted-foreground">
-            The decentralized marketplace for Pioneers.
-          </p>
-        </div>
+        </section>
 
-        {/* Card */}
-        <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
-          <p className="text-sm text-center text-muted-foreground">
+        <section className="pb-card p-5 space-y-4">
+          <p className="text-[14px] text-center text-[#5F6A73]">
             Sign in with your Pi account to start buying and selling.
           </p>
 
           {authError && (
-            <div
-              role="alert"
-              className="p-3 rounded-xl text-sm border"
-              style={{
-                backgroundColor: 'rgba(239,68,68,0.1)',
-                borderColor: 'rgba(239,68,68,0.4)',
-                color: '#FCA5A5',
-              }}
-            >
+            <div role="alert" className="p-3 rounded-xl text-[13px] font-medium bg-[#FCE8E6] text-[#C62828]">
               {authError}
             </div>
           )}
@@ -83,30 +82,42 @@ export default function LoginPage() {
           {/* Disabled state is tied ONLY to an in-flight login attempt — never to
               session-restore loading, so a stalled GET /auth/me can't leave the
               button permanently dead. */}
-          <Button
+          <motion.button
+            whileTap={{ scale: 0.97 }}
             type="button"
-            size="lg"
             onClick={() => void handlePiLogin()}
-            loading={piLoading}
             disabled={piLoading}
-            className="w-full gap-2"
+            aria-busy={piLoading}
+            className="w-full h-[52px] rounded-2xl bg-white text-[#0B555C] border-[1.5px] border-[#0F6B73]/30 font-bold text-[16px] flex items-center justify-center gap-2 shadow-[0_10px_24px_-14px_rgba(15,107,115,0.7)] disabled:opacity-60"
           >
-            <span aria-hidden="true">π</span>
-            <span>{piLoading ? 'Connecting to Pi Browser…' : 'Login with Pi'}</span>
-          </Button>
-        </div>
+            <span>{piLoading ? 'Connecting to Pi Browser…' : 'Sign in with Pi'}</span>
+          </motion.button>
 
-        <p className="text-xs text-center text-muted-foreground">
+          <div className="grid grid-cols-3 gap-2 pt-1">
+            {[
+              { Icon: Lock, label: 'Pi Escrow' },
+              { Icon: ShieldCheck, label: 'Pi Auth only' },
+              { Icon: Store, label: 'Free to browse' },
+            ].map(({ Icon, label }) => (
+              <div key={label} className="flex flex-col items-center gap-1 rounded-xl bg-[#FBF7F1] border border-[#EADFCF] py-2 px-1 text-center">
+                <Icon className="w-4 h-4 text-[#0F6B73]" />
+                <span className="text-[11px] font-semibold leading-[14px] text-[#182026]">{label}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <p className="text-[12px] text-center text-[#5F6A73]">
           By continuing, you agree to our{' '}
-          <Link href="/terms" className="text-primary hover:underline">
+          <Link href="/terms" className="text-[#0F6B73] font-semibold hover:underline">
             Terms of Service
           </Link>{' '}
           and{' '}
-          <Link href="/privacy" className="text-primary hover:underline">
+          <Link href="/privacy" className="text-[#0F6B73] font-semibold hover:underline">
             Privacy Policy
           </Link>
         </p>
-      </div>
+      </motion.div>
     </main>
   )
 }

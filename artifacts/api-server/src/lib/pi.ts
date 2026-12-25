@@ -2,18 +2,13 @@ import { env } from "./env";
 
 const PI_API_BASE = "https://api.minepi.com/v2";
 
-/**
- * PiNet-compliant auth exchange. The platform forbids server-side
- * GET https://api.minepi.com/v2/me. Identity comes only from this login
- * endpoint, and only sessionToken, uid, and username are trusted.
- */
-const PI_AUTH_LOGIN_URL =
+/** Pi App Studio server-side login exchange (Pi Auth ONLY; no Pi API key needed). */
+export const APP_STUDIO_LOGIN_URL =
   "https://backend.appstudio-u7cm9zhmha0ruwv8.piappengine.com/pi/auth/v1/login";
 
 export interface PiMeResponse {
   uid: string;
   username: string;
-  sessionToken: string;
 }
 
 export class PiApiError extends Error {
@@ -25,46 +20,35 @@ export class PiApiError extends Error {
   }
 }
 
-function asRecord(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === "object"
-    ? (value as Record<string, unknown>)
-    : null;
-}
-
-function pickString(source: Record<string, unknown> | null, key: string): string {
-  const value = source?.[key];
-  return typeof value === "string" ? value.trim() : "";
-}
-
 /**
- * Exchange a Pi access token for the Pioneer identity.
- * No Pi API key is used. Only `sessionToken`, `uid`, and `username` from the
- * response are read; every other field is ignored.
+ * Verify a Pi SDK access token by exchanging it server-side via Pi App Studio
+ * (POST /pi/auth/v1/login with { accessToken }). No Pi API key is needed.
+ * Returns ONLY the uid/username verified by App Studio; any browser-supplied
+ * uid/username must be ignored by callers.
  */
 export async function verifyPiToken(accessToken: string): Promise<PiMeResponse> {
-  const res = await fetch(PI_AUTH_LOGIN_URL, {
+  const res = await fetch(APP_STUDIO_LOGIN_URL, {
     method: "POST",
-    headers: {
-      Accept: "application/json",
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify({ accessToken }),
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ accessToken: accessToken.trim() }),
   });
   if (!res.ok) {
-    throw new PiApiError("Failed to verify Pi access token", 401);
+    throw new PiApiError(
+      "Failed to verify Pi access token",
+      res.status === 401 || res.status === 403 ? 401 : 502,
+    );
   }
-
-  const raw = asRecord(await res.json());
-  const nested = asRecord(raw?.user) ?? asRecord(raw?.data);
-  const uid = pickString(raw, "uid") || pickString(nested, "uid");
-  const username = pickString(raw, "username") || pickString(nested, "username");
-  const sessionToken =
-    pickString(raw, "sessionToken") || pickString(nested, "sessionToken");
-
-  if (!uid || !username || !sessionToken) {
-    throw new PiApiError("Invalid Pi auth response", 502);
+  const data = (await res.json().catch(() => null)) as {
+    sessionToken?: string;
+    user?: { uid?: unknown; username?: unknown };
+  } | null;
+  const uid = typeof data?.user?.uid === "string" ? data.user.uid.trim() : "";
+  const username =
+    typeof data?.user?.username === "string" ? data.user.username.trim() : "";
+  if (!uid || !username) {
+    throw new PiApiError("Invalid App Studio response: missing user identity", 502);
   }
-  return { uid, username, sessionToken };
+  return { uid, username };
 }
 
 function requirePiApiKey(): string {

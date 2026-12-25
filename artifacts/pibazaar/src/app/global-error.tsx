@@ -22,7 +22,7 @@ export default function GlobalErrorPage({ error, reset }: GlobalErrorPageProps) 
           <button
             onClick={reset}
             className="mb-4 rounded-md px-4 py-2 text-sm font-semibold"
-            style={{ backgroundColor: 'var(--color-gold)', color: '#000' }}
+            style={{ backgroundColor: 'var(--color-gold)', color: '#FFFFFF' }}
           >
             Retry
           </button>

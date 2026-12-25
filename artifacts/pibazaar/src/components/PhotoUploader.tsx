@@ -305,7 +305,7 @@ export default function PhotoUploader({ photos, onPhotosChange }: Props) {
               {index === 0 && !item.uploading && !item.error && (
                 <span
                   className="absolute bottom-1 left-1 text-xs font-bold px-1.5 py-0.5 rounded-full"
-                  style={{ backgroundColor: 'var(--color-gold)', color: '#000' }}
+                  style={{ backgroundColor: 'var(--color-gold)', color: '#FFFFFF' }}
                 >
                   &#9733; Cover
                 </span>

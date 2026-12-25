@@ -8,7 +8,7 @@ description: Why/how PiBazaar signup is gated to verified Pioneers, and the CORS
 **Rule:** Account creation requires a valid Pi identity. The web client runs the
 Pi SDK `authenticate(['username'])` (username scope only) and submits the
 `accessToken`; the backend `/auth/signup` re-verifies it via the Pi Platform
-(`verifyPiToken` → `GET /v2/me` with Bearer, no API key) BEFORE inserting the
+(`verifyPiToken` → Pi App Studio `POST /pi/auth/v1/login`, no API key) BEFORE inserting the
 user, and rejects with 403 if missing/invalid. The web auth UI is Pi-only — the
 manual username/password sign-up + login form was removed in favour of a single
 "Login with Pi" button (on both `/login` and the home hero); one Pi login
@@ -55,7 +55,7 @@ may sign up; this blocks normal-browser/bot signups. The Pi SDK only exists insi
 the Pi Browser, so signup is intentionally impossible elsewhere (mobile native
 included).
 
-**KYC limitation:** Pi's public `/v2/me` returns only `uid` + `username` (no KYC
+**KYC limitation:** Pi App Studio's login exchange returns only `uid` + `username` (no KYC
 boolean). "Verified Pioneer" therefore means "holds a valid Pi-issued identity
 token" — the strongest gate the public API allows. Do not promise KYC-level
 verification.
@@ -105,16 +105,8 @@ URL to the current deployment, not to change code.
   `waitForPiSdk()` polls for `window.Pi` (~4s) and `describePiSdkUnavailable()`
   builds the user-facing diagnostic.
 
-# Pi SDK sandbox flag
+# Pi SDK init (App Studio spec)
 
-- `Pi.init({ sandbox })` is environment-specific and getting it wrong is silent:
-  the **Pi Sandbox** (`sandbox.minepi.com`) embeds the app in an iframe and
-  REQUIRES `sandbox: true` — with `false` its handshake never completes and it
-  hangs forever on its own purple "Translation loading…" overlay (the app itself
-  renders fine everywhere else; symptom is sandbox-only). The **real Pi Browser**
-  (production) needs `sandbox: false`.
-  **Why:** a hardcoded flag can only satisfy one of the two; testing happens in
-  the Sandbox while users live in the Pi Browser.
-  **How to apply:** resolve it dynamically (see `pi-sdk.ts resolvePiSandboxMode`):
-  `VITE_PI_SANDBOX` override → else auto-detect a `sandbox.minepi.com` embedder via
-  `window.location.ancestorOrigins` / `document.referrer` → else `false`.
+- Always call `Pi.init({ version: '2.0' })` with NO `sandbox` flag — the Pi SDK
+  auto-detects sandbox vs production. Superseded older guidance that toggled a
+  `sandbox` flag per environment.

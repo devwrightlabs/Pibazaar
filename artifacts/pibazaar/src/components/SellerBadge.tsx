@@ -26,7 +26,7 @@ const BADGE_CONFIG: Record<Exclude<BadgeLevel, 'none'>, {
   gold: {
     emoji: '🥇',
     label: 'Gold Seller',
-    style: { backgroundColor: 'var(--color-gold)', color: '#000' },
+    style: { backgroundColor: 'var(--color-gold)', color: '#FFFFFF' },
   },
   platinum: {
     emoji: '💎',

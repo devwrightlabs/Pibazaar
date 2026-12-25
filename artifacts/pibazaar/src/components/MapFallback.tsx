@@ -73,7 +73,7 @@ export default function MapFallback({ onLocationFound, onRetryLocation }: Props)
           onClick={() => void handleSearch()}
           disabled={loading || !city.trim()}
           className="w-full py-3 rounded-xl text-sm font-semibold disabled:opacity-50"
-          style={{ backgroundColor: 'var(--color-gold)', color: '#000' }}
+          style={{ backgroundColor: 'var(--color-gold)', color: '#FFFFFF' }}
         >
           {loading ? 'Searching...' : 'Search City'}
         </button>

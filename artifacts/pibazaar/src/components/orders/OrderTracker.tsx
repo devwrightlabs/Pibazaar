@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import StarRating from '@/components/ui/StarRating'
 import type { Escrow, EscrowStatus, ReleaseType } from '@/lib/api/types'
+import { formatPi } from '@/lib/formatPi'
 
 /**
  * OrderTracker — Visual escrow timeline + role-based lifecycle actions.
@@ -27,7 +28,7 @@ interface OrderTrackerProps {
 const STATUS_META: Record<EscrowStatus, { label: string; color: string }> = {
   pending: { label: 'Pending Payment', color: 'var(--color-gold)' },
   funded: { label: 'Funded in Escrow', color: '#3B82F6' },
-  shipped: { label: 'Shipped', color: '#8B5CF6' },
+  shipped: { label: 'Shipped', color: '#C8643B' },
   delivered: { label: 'Delivered', color: '#14B8A6' },
   released: { label: 'Released', color: 'var(--color-success)' },
   completed: { label: 'Completed', color: 'var(--color-success)' },
@@ -303,10 +304,10 @@ export default function OrderTracker({ escrowId, onBack }: OrderTrackerProps) {
           <div className="flex justify-between text-sm">
             <span style={{ color: 'var(--color-subtext)' }}>Amount</span>
             <span className="font-bold" style={{ color: 'var(--color-gold)' }}>
-              {e.amountPi.toFixed(2)} π
+              {formatPi(e.amountPi)} Pi
             </span>
           </div>
-          <Row label="Platform fee" value={`${e.platformFeePi.toFixed(2)} π`} />
+          <Row label="Platform fee" value={`${formatPi(e.platformFeePi)} Pi`} />
           <Row label="Date" value={new Date(e.createdAt).toLocaleDateString()} />
         </div>
 
@@ -392,7 +393,7 @@ export default function OrderTracker({ escrowId, onBack }: OrderTrackerProps) {
                     {m.title}
                   </p>
                   <p className="text-xs" style={{ color: 'var(--color-gold)' }}>
-                    {m.amountPi.toFixed(2)} π
+                    {formatPi(m.amountPi)} Pi
                   </p>
                 </div>
                 {m.status === 'released' ? (
