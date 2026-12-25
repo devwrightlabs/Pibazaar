@@ -86,7 +86,7 @@ function BrowseContent() {
       <div className="px-4 pt-4">
         <div className="flex items-end justify-between gap-3 mb-4">
           <div>
-            <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#C8643B]">Marketplace</p>
+            <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#9A4A26]">Marketplace</p>
             <h1 className="text-[26px] leading-[32px] font-bold font-heading tracking-tight text-[#182026]">
               Search &amp; discover
             </h1>
@@ -148,7 +148,7 @@ function BrowseContent() {
                 whileTap={{ scale: 0.95 }}
                 onClick={() => setCondition(c.value)}
                 aria-pressed={isActive}
-                className="pb-chip !h-8 !text-[12px]"
+                className="pb-chip !h-11 !min-h-[44px] !text-[12px]"
               >
                 {c.label}
               </motion.button>
@@ -164,7 +164,7 @@ function BrowseContent() {
           <select
             value={sort}
             onChange={(e) => setSort(e.target.value as NonNullable<ListingQuery['sort']>)}
-            className="h-8 max-w-[124px] rounded-full pl-8 pr-2 text-[12px] font-bold bg-white text-[#0F6B73] border border-[#EADFCF] shadow-sm appearance-none cursor-pointer focus:outline-none truncate"
+            className="h-11 min-h-[44px] max-w-[140px] rounded-full pl-8 pr-2 text-[12px] font-bold bg-white text-[#0F6B73] border border-[#EADFCF] shadow-sm appearance-none cursor-pointer focus:outline-none truncate"
             aria-label="Sort listings"
           >
             {SORTS.map((s) => (

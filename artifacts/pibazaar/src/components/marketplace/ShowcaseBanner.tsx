@@ -5,7 +5,7 @@ export default function ShowcaseBanner({ active }: { active: boolean }) {
     <div
       role="status"
       data-testid="showcase-banner"
-      className="mx-4 mb-3 px-3.5 py-2.5 rounded-2xl bg-[#FBEFD9] border border-[#F0DDB8] text-[12.5px] leading-[18px] font-semibold text-[#7A4E10]"
+      className="mx-4 mb-3 bn-showcase-banner px-3.5 py-2.5 rounded-2xl bg-[#FBEFD9] border border-[#F0DDB8] text-[12.5px] leading-[18px] font-semibold text-[#7A4E10]"
     >
       Showing preview sample listings — sign in with Pi to publish the first live listing.
     </div>

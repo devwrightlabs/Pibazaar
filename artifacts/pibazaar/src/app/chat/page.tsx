@@ -73,8 +73,8 @@ export function ConversationList() {
           <EmptyDescription>Sign in to start and read conversations.</EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
-          <Link href="/login">
-            <Button>Log in</Button>
+          <Link href="/login" className="inline-flex items-center justify-center font-semibold transition-all duration-150 active:scale-95 disabled:opacity-50 disabled:pointer-events-none bg-gold text-white hover:opacity-90 px-5 py-2.5 text-sm rounded-xl min-h-[44px]">
+            Log in
           </Link>
         </EmptyContent>
       </Empty>
@@ -117,8 +117,8 @@ export function ConversationList() {
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
-          <Link href="/browse">
-            <Button>Browse listings</Button>
+          <Link href="/browse" className="inline-flex items-center justify-center font-semibold transition-all duration-150 active:scale-95 disabled:opacity-50 disabled:pointer-events-none bg-gold text-white hover:opacity-90 px-5 py-2.5 text-sm rounded-xl min-h-[44px]">
+            Browse listings
           </Link>
         </EmptyContent>
       </Empty>
@@ -140,10 +140,12 @@ export default function ChatPage() {
       <div className="mx-auto max-w-2xl px-4 pt-6 pb-24">
         <div className="flex items-center justify-between mb-6">
           <h1 className="font-heading text-2xl font-bold text-foreground">Messages</h1>
-          <Link href="/chat/new">
-            <Button size="icon" aria-label="New message" className="rounded-full">
-              +
-            </Button>
+          <Link
+            href="/chat/new"
+            aria-label="New message"
+            className="inline-flex items-center justify-center font-semibold transition-all duration-150 active:scale-95 disabled:opacity-50 disabled:pointer-events-none text-text-sub hover:bg-control-bg p-2 p-2 rounded-lg min-h-[44px] min-w-[44px] rounded-full"
+          >
+            +
           </Link>
         </div>
         <ConversationList />

@@ -299,3 +299,19 @@ body {
 @media (prefers-reduced-motion: reduce) {
   .skeleton-shimmer { animation: none; }
 }
+
+/* Wave 3: on short phones (<=820px tall, e.g. 375x812) tighten the signed-out home
+   hero so the "Search listings" input sits fully above the fixed bottom nav on first paint. */
+@media (max-height: 820px) {
+  .bn-home-hero { padding-top: 10px !important; padding-bottom: 10px !important; }
+  .bn-home-hero-title { margin-top: 6px; }
+  .bn-home-hero-cta { margin-top: 8px; }
+  .bn-home-hero-trust { margin-top: 6px; }
+  .bn-home-quick { padding-top: 6px; padding-bottom: 6px; }
+  .bn-home-hero-section { padding-top: 4px; }
+  .bn-home-hero-section > .bn-home-hero { margin-bottom: 4px; }
+  .bn-home-quick-link { padding-top: 6px; padding-bottom: 6px; min-height: 44px; }
+  .bn-home-feed-head { margin-top: 4px; margin-bottom: 4px; }
+  .bn-home-cats { margin-top: 4px; }
+  .bn-showcase-banner { margin-bottom: 8px; }
+}

@@ -64,8 +64,8 @@ export default function NewMessagePage() {
               <EmptyDescription>Sign in to start a conversation.</EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
-              <Link href="/login">
-                <Button>Log in</Button>
+              <Link href="/login" className="inline-flex items-center justify-center font-semibold transition-all duration-150 active:scale-95 disabled:opacity-50 disabled:pointer-events-none bg-gold text-white hover:opacity-90 px-5 py-2.5 text-sm rounded-xl min-h-[44px]">
+                Log in
               </Link>
             </EmptyContent>
           </Empty>
@@ -110,8 +110,8 @@ export default function NewMessagePage() {
               </EmptyDescription>
             </EmptyHeader>
             <EmptyContent>
-              <Link href="/browse">
-                <Button>Browse listings</Button>
+              <Link href="/browse" className="inline-flex items-center justify-center font-semibold transition-all duration-150 active:scale-95 disabled:opacity-50 disabled:pointer-events-none bg-gold text-white hover:opacity-90 px-5 py-2.5 text-sm rounded-xl min-h-[44px]">
+                Browse listings
               </Link>
             </EmptyContent>
           </Empty>

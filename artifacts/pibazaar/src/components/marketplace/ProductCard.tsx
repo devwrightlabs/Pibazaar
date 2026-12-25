@@ -108,11 +108,11 @@ function SellerLine({ item }: { item: Listing }) {
   const locationText = [item.city, item.country].filter(Boolean).join(', ')
   return (
     <div className="flex items-center justify-between gap-2 min-w-0">
-      <span className="flex items-center gap-1 text-[12px] text-[#5F6A73] min-w-0">
+      <span className="flex items-start gap-1 text-[12px] text-[#5F6A73] min-w-0">
         {locationText ? (
           <>
-            <MapPin className="w-3 h-3 shrink-0" />
-            <span className="truncate">{locationText}</span>
+            <MapPin className="w-3 h-3 shrink-0 mt-[2px]" />
+            <span className="whitespace-normal break-words leading-[15px]">{locationText}</span>
           </>
         ) : (
           <span className="truncate">{item.productType === 'digital' ? 'Digital delivery' : 'Ships worldwide'}</span>

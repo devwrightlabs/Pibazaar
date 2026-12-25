@@ -217,7 +217,7 @@ export default function SupportPage() {
         <button
           type="button"
           onClick={() => openNewForm(tab)}
-          className="inline-flex items-center gap-1 h-9 px-3 rounded-xl bg-[#0F6B73] text-white text-[13px] font-semibold active:scale-95 transition-transform"
+          className="inline-flex items-center gap-1 h-11 min-h-[44px] px-3 rounded-xl bg-[#0F6B73] text-white text-[13px] font-semibold active:scale-95 transition-transform"
         >
           <Plus className="w-4 h-4" />
           New
@@ -246,7 +246,7 @@ export default function SupportPage() {
                 role="tab"
                 aria-selected={active}
                 onClick={() => setTab(key)}
-                className="flex items-center justify-center gap-1.5 h-10 rounded-xl text-[13px] font-semibold transition-colors"
+                className="flex items-center justify-center gap-1.5 h-11 min-h-[44px] rounded-xl text-[13px] font-semibold transition-colors"
                 style={{
                   backgroundColor: active ? '#FFFFFF' : 'transparent',
                   color: active ? '#0F6B73' : '#5A6570',
@@ -553,15 +553,15 @@ export default function SupportPage() {
           </div>
           <p className="text-[13px] text-[#5A6570]">
             Prefer email? Reach us anytime at{' '}
-            <a href="mailto:devwrightlabs@gmail.com" className="font-semibold text-[#0F6B73] underline">
+            <a href="mailto:devwrightlabs@gmail.com" className="inline-flex items-center min-h-[44px] px-1 font-semibold text-[#0F6B73] underline">
               devwrightlabs@gmail.com
             </a>
             . Include your Pi username and order ID if applicable.
           </p>
           <div className="flex flex-wrap gap-3 pt-1 text-[13px] font-semibold text-[#0F6B73]">
-            <Link href="/refund" className="hover:underline">Refund Policy</Link>
-            <Link href="/terms" className="hover:underline">Terms of Service</Link>
-            <Link href="/privacy" className="hover:underline">Privacy Policy</Link>
+            <Link href="/refund" className="inline-flex items-center min-h-[44px] px-1 hover:underline">Refund Policy</Link>
+            <Link href="/terms" className="inline-flex items-center min-h-[44px] px-1 hover:underline">Terms of Service</Link>
+            <Link href="/privacy" className="inline-flex items-center min-h-[44px] px-1 hover:underline">Privacy Policy</Link>
           </div>
         </section>
       </div>

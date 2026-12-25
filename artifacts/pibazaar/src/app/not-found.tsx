@@ -20,9 +20,10 @@ export default function NotFound() {
         href="/"
         className="px-6 py-3 rounded-2xl font-semibold"
         style={{
-          backgroundColor: 'var(--color-gold)',
-          color: '#0A0A0F',
+          backgroundColor: '#0B555C',
+          color: '#FFFFFF',
           fontFamily: 'Sora, sans-serif',
+          minHeight: 44,
         }}
       >
         Back to BazaarNet

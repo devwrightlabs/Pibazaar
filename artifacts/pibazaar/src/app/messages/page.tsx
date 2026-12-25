@@ -13,7 +13,7 @@ export default function MessagesPage() {
         <Link
           href="/chat/new"
           aria-label="New message"
-          className="inline-flex items-center justify-center w-10 h-10 rounded-full bg-[#0F6B73] text-[#FFFFFF] active:scale-95 transition"
+          className="inline-flex items-center justify-center w-11 h-11 rounded-full bg-[#0F6B73] text-[#FFFFFF] active:scale-95 transition"
         >
           <Plus className="w-5 h-5" />
         </Link>

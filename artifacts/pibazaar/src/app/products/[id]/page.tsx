@@ -191,7 +191,7 @@ export default function ProductDetailPage() {
       }
     >
       {/* Gallery */}
-      <div className={`relative w-full ${sample ? 'aspect-[9/4]' : 'aspect-[4/3]'} rounded-[24px] overflow-hidden bg-[#F5EDE0] shadow-[0_12px_32px_-18px_rgba(74,52,25,0.45)]`}>
+      <div className={`relative w-full ${sample ? 'aspect-[3/1]' : 'aspect-[4/3]'} rounded-[24px] overflow-hidden bg-[#F5EDE0] shadow-[0_12px_32px_-18px_rgba(74,52,25,0.45)]`}>
         <AnimatePresence mode="wait" initial={false}>
           {showImg ? (
             <motion.img
@@ -333,40 +333,11 @@ export default function ProductDetailPage() {
         </p>
       )}
 
-      {/* Seller card */}
-      <section className="pb-card p-4 flex items-center gap-3">
-        <div
-          className="w-12 h-12 rounded-full flex items-center justify-center text-[18px] font-bold text-white shrink-0"
-          style={{ background: 'linear-gradient(160deg, #17808A 0%, #0B555C 100%)' }}
-        >
-          {sellerName.charAt(0).toUpperCase()}
-        </div>
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="text-[15px] font-semibold text-[#182026] truncate">@{sellerName}</p>
-          <VerifiedPioneerPill
-            isVerified={Boolean(seller?.isVerified || seller?.isKycVerified)}
-            trustScore={seller?.trustScore ?? 0}
-            reviewCount={(seller as { reviewCount?: number } | null)?.reviewCount ?? 0}
-          />
-          {typeof seller?.totalSales === 'number' && seller.totalSales > 0 && (
-            <p className="text-[12px] text-[#5F6A73]">{seller.totalSales} completed sales</p>
-          )}
-        </div>
-        {!isOwner && !sample && (
-          <motion.button
-            whileTap={{ scale: 0.95 }}
-            type="button"
-            onClick={handleMessageSeller}
-            disabled={startConversation.isPending}
-            className="shrink-0 h-10 px-3.5 rounded-xl bg-[#F5EDE0] text-[#0F6B73] text-[13px] font-bold disabled:opacity-60"
-          >
-            Message
-          </motion.button>
-        )}
-      </section>
-
+      {/* Sample listings put the escrow steps ahead of the seller card so every step
+          clears the fixed bottom nav on first paint (390x844 & 375x812). */}
+      <div className="flex flex-col gap-4">
       {/* Pi Escrow protection breakdown */}
-      <section className="rounded-[20px] border border-[#CFE3E2] bg-[#F1F8F7] p-4 space-y-3">
+      <section className={"rounded-[20px] border border-[#CFE3E2] bg-[#F1F8F7] p-4 space-y-3" + (sample ? " order-first" : "")}>
         <div className="flex items-center gap-2">
           <div className="w-8 h-8 rounded-xl bg-[#0F6B73] text-white flex items-center justify-center">
             <ShieldCheck className="w-4.5 h-4.5" />
@@ -397,6 +368,40 @@ export default function ProductDetailPage() {
           ))}
         </ol>
       </section>
+
+      {/* Seller card */}
+      <section className={"pb-card p-4 flex items-center gap-3" + (sample ? "" : " order-first")}>
+        <div
+          className="w-12 h-12 rounded-full flex items-center justify-center text-[18px] font-bold text-white shrink-0"
+          style={{ background: 'linear-gradient(160deg, #17808A 0%, #0B555C 100%)' }}
+        >
+          {sellerName.charAt(0).toUpperCase()}
+        </div>
+        <div className="min-w-0 flex-1 space-y-1">
+          <p className="text-[15px] font-semibold text-[#182026] truncate">@{sellerName}</p>
+          <VerifiedPioneerPill
+            isVerified={Boolean(seller?.isVerified || seller?.isKycVerified)}
+            trustScore={seller?.trustScore ?? 0}
+            reviewCount={(seller as { reviewCount?: number } | null)?.reviewCount ?? 0}
+          />
+          {typeof seller?.totalSales === 'number' && seller.totalSales > 0 && (
+            <p className="text-[12px] text-[#5F6A73]">{seller.totalSales} completed sales</p>
+          )}
+        </div>
+        {!isOwner && !sample && (
+          <motion.button
+            whileTap={{ scale: 0.95 }}
+            type="button"
+            onClick={handleMessageSeller}
+            disabled={startConversation.isPending}
+            className="shrink-0 h-10 px-3.5 rounded-xl bg-[#F5EDE0] text-[#0F6B73] text-[13px] font-bold disabled:opacity-60"
+          >
+            Message
+          </motion.button>
+        )}
+      </section>
+
+      </div>
 
       {/* Description */}
       {listing.description && (

@@ -50,7 +50,7 @@ function FeedContent({ initialListings = [] }: MarketplaceFeedProps) {
         {/* Category navigation — placed above the showcase notice and feed so every
             chip sits fully above the fixed bottom nav on first paint (390x844 & 375x812). */}
         {viewMode !== 'swipe' && (
-          <div className="px-4 mt-2 mb-1" data-testid="category-nav">
+          <div className="px-4 mt-2 mb-1 bn-home-cats" data-testid="category-nav">
             <CategoryNav activeCategory={activeCategory} onSelect={setCategory} />
           </div>
         )}
