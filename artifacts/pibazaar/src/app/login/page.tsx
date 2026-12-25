@@ -4,7 +4,7 @@
  * Single-step authentication: one "Sign in with Pi" button that runs the Pi SDK
  * (`username` scope) via the shared auth provider. The provider awaits Pi.init()
  * fully before authenticating, sends the access token to the backend, and the
- * backend exchanges it server-side via Pi App Studio POST /pi/auth/v1/login (no Pi API key)
+ * backend verifies it server-side via Pi Platform GET /v2/me (no Pi API key)
  * before issuing our JWT session. Login is gesture-only — `Pi.authenticate()` is
  * never called automatically on load (the Pi Browser only opens its "Allow"
  * dialog from a user tap). Returning users with a saved session are restored by

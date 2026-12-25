@@ -1,5 +1,9 @@
 // Pi SDK wrapper with try/catch for all calls
 
+import { getPiInitOptions, isPiSandboxEnvironment } from './pi-sandbox'
+
+export { getPiInitOptions, isPiSandboxEnvironment } from './pi-sandbox'
+
 declare global {
   interface Window {
     Pi?: PiSDK
@@ -11,7 +15,7 @@ declare global {
 interface PiSDK {
   // Pi SDK 2.0 returns a Promise from init(); older builds returned void. Treat
   // it as a Promise and await it fully before any authenticate()/payment call.
-  init: (config: { version: '2.0' }) => Promise<void> | void
+  init: (config: { version: '2.0'; sandbox?: boolean }) => Promise<void> | void
   authenticate: (scopes: string[], onIncompletePaymentFound: (payment: PiPayment) => void) => Promise<PiAuthResult>
   createPayment: (paymentData: PiPaymentData, callbacks: PiPaymentCallbacks) => void
   openShareDialog: (title: string, message: string) => void
@@ -187,51 +191,19 @@ export function piDebugAlert(message: string): void {
 
 /**
  * Detect whether the app is embedded by the Pi Sandbox (https://sandbox.minepi.com)
- * iframe. Used ONLY to decide whether Pi sign-in can work in this environment
- * (see isPiBrowserEnvironment). Per the Pi App Studio spec, Pi.init is always
- * called as `Pi.init({ version: '2.0' })` with no environment flag — the SDK
- * auto-detects its mode.
+ * iframe. Used to decide whether Pi sign-in can work in this environment
+ * (see isPiBrowserEnvironment) and whether Pi.init must receive `sandbox: true`.
  */
-/** True only when `value` is a URL whose host is exactly the Pi Sandbox. */
-function isPiSandboxHostUrl(value: string): boolean {
-  try {
-    return new URL(value).hostname === 'sandbox.minepi.com'
-  } catch {
-    return false
-  }
-}
-
 function isEmbeddedByPiSandbox(): boolean {
-  if (typeof window === 'undefined') return false
-
-  try {
-    const ancestors = (window.location as Location & { ancestorOrigins?: DOMStringList })
-      .ancestorOrigins
-    if (ancestors) {
-      for (let i = 0; i < ancestors.length; i++) {
-        if (isPiSandboxHostUrl(ancestors[i])) return true
-      }
-    }
-  } catch {
-    /* ancestorOrigins unavailable — fall through to referrer check */
-  }
-
-  try {
-    if (typeof document !== 'undefined' && isPiSandboxHostUrl(document.referrer)) {
-      return true
-    }
-  } catch {
-    /* referrer unavailable */
-  }
-
-  return false
+  return isPiSandboxEnvironment()
 }
 
 /**
  * Initialise the Pi SDK.
  *
  * Call this once on app startup (e.g. in a top-level layout or provider).
- * Always initialises with exactly `{ version: '2.0' }` (mode auto-detected).
+ * Initialises with `{ version: '2.0', sandbox: true }` inside sandbox.minepi.com
+ * (Pi Developer Portal sandbox) and `{ version: '2.0' }` (no sandbox key) elsewhere.
  * The Pi SDK script (`https://sdk.minepi.com/pi-sdk.js`) must already be
  * loaded via a `<script>` tag before calling this function.
  *
@@ -251,9 +223,10 @@ export async function initPiSdk(): Promise<boolean> {
   piInitPromise = (async () => {
     try {
       // Pi.init() returns a Promise in SDK 2.0 — await it fully before auth.
-      await pi.init({ version: '2.0' })
+      const initOptions = getPiInitOptions()
+      await pi.init(initOptions)
       piSdkInitialised = true
-      console.info('[pi-sdk] Initialized successfully (version: 2.0, auto-detected mode)')
+      console.info('[pi-sdk] Initialized successfully (' + JSON.stringify(initOptions) + ')')
       return true
     } catch (error) {
       console.error('[pi-sdk] Initialization failed:', error)

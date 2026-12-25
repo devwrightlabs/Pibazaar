@@ -2,7 +2,7 @@
  * PiBazaar Cloudflare Pages advanced-mode worker.
  *
  * Intercepts /api/* and serves it from Supabase (PostgREST) with Pi Auth ONLY
- * via Pi App Studio (/pi/auth/v1/login). Every other request is passed to
+ * via the Pi Platform API (GET https://api.minepi.com/v2/me). Every other request is passed to
  * env.ASSETS.fetch(request) with SPA fallback and Pi Browser security headers.
  *
  * Environment variables (configured on the Cloudflare Pages project):
@@ -15,8 +15,10 @@
  *   PIPEG_API_KEY             (secret, opt) — PegPay merchant secret key (sk_*); unset => simulated PegPay adapter
  */
 
-export const APP_STUDIO_LOGIN_URL =
-  'https://backend.appstudio-u7cm9zhmha0ruwv8.piappengine.com/pi/auth/v1/login'
+// Pi Platform API identity endpoint (Pi Developer Portal / sandbox.minepi.com tokens).
+// Override with PI_ME_URL (full URL) or PI_API_BASE_URL (origin) for tests.
+export const PI_PLATFORM_ME_URL = 'https://api.minepi.com/v2/me'
+export const PI_ME_TIMEOUT_MS = 9000
 export const PI_API_BASE = 'https://api.minepi.com/v2'
 export const SESSION_COOKIE_NAME = 'pibazaar_session'
 export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 7 // 7 days
@@ -261,41 +263,61 @@ export async function verifySessionToken(token, secret, opts = {}) {
   }
 }
 
-// ─── Pi App Studio Auth Exchange ──────────────────────────────────────────────
+// ─── Pi Platform Auth Verification ────────────────────────────────────────────
+
+/** Resolve the Pi /v2/me URL, allowing env overrides for tests. */
+export function resolvePiMeUrl(env = {}) {
+  const direct = env && typeof env.PI_ME_URL === 'string' ? env.PI_ME_URL.trim() : ''
+  if (direct) return direct
+  const base = env && typeof env.PI_API_BASE_URL === 'string' ? env.PI_API_BASE_URL.trim().replace(/\/+$/, '') : ''
+  if (base) return base.endsWith('/v2/me') ? base : base + '/v2/me'
+  return PI_PLATFORM_ME_URL
+}
 
 /**
- * Exchange a Pi SDK accessToken server-side via Pi App Studio.
- * No PI_API_KEY is required. Never trust browser-supplied uid/username —
- * return ONLY the identity verified by App Studio.
+ * Verify a Pi SDK accessToken server-side with the Pi Platform API:
+ * GET https://api.minepi.com/v2/me, Authorization: Bearer <accessToken>.
+ * Trusts ONLY the uid/username Pi returns — never browser-supplied identity.
  */
-export async function verifyAppStudioLogin(accessToken, fetchImpl = fetch) {
+export async function verifyPiPlatformMe(accessToken, fetchImpl = fetch, env = {}, timeoutMs = PI_ME_TIMEOUT_MS) {
   if (!accessToken || typeof accessToken !== 'string' || !accessToken.trim()) {
     return { ok: false, status: 400, error: 'Missing accessToken' }
   }
-  const res = await fetchImpl(APP_STUDIO_LOGIN_URL, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', accept: 'application/json' },
-    body: JSON.stringify({ accessToken: accessToken.trim() }),
-  })
-  if (!res.ok) {
-    return {
-      ok: false,
-      status: res.status === 401 || res.status === 403 ? 401 : 502,
-      error: 'Failed to verify Pi access token',
-    }
+  const url = resolvePiMeUrl(env)
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
+  let res
+  try {
+    res = await fetchImpl(url, {
+      method: 'GET',
+      headers: {
+        Authorization: 'Bearer ' + accessToken.trim(),
+        Accept: 'application/json',
+      },
+      signal: controller.signal,
+    })
+  } catch {
+    return { ok: false, status: 503, error: 'Failed to verify Pi access token' }
+  } finally {
+    clearTimeout(timer)
   }
+
+  if (res.status === 401 || res.status === 403) {
+    return { ok: false, status: 401, error: 'Failed to verify Pi access token' }
+  }
+  if (res.status !== 200) {
+    // Other 4xx from Pi means the token was not accepted; 5xx is an upstream failure.
+    const status = res.status >= 500 ? 502 : 401
+    return { ok: false, status, error: 'Failed to verify Pi access token' }
+  }
+
   const data = await res.json().catch(() => null)
-  const uid = data && data.user && typeof data.user.uid === 'string' ? data.user.uid.trim() : ''
-  const username =
-    data && data.user && typeof data.user.username === 'string' ? data.user.username.trim() : ''
+  const uid = data && typeof data.uid === 'string' ? data.uid.trim() : ''
+  const username = data && typeof data.username === 'string' ? data.username.trim() : ''
   if (!uid || !username) {
-    return { ok: false, status: 502, error: 'Invalid App Studio response: missing user identity' }
+    return { ok: false, status: 502, error: 'Invalid Pi response: missing user identity' }
   }
-  return {
-    ok: true,
-    user: { uid, username },
-    sessionToken: typeof data.sessionToken === 'string' ? data.sessionToken : null,
-  }
+  return { ok: true, user: { uid, username } }
 }
 
 // ─── Input validation ─────────────────────────────────────────────────────────
@@ -964,8 +986,8 @@ async function handlePiAuth(request, env, fetchImpl) {
   }
   const walletAddress = typeof body.walletAddress === 'string' && body.walletAddress.trim() ? body.walletAddress.trim().slice(0, 200) : null
 
-  // Exchange accessToken server-side via Pi App Studio. Ignore any browser-supplied uid/username.
-  const verified = await verifyAppStudioLogin(body.accessToken, fetchImpl)
+  // Verify accessToken server-side with Pi Platform GET /v2/me. Ignore any browser-supplied uid/username.
+  const verified = await verifyPiPlatformMe(body.accessToken, fetchImpl, env)
   if (!verified.ok) return json({ error: verified.error }, verified.status)
 
   const { uid: piUid, username: piUsername } = verified.user

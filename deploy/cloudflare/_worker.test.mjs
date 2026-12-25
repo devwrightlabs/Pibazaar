@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
-  APP_STUDIO_LOGIN_URL,
+  PI_PLATFORM_ME_URL,
+  resolvePiMeUrl,
   LISTING_FEE_PI,
   PLATFORM_FEE_RATE,
   SESSION_COOKIE_NAME,
@@ -11,7 +12,7 @@ import {
   toPiDecimalString,
   signSessionToken,
   verifySessionToken,
-  verifyAppStudioLogin,
+  verifyPiPlatformMe,
   validateListingInput,
   validateEscrowInput,
   handleRequest,
@@ -55,45 +56,71 @@ function jsonResp(body, status = 200, headers = {}) {
   })
 }
 
-// ─── 1. Pi App Studio /pi/auth/v1/login verification ──────────────────────────
+// ─── 1. Pi Platform GET /v2/me verification ───────────────────────────────────
 
-test('verifyAppStudioLogin calls App Studio endpoint and returns verified identity', async () => {
+test('verifyPiPlatformMe calls GET /v2/me with Bearer token and returns verified identity', async () => {
   let calledUrl = null
   let calledOpts = null
   const mockFetch = async (url, opts) => {
     calledUrl = url
     calledOpts = opts
-    return jsonResp({
-      sessionToken: 'appstudio-tok',
-      user: { uid: 'pi-uid-real', username: 'RealPioneer' },
-    })
+    return jsonResp({ uid: 'pi-uid-real', username: 'RealPioneer' })
   }
-  const res = await verifyAppStudioLogin('pi-access-token-123', mockFetch)
+  const res = await verifyPiPlatformMe('pi-access-token-123', mockFetch)
   assert.equal(res.ok, true)
-  assert.equal(calledUrl, APP_STUDIO_LOGIN_URL)
-  assert.equal(calledOpts.method, 'POST')
-  assert.deepEqual(JSON.parse(calledOpts.body), { accessToken: 'pi-access-token-123' })
+  assert.equal(calledUrl, PI_PLATFORM_ME_URL)
+  assert.equal(calledUrl, 'https://api.minepi.com/v2/me')
+  assert.equal(calledOpts.method, 'GET')
+  assert.equal(calledOpts.headers.Authorization, 'Bearer pi-access-token-123')
+  assert.equal(calledOpts.headers.Accept, 'application/json')
+  assert.equal(calledOpts.body, undefined)
+  assert.ok(calledOpts.signal, 'expected AbortController signal')
   assert.deepEqual(res.user, { uid: 'pi-uid-real', username: 'RealPioneer' })
 })
 
-test('verifyAppStudioLogin rejects invalid token (401) and missing token (400)', async () => {
-  const empty = await verifyAppStudioLogin('', async () => { throw new Error('should not fetch') })
+test('resolvePiMeUrl defaults to Pi Platform /v2/me and honors PI_ME_URL / PI_API_BASE_URL', () => {
+  assert.equal(resolvePiMeUrl({}), 'https://api.minepi.com/v2/me')
+  assert.equal(resolvePiMeUrl({ PI_ME_URL: 'https://pi.test/v2/me' }), 'https://pi.test/v2/me')
+  assert.equal(resolvePiMeUrl({ PI_API_BASE_URL: 'https://pi.test/' }), 'https://pi.test/v2/me')
+})
+
+test('verifyPiPlatformMe rejects invalid token (401) and missing token (400)', async () => {
+  const empty = await verifyPiPlatformMe('', async () => { throw new Error('should not fetch') })
   assert.equal(empty.ok, false)
   assert.equal(empty.status, 400)
 
-  const bad = await verifyAppStudioLogin('bad-tok', async () => jsonResp({ error: 'unauthorized' }, 401))
+  const bad = await verifyPiPlatformMe('bad-tok', async () => jsonResp({ error: 'unauthorized' }, 401))
   assert.equal(bad.ok, false)
   assert.equal(bad.status, 401)
 })
 
-test('POST /api/auth/pi trusts ONLY App Studio uid/username and sets SameSite=None; Secure; HttpOnly cookie', async () => {
+test('verifyPiPlatformMe maps upstream 5xx and network failure without leaking details', async () => {
+  const upstream = await verifyPiPlatformMe('tok', async () => jsonResp({ error: 'boom' }, 500))
+  assert.equal(upstream.ok, false)
+  assert.equal(upstream.status, 502)
+
+  const down = await verifyPiPlatformMe('tok', async () => { throw new Error('network down secret-token') })
+  assert.equal(down.ok, false)
+  assert.equal(down.status, 503)
+  assert.equal(String(down.error).includes('secret-token'), false)
+})
+
+test('verifyPiPlatformMe fails closed when Pi response is missing uid', async () => {
+  const missing = await verifyPiPlatformMe('tok', async () => jsonResp({ username: 'NoUid' }))
+  assert.equal(missing.ok, false)
+  assert.equal(missing.status, 502)
+
+  const nested = await verifyPiPlatformMe('tok', async () => jsonResp({ user: { uid: 'nested', username: 'Nested' } }))
+  assert.equal(nested.ok, false)
+})
+
+test('POST /api/auth/pi trusts ONLY Pi /v2/me uid/username and sets SameSite=None; Secure; HttpOnly cookie', async () => {
   let insertedUser = null
   const mockFetch = async (url, opts = {}) => {
-    if (url === APP_STUDIO_LOGIN_URL) {
-      return jsonResp({
-        sessionToken: 'appstudio-session',
-        user: { uid: 'pi-verified-uid', username: 'VerifiedPioneer' },
-      })
+    if (url === PI_PLATFORM_ME_URL) {
+      assert.equal(opts.method, 'GET')
+      assert.equal(opts.headers.Authorization, 'Bearer valid-token')
+      return jsonResp({ uid: 'pi-verified-uid', username: 'VerifiedPioneer' })
     }
     if (url.includes('/rest/v1/users?select=*&pi_uid=eq.pi-verified-uid')) {
       return jsonResp([])
@@ -145,6 +172,85 @@ test('Pi Auth ONLY: /api/auth/login and /api/auth/signup return 404', async () =
     const res = await handleRequest(req, baseEnv(), async () => { throw new Error('no fetch') })
     assert.equal(res.status, 404)
   }
+})
+
+test('POST /api/auth/pi returns 401 and sets no session cookie for an invalid Pi token', async () => {
+  let dbCalls = 0
+  const res = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/auth/pi', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ accessToken: 'expired-token', uid: 'spoofed-uid', username: 'SpoofedAdmin' }),
+    }),
+    baseEnv(),
+    async (url) => {
+      if (String(url) === PI_PLATFORM_ME_URL) return jsonResp({ error: 'unauthorized' }, 401)
+      dbCalls++
+      return jsonResp([])
+    },
+  )
+  assert.equal(res.status, 401)
+  assert.equal(res.headers.get('set-cookie'), null)
+  assert.equal(dbCalls, 0)
+})
+
+test('POST /api/auth/pi fails closed (no session cookie) when Pi /v2/me omits uid or is unreachable', async () => {
+  const missing = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/auth/pi', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ accessToken: 'valid-token', uid: 'spoofed-uid', username: 'SpoofedAdmin' }),
+    }),
+    baseEnv(),
+    async (url) => {
+      if (String(url) === PI_PLATFORM_ME_URL) return jsonResp({ username: 'NoUid' })
+      throw new Error('database must not be touched: ' + url)
+    },
+  )
+  assert.equal(missing.status, 502)
+  assert.equal(missing.headers.get('set-cookie'), null)
+
+  const down = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/auth/pi', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ accessToken: 'valid-token' }),
+    }),
+    baseEnv(),
+    async (url) => {
+      if (String(url) === PI_PLATFORM_ME_URL) throw new Error('pi unreachable')
+      throw new Error('database must not be touched: ' + url)
+    },
+  )
+  assert.equal(down.status, 503)
+  assert.equal(down.headers.get('set-cookie'), null)
+})
+
+test('POST /api/auth/pi uses env PI_ME_URL override', async () => {
+  let called = null
+  const res = await handleRequest(
+    new Request('https://pibazaar-j7v.pages.dev/api/auth/pi', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ accessToken: 'valid-token' }),
+    }),
+    baseEnv({ PI_ME_URL: 'https://pi.test/custom/me' }),
+    async (url, opts = {}) => {
+      if (String(url) === 'https://pi.test/custom/me') {
+        called = String(url)
+        return jsonResp({ uid: 'pi-verified-uid', username: 'VerifiedPioneer' })
+      }
+      if (String(url).includes('/rest/v1/users?select=*&pi_uid=eq.pi-verified-uid')) {
+        return jsonResp([{ id: USER_A, pi_uid: 'pi-verified-uid', username: 'VerifiedPioneer', role: 'user', is_suspended: false }])
+      }
+      if (String(url).includes('/rest/v1/users') && opts.method === 'PATCH') {
+        return jsonResp([{ id: USER_A, pi_uid: 'pi-verified-uid', username: 'VerifiedPioneer', role: 'user' }])
+      }
+      throw new Error('Unexpected fetch: ' + url)
+    },
+  )
+  assert.equal(called, 'https://pi.test/custom/me')
+  assert.equal(res.status, 200)
 })
 
 // ─── 2. HMAC-SHA256 session signing, expiry, and tamper rejection ─────────────
@@ -1938,7 +2044,7 @@ test('Support Hub writes and POST /api/auth/pi fail closed when SUPABASE_SERVICE
     }),
     env,
     async (url) => {
-      if (String(url).includes('/pi/auth/v1/login')) return jsonResp({ user: { uid: 'pi-uid', username: 'Pioneer' } })
+      if (String(url).includes('/v2/me')) return jsonResp({ uid: 'pi-uid', username: 'Pioneer' })
       return jsonResp([])
     },
   )
