@@ -70,6 +70,7 @@ export function useMarketplace(_initialListings: RecommendedListing[] = []) {
 
   return {
     listings,
+    showcaseFallback: Boolean(data?.showcaseFallback || data?.showcase),
     loading: isLoading,
     loadingMore: isFetching && !isLoading,
     error: isError

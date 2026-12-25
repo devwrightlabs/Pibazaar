@@ -79,19 +79,19 @@ export default function HomePage() {
       <PullToRefresh onRefresh={handleRefresh}>
         {/* ── Problem-first hero (unauthenticated) ─────────────────────── */}
         {!isAuthenticated && (
-          <section className="phone-shell pt-4 pb-2 space-y-3">
+          <section className="phone-shell pt-2 pb-1 space-y-2">
             <motion.div
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.4, ease: [0.2, 0.8, 0.2, 1] }}
-              className="pb-hero !p-5"
+              className="pb-hero !p-3.5"
             >
               <div className="relative z-10">
                 <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-white/15 text-[11px] font-bold uppercase tracking-[0.08em] text-white/95 backdrop-blur">
                   <Sparkles className="w-3.5 h-3.5" />
                   BazaarNet · Peer-to-peer Pi trades
                 </span>
-                <h1 className="mt-3 text-[25px] leading-[31px] font-bold font-heading tracking-tight text-white">
+                <h1 className="mt-2 text-[25px] leading-[30px] font-bold font-heading tracking-tight text-white">
                   Buy and sell locally for <span className="text-[#F6C879]">Pi</span> without guessing who to trust.
                 </h1>
                 <p className="mt-2 text-[14px] leading-[20px] text-white/85 max-w-[330px]">
@@ -102,7 +102,7 @@ export default function HomePage() {
                   whileTap={{ scale: 0.97 }}
                   onClick={() => void handleLogin()}
                   disabled={loggingIn}
-                  className="mt-4 w-full h-[52px] rounded-2xl bg-white text-[#0B555C] font-bold text-[16px] flex items-center justify-center gap-2 shadow-[0_10px_24px_-12px_rgba(0,0,0,0.45)] disabled:opacity-60"
+                  className="mt-3 w-full h-[46px] rounded-2xl bg-white text-[#0B555C] font-bold text-[16px] flex items-center justify-center gap-2 shadow-[0_10px_24px_-12px_rgba(0,0,0,0.45)] disabled:opacity-60"
                 >
                   <span>{loggingIn ? 'Connecting…' : 'Sign in with Pi'}</span>
                 </motion.button>
@@ -113,13 +113,13 @@ export default function HomePage() {
                   </p>
                 )}
 
-                <div className="mt-3 grid grid-cols-3 gap-2">
+                <div className="mt-2 grid grid-cols-3 gap-2">
                   {[
                     { Icon: Lock, label: 'Upfront escrow' },
                     { Icon: ShieldCheck, label: 'Delivery proof' },
                     { Icon: MapPin, label: 'Verified reviews' },
                   ].map(({ Icon, label }) => (
-                    <div key={label} className="flex flex-col items-center gap-1 rounded-xl bg-white/10 py-2 px-1 text-center backdrop-blur">
+                    <div key={label} className="flex flex-col items-center gap-1 rounded-xl bg-white/10 py-1.5 px-1 text-center backdrop-blur">
                       <Icon className="w-4 h-4 text-[#F6C879]" />
                       <span className="text-[11px] font-semibold leading-[14px] text-white/95">{label}</span>
                     </div>
@@ -129,38 +129,38 @@ export default function HomePage() {
             </motion.div>
 
             {/* Proactive one-tap next steps */}
-            <div className="p-3 rounded-2xl bg-[#F5EDE0] border border-[#E2D7C5]/80">
-              <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#5A6570] mb-2">
+            <div className="p-2.5 rounded-2xl bg-[#F5EDE0] border border-[#E2D7C5]/80">
+              <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#5A6570] mb-1.5">
                 Quick actions
               </p>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-4 gap-1.5">
                 <Link
                   href="/marketplace"
-                  className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-white text-[#182026] text-[13px] font-semibold border border-[#E2D7C5] active:scale-[0.98] transition-transform"
+                  className="flex items-center justify-center px-1 py-2 rounded-xl bg-white text-[#182026] text-[11px] leading-[14px] font-semibold text-center border border-[#E2D7C5] active:scale-[0.98] transition-transform"
                 >
                   <span>Browse local</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-[#0F6B73]" />
+                  
                 </Link>
                 <Link
                   href="/create"
-                  className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-white text-[#182026] text-[13px] font-semibold border border-[#E2D7C5] active:scale-[0.98] transition-transform"
+                  className="flex items-center justify-center px-1 py-2 rounded-xl bg-white text-[#182026] text-[11px] leading-[14px] font-semibold text-center border border-[#E2D7C5] active:scale-[0.98] transition-transform"
                 >
                   <span>Post an item</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-[#0F6B73]" />
+                  
                 </Link>
                 <Link
                   href="/saved-searches"
-                  className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-white text-[#182026] text-[13px] font-semibold border border-[#E2D7C5] active:scale-[0.98] transition-transform"
+                  className="flex items-center justify-center px-1 py-2 rounded-xl bg-white text-[#182026] text-[11px] leading-[14px] font-semibold text-center border border-[#E2D7C5] active:scale-[0.98] transition-transform"
                 >
                   <span>Price-drop alerts</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-[#0F6B73]" />
+                  
                 </Link>
                 <Link
                   href="/support"
-                  className="flex items-center justify-between px-3 py-2.5 rounded-xl bg-white text-[#182026] text-[13px] font-semibold border border-[#E2D7C5] active:scale-[0.98] transition-transform"
+                  className="flex items-center justify-center px-1 py-2 rounded-xl bg-white text-[#182026] text-[11px] leading-[14px] font-semibold text-center border border-[#E2D7C5] active:scale-[0.98] transition-transform"
                 >
                   <span>Support hub</span>
-                  <ArrowRight className="w-3.5 h-3.5 text-[#0F6B73]" />
+                  
                 </Link>
               </div>
             </div>
@@ -307,7 +307,7 @@ export default function HomePage() {
           /* ── List view: listings take the full width; the map lives behind
                 the "Choose a location" header so it never blocks shopping. ── */
           <div className="pb-32">
-            <div className="px-4 flex items-end justify-between mb-3 mt-4">
+            <div className="px-4 flex items-end justify-between mb-2 mt-2">
               <div>
                 <p className="text-[12px] font-semibold uppercase tracking-[0.08em] text-[#C8643B]">Fresh listings</p>
                 <h2 className="text-[20px] leading-[26px] font-bold font-heading tracking-tight text-[#182026]">

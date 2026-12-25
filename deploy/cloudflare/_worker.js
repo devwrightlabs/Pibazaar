@@ -544,6 +544,151 @@ export function serializeSellerBadge(row) {
   }
 }
 
+// ─── Read-only community showcase catalog (preview samples) ──────────────────
+// Ported from the legacy Pages Functions catalog. Served ONLY from memory when
+// Supabase has zero real active listings (or Supabase is not configured in local
+// preview). Never written to the database, never purchasable.
+
+export const SHOWCASE_SELLER_ID = '11111111-1111-4111-8111-111111111111'
+const SHOWCASE_CREATED = '2026-06-01T12:00:00.000Z'
+const SHOWCASE_SAMPLE_MESSAGE = 'Sample listings are preview-only and cannot be purchased'
+
+const showcasePhoto = (id) => 'https://images.unsplash.com/' + id + '?auto=format&fit=crop&w=900&q=80'
+
+export const SHOWCASE_ITEMS = [
+  { id: '11111111-1111-4111-8111-111111111101', title: 'Everyday smartphone, unlocked', description: 'Community showcase — not a live offer. A clean photo-first example of a local electronics listing on BazaarNet.', priceInPi: 42, category: 'Electronics', condition: 'good', productType: 'physical', images: [showcasePhoto('photo-1511707171634-5f897ff02aa9')], city: 'Nassau', country: 'Bahamas' },
+  { id: '11111111-1111-4111-8111-111111111102', title: 'Studio headphones', description: 'Community showcase — not a live offer. Sample listing so the marketplace is browsable before neighbors publish.', priceInPi: 18.5, category: 'Electronics', condition: 'like_new', productType: 'physical', images: [showcasePhoto('photo-1505740420928-5e560c06d30e')], city: 'Miami', country: 'United States' },
+  { id: '11111111-1111-4111-8111-111111111103', title: 'Weekend sneakers', description: 'Community showcase — not a live offer. Fashion card with a square product photo and a Pi price.', priceInPi: 12, category: 'Fashion', condition: 'good', productType: 'physical', images: [showcasePhoto('photo-1542291026-7eec264c27ff')], city: 'London', country: 'United Kingdom' },
+  { id: '11111111-1111-4111-8111-111111111104', title: 'Mirrorless camera body', description: 'Community showcase — not a live offer. Example of a higher-priced local pickup listing.', priceInPi: 96, category: 'Electronics', condition: 'good', productType: 'physical', images: [showcasePhoto('photo-1516035069371-29a1b244cc32')], city: 'Toronto', country: 'Canada' },
+  { id: '11111111-1111-4111-8111-111111111105', title: 'Potted olive tree', description: 'Community showcase — not a live offer. Home and garden sample for the neighborhood feed.', priceInPi: 7.25, category: 'Home', condition: 'new', productType: 'physical', images: [showcasePhoto('photo-1485955900006-10f4d324d411')], city: 'Lisbon', country: 'Portugal' },
+  { id: '11111111-1111-4111-8111-111111111106', title: 'City bicycle', description: 'Community showcase — not a live offer. Vehicles sample with a location pill.', priceInPi: 55, category: 'Vehicles', condition: 'good', productType: 'physical', images: [showcasePhoto('photo-1485965120184-e220f721d03e')], city: 'Amsterdam', country: 'Netherlands' },
+  { id: '11111111-1111-4111-8111-111111111107', title: 'Ceramic pour-over set', description: 'Community showcase — not a live offer. A small home listing with a warm product photo.', priceInPi: 4.5, category: 'Home', condition: 'new', productType: 'physical', images: [showcasePhoto('photo-1495474472287-4d71bcdd2085')], city: 'Seoul', country: 'South Korea' },
+  { id: '11111111-1111-4111-8111-111111111108', title: 'Paperback novel bundle', description: 'Community showcase — not a live offer. Books sample so an empty area never looks abandoned.', priceInPi: 3, category: 'Books', condition: 'good', productType: 'physical', images: [showcasePhoto('photo-1544947950-fa07a98d237f')], city: 'Accra', country: 'Ghana' },
+]
+
+const SHOWCASE_IDS = new Set(SHOWCASE_ITEMS.map((item) => item.id))
+
+export function isShowcaseListingId(id) {
+  return typeof id === 'string' && SHOWCASE_IDS.has(id.toLowerCase())
+}
+
+function isShowcaseRow(row) {
+  return Boolean(row) && isShowcaseListingId(row.id)
+}
+
+function toShowcaseListing(item) {
+  return {
+    id: item.id,
+    sellerId: SHOWCASE_SELLER_ID,
+    title: item.title,
+    description: item.description,
+    priceInPi: item.priceInPi,
+    category: item.category,
+    condition: item.condition,
+    productType: item.productType,
+    status: 'active',
+    images: item.images,
+    locationLat: null,
+    locationLng: null,
+    city: item.city,
+    country: item.country,
+    originCountry: item.country,
+    allowOffers: false,
+    isBoosted: false,
+    isProSeller: false,
+    shippingCarrier: null,
+    scheduledFor: null,
+    sellerBadge: serializeSellerBadge({ username: 'Community Showcase', is_verified: false, is_kyc_verified: false, trust_score: 0, review_count: 0 }),
+    deletedAt: null,
+    createdAt: SHOWCASE_CREATED,
+    updatedAt: SHOWCASE_CREATED,
+    isSample: true,
+    is_sample: true,
+    showcase: true,
+  }
+}
+
+function markSampleListing(listing) {
+  return { ...listing, allowOffers: false, isSample: true, is_sample: true, showcase: true }
+}
+
+function showcaseSeller() {
+  return {
+    id: SHOWCASE_SELLER_ID,
+    username: 'Community Showcase',
+    avatarUrl: null,
+    bio: 'Sample listings so BazaarNet is browsable before neighbors list. Not a real seller.',
+    trustScore: 0,
+    totalSales: 0,
+    isVerified: false,
+    isKycVerified: false,
+    createdAt: SHOWCASE_CREATED,
+  }
+}
+
+function supabaseReadConfigured(env) {
+  return Boolean(env && env.SUPABASE_URL && sbKey(env, false))
+}
+
+/** True when Supabase holds at least one real (non-showcase) active listing. Null when unknown. */
+async function hasRealActiveListings(env, fetchImpl) {
+  const r = await sbFetch(
+    env,
+    'listings?select=id&deleted_at=is.null&or=(status.eq.active,and(status.is.null,is_active.eq.true))&id=not.in.(' + SHOWCASE_ITEMS.map((item) => item.id).join(',') + ')&limit=1',
+    {},
+    fetchImpl,
+  ).catch(() => ({ ok: false, data: null }))
+  if (!r.ok || !Array.isArray(r.data)) return null
+  return r.data.length > 0
+}
+
+function queryShowcase(url, limit, offset) {
+  const sp = url.searchParams
+  const q = (sp.get('q') || sp.get('search') || '').trim().toLowerCase()
+  const category = sp.get('category')
+  const condition = sp.get('condition')
+  const productType = sp.get('productType')
+  const country = sp.get('country')
+  const sellerId = sp.get('sellerId')
+  const minPrice = sp.get('minPrice')
+  const maxPrice = sp.get('maxPrice')
+  const sort = sp.get('sort') || 'recent'
+
+  let rows = SHOWCASE_ITEMS.map(toShowcaseListing)
+  if (sellerId && sellerId !== SHOWCASE_SELLER_ID) rows = []
+  if (q) rows = rows.filter((row) => row.title.toLowerCase().includes(q) || row.description.toLowerCase().includes(q))
+  if (category && category !== 'All') rows = rows.filter((row) => row.category === category)
+  if (condition) rows = rows.filter((row) => row.condition === condition)
+  if (productType) rows = rows.filter((row) => row.productType === productType)
+  if (country) rows = rows.filter((row) => row.country === country)
+  const minN = minPrice !== null && minPrice !== '' ? Number(minPrice) : NaN
+  const maxN = maxPrice !== null && maxPrice !== '' ? Number(maxPrice) : NaN
+  if (Number.isFinite(minN)) rows = rows.filter((row) => row.priceInPi >= minN)
+  if (Number.isFinite(maxN)) rows = rows.filter((row) => row.priceInPi <= maxN)
+  if (sort === 'price_asc') rows.sort((a, b) => a.priceInPi - b.priceInPi)
+  else if (sort === 'price_desc') rows.sort((a, b) => b.priceInPi - a.priceInPi)
+
+  return json({
+    listings: rows.slice(offset, offset + limit),
+    total: rows.length,
+    limit,
+    offset,
+    showcase: true,
+    showcaseFallback: true,
+  })
+}
+
+function showcaseDetailResponse(id) {
+  const item = SHOWCASE_ITEMS.find((row) => row.id === String(id).toLowerCase())
+  if (!item) return null
+  return json({ listing: toShowcaseListing(item), seller: showcaseSeller(), showcase: true, showcaseFallback: true })
+}
+
+function sampleRejected() {
+  return json({ error: SHOWCASE_SAMPLE_MESSAGE }, 400)
+}
+
+
 export function serializeListing(row, seller = null) {
   let images = Array.isArray(row.images) ? row.images.filter((x) => typeof x === 'string' && x) : []
   if (images.length === 0 && Array.isArray(row.image_urls)) {
@@ -930,9 +1075,10 @@ async function handleListListings(env, url, fetchImpl) {
   params.set('limit', String(limit))
   params.set('offset', String(offset))
 
+  if (!supabaseReadConfigured(env)) return queryShowcase(url, limit, offset)
   const r = await sbFetch(env, 'listings?' + params.toString(), { prefer: 'count=exact' }, fetchImpl)
   if (r.status === 416) return json({ listings: [], total: r.total, limit, offset })
-  if (!r.ok || !Array.isArray(r.data)) return json({ error: 'Database unavailable' }, 503)
+  if (!r.ok || !Array.isArray(r.data)) return queryShowcase(url, limit, offset)
   const sellerMap = new Map()
   const sellerIds = [...new Set(r.data.map((row) => row.seller_id).filter((id) => typeof id === 'string' && UUID_RE.test(id)))]
   if (sellerIds.length > 0) {
@@ -946,19 +1092,51 @@ async function handleListListings(env, url, fetchImpl) {
       for (const u of uRes.data) sellerMap.set(u.id, u)
     }
   }
+  const realRows = r.data.filter((row) => !isShowcaseRow(row))
+  if (realRows.length === 0) {
+    // No real rows on this page. If the marketplace has zero real active
+    // listings overall, serve the read-only showcase catalog instead.
+    const hasReal = await hasRealActiveListings(env, fetchImpl)
+    if (hasReal === false) {
+      if (r.data.length > 0) {
+        // Showcase rows previously stored in the DB: label them as samples.
+        return json({
+          listings: r.data.map((row) => markSampleListing(serializeListing(row, sellerMap.get(row.seller_id) || null))),
+          total: r.total,
+          limit,
+          offset,
+          showcase: true,
+          showcaseFallback: true,
+        })
+      }
+      return queryShowcase(url, limit, offset)
+    }
+  }
   return json({
-    listings: r.data.map((row) => serializeListing(row, sellerMap.get(row.seller_id) || null)),
-    total: r.total,
+    listings: realRows.map((row) => serializeListing(row, sellerMap.get(row.seller_id) || null)),
+    total: realRows.length === r.data.length ? r.total : realRows.length,
     limit,
     offset,
+    showcase: false,
+    showcaseFallback: false,
   })
 }
 
 async function handleGetListing(env, id, caller, fetchImpl) {
   if (!UUID_RE.test(id)) return json({ error: 'Listing not found' }, 404)
+  if (isShowcaseListingId(id) && !supabaseReadConfigured(env)) {
+    return showcaseDetailResponse(id)
+  }
   const r = await sbFetch(env, 'listings?select=*&id=eq.' + encodeURIComponent(id) + '&deleted_at=is.null&limit=1', {}, fetchImpl)
-  if (!r.ok || !Array.isArray(r.data)) return json({ error: 'Database unavailable' }, 503)
+  if (!r.ok || !Array.isArray(r.data)) {
+    const sample = isShowcaseListingId(id) ? showcaseDetailResponse(id) : null
+    return sample || json({ error: 'Database unavailable' }, 503)
+  }
   const row = r.data[0]
+  if (!row && isShowcaseListingId(id)) {
+    const sample = showcaseDetailResponse(id)
+    if (sample) return sample
+  }
   if (!row || row.status === 'removed' || row.status === 'deleted' || row.status === 'banned') {
     return json({ error: 'Listing not found' }, 404)
   }
@@ -969,6 +1147,9 @@ async function handleGetListing(env, id, caller, fetchImpl) {
   if (row.seller_id && UUID_RE.test(row.seller_id)) {
     const u = await sbFetch(env, 'users?select=*&id=eq.' + encodeURIComponent(row.seller_id) + '&limit=1', {}, fetchImpl)
     if (u.ok && Array.isArray(u.data) && u.data[0]) seller = serializePublicUser(u.data[0])
+  }
+  if (isShowcaseRow(row)) {
+    return json({ listing: markSampleListing(serializeListing(row, seller)), seller: seller || showcaseSeller(), showcase: true, showcaseFallback: true })
   }
   return json({ listing: serializeListing(row, seller), seller })
 }
@@ -1226,11 +1407,13 @@ async function handleCreateEscrow(request, env, user, fetchImpl) {
   const v = validateEscrowInput(body)
   if (!v.ok) return json({ error: v.error }, 400)
   const d = v.data
+  if (isShowcaseListingId(d.listingId)) return sampleRejected()
 
   const lr = await sbFetch(env, 'listings?select=*&id=eq.' + encodeURIComponent(d.listingId) + '&deleted_at=is.null&limit=1', { privileged: true }, fetchImpl)
   if (!lr.ok) return json({ error: 'Database unavailable' }, 503)
   const listing = Array.isArray(lr.data) ? lr.data[0] : null
   if (!listing || listing.status !== 'active') return json({ error: 'Listing is not available' }, 404)
+  if (isShowcaseRow(listing)) return sampleRejected()
   if (listing.seller_id === user.id) return json({ error: 'You cannot buy your own listing' }, 400)
 
   const amountPi = num(listing.price_in_pi) ?? num(listing.price_pi) ?? 0
@@ -1734,6 +1917,7 @@ async function handleRecordListingView(env, listingId, caller, fetchImpl) {
   if (!UUID_RE.test(listingId)) return json({ error: 'Listing not found' }, 404)
   const lRes = await sbFetch(env, 'listings?select=id,status&id=eq.' + encodeURIComponent(listingId) + '&deleted_at=is.null&limit=1', {}, fetchImpl)
   const listing = lRes.ok && Array.isArray(lRes.data) ? lRes.data[0] : null
+  if (!listing && isShowcaseListingId(listingId)) return json({ ok: true, listingId, trackedForUser: false, sample: true })
   if (!listing) return json({ error: 'Listing not found' }, 404)
 
   const nowIso = new Date().toISOString()
@@ -2413,10 +2597,12 @@ async function pipegLiveCheck(env, fetchImpl) {
 
 async function loadPegPayListing(env, listingId, user, fetchImpl) {
   if (!UUID_RE.test(listingId)) return { error: json({ error: 'listingId must be a valid UUID' }, 400) }
+  if (isShowcaseListingId(listingId)) return { error: sampleRejected() }
   const lr = await sbFetch(env, 'listings?select=*&id=eq.' + encodeURIComponent(listingId) + '&deleted_at=is.null&limit=1', { privileged: true }, fetchImpl)
   if (!lr.ok) return { error: json({ error: 'Database unavailable' }, 503) }
   const listing = Array.isArray(lr.data) ? lr.data[0] : null
   if (!listing || listing.status !== 'active') return { error: json({ error: 'Listing is not available' }, 404) }
+  if (isShowcaseRow(listing)) return { error: sampleRejected() }
   if (listing.seller_id === user.id) return { error: json({ error: 'You cannot buy your own listing' }, 400) }
   const price = num(listing.price_in_pi) ?? num(listing.price_pi) ?? 0
   if (!(price > 0)) return { error: json({ error: 'Listing has an invalid price' }, 400) }
@@ -3395,6 +3581,7 @@ export async function handleApi(request, env, url, fetchImpl = fetch) {
     const denied = requireUser(); if (denied) return denied
     const listingId = decodeURIComponent(m[1])
     if (!UUID_RE.test(listingId)) return json({ error: 'Listing not found' }, 404)
+    if (isShowcaseListingId(listingId)) return sampleRejected()
     const cur = await sbFetch(env, 'favorites?select=id&user_id=eq.' + encodeURIComponent(user.id) + '&listing_id=eq.' + encodeURIComponent(listingId) + '&limit=1', { privileged: true }, fetchImpl)
     if (cur.ok && Array.isArray(cur.data) && cur.data[0]) {
       await sbFetch(env, 'favorites?user_id=eq.' + encodeURIComponent(user.id) + '&listing_id=eq.' + encodeURIComponent(listingId), { method: 'DELETE', privileged: true }, fetchImpl)
@@ -3493,6 +3680,7 @@ export async function handleApi(request, env, url, fetchImpl = fetch) {
     if (recipientId === user.id) return json({ error: 'You cannot message yourself' }, 400)
 
     let listingId = body.listingId && UUID_RE.test(body.listingId) ? body.listingId : null
+    if (listingId && isShowcaseListingId(listingId)) return sampleRejected()
     const escrowId = body.escrowId && UUID_RE.test(body.escrowId) ? body.escrowId : null
     if (body.escrowId !== undefined && body.escrowId !== null && body.escrowId !== '' && !escrowId) {
       return json({ error: 'Invalid escrowId' }, 400)

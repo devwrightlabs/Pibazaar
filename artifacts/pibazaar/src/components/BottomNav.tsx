@@ -44,7 +44,7 @@ export default function BottomNav() {
           />
         </motion.span>
         <span
-          className="max-w-full truncate whitespace-nowrap text-[11px] leading-[14px] tracking-tight"
+          className="max-w-full truncate whitespace-nowrap text-[12px] leading-[15px] tracking-tight"
           style={{ color: isActive ? '#0F6B73' : '#6B7680', fontWeight: isActive ? 700 : 600 }}
         >
           {item.label}
@@ -93,7 +93,7 @@ export default function BottomNav() {
               <Plus className="w-7 h-7 text-white" strokeWidth={2.6} />
             </motion.span>
             <span
-              className="max-w-full truncate whitespace-nowrap text-[11px] leading-[14px] font-bold tracking-tight"
+              className="max-w-full truncate whitespace-nowrap text-[12px] leading-[15px] font-bold tracking-tight"
               style={{ color: sellActive ? '#C8643B' : '#0F6B73' }}
             >
               + Sell

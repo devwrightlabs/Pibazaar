@@ -71,6 +71,21 @@ function ConditionPill({ label }: { label: string }) {
   )
 }
 
+function SamplePill() {
+  return (
+    <span
+      data-testid="sample-badge"
+      className="inline-flex items-center h-6 px-2 rounded-full bg-[#182026]/85 text-white text-[10px] font-bold uppercase tracking-wide shadow-sm backdrop-blur"
+    >
+      Sample
+    </span>
+  )
+}
+
+function isSampleListing(item: Listing) {
+  return Boolean(item.isSample || item.is_sample || item.showcase)
+}
+
 function BoostPill() {
   return (
     <span className="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[#C8643B] text-white text-[10px] font-bold uppercase tracking-wide shadow-sm">
@@ -126,6 +141,7 @@ export default function ProductCard({ item, layout = 'grid', index = 0 }: Produc
   const hasImage = Boolean(imageUrl) && !imgError
   const conditionLabel = item.condition ? CONDITION_LABELS[item.condition] : null
   const locationText = [item.city, item.country].filter(Boolean).join(', ')
+  const sample = isSampleListing(item)
 
   const handleOpen = () => {
     navigate(`/products/${item.id}`)
@@ -153,6 +169,7 @@ export default function ProductCard({ item, layout = 'grid', index = 0 }: Produc
             <MediaFallback title={item.title} category={item.category} />
           )}
           <div className="absolute top-3 left-3 flex gap-1.5 z-10">
+            {sample && <SamplePill />}
             {item.isBoosted && <BoostPill />}
             {item.isProSeller && <ProPill />}
           </div>
@@ -180,9 +197,15 @@ export default function ProductCard({ item, layout = 'grid', index = 0 }: Produc
           >
             View Details
           </button>
-          <button onClick={handleBuy} className="flex-1 pb-cta !min-h-[48px] !rounded-2xl text-sm">
-            Buy with Pi
-          </button>
+          {sample ? (
+            <span className="flex-1 h-12 rounded-2xl text-xs font-semibold bg-[#F5EDE0] text-[#5F6A73] flex items-center justify-center text-center px-2">
+              Preview sample
+            </span>
+          ) : (
+            <button onClick={handleBuy} className="flex-1 pb-cta !min-h-[48px] !rounded-2xl text-sm">
+              Buy with Pi
+            </button>
+          )}
         </div>
       </motion.div>
     )
@@ -204,6 +227,7 @@ export default function ProductCard({ item, layout = 'grid', index = 0 }: Produc
               <MediaFallback title={item.title} />
             )}
             <div className="absolute top-2 left-2 flex flex-col gap-1 z-10">
+              {sample && <SamplePill />}
               {item.isBoosted && <BoostPill />}
             </div>
             <div className="absolute top-2 right-2 z-20">
@@ -232,12 +256,18 @@ export default function ProductCard({ item, layout = 'grid', index = 0 }: Produc
             >
               View Details
             </button>
-            <button
-              onClick={handleBuy}
-              className="flex-1 h-9 rounded-xl text-xs font-bold transition-all active:scale-[0.97] bg-[#0F6B73] text-white"
-            >
-              Buy with Pi
-            </button>
+            {sample ? (
+              <span className="flex-1 h-9 rounded-xl text-[11px] font-semibold bg-[#F5EDE0] text-[#5F6A73] flex items-center justify-center">
+                Preview sample
+              </span>
+            ) : (
+              <button
+                onClick={handleBuy}
+                className="flex-1 h-9 rounded-xl text-xs font-bold transition-all active:scale-[0.97] bg-[#0F6B73] text-white"
+              >
+                Buy with Pi
+              </button>
+            )}
           </div>
         </div>
       </motion.div>
@@ -266,6 +296,7 @@ export default function ProductCard({ item, layout = 'grid', index = 0 }: Produc
         )}
 
         <div className="absolute top-2 left-2 z-10 flex flex-col items-start gap-1">
+          {sample && <SamplePill />}
           {item.isProSeller && <ProPill />}
           {item.isBoosted && <BoostPill />}
         </div>

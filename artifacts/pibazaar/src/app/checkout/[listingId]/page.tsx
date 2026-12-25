@@ -88,6 +88,20 @@ export default function CheckoutPage() {
     )
   }
 
+  if (listing.isSample || listing.is_sample || listing.showcase) {
+    return (
+      <PhoneScreen title="Checkout" backHref={`/products/${listing.id}`}>
+        <EmptyStateCard
+          icon={<ShieldCheck className="w-7 h-7" />}
+          title="Preview sample listing — checkout disabled"
+          description="Sample listings are preview-only and cannot be purchased."
+          ctaLabel="Back to listing"
+          ctaHref={`/products/${listing.id}`}
+        />
+      </PhoneScreen>
+    )
+  }
+
   const sellerName = seller?.username || 'Pioneer'
   const amountUnits = Math.round(listing.priceInPi * 10_000)
   const feeUnits = Math.round((amountUnits * 2) / 100)

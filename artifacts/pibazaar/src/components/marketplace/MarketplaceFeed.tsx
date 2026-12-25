@@ -11,6 +11,7 @@ import SwipeFeed from './SwipeFeed'
 import PullToRefresh from './PullToRefresh'
 import ProductCardSkeleton from './ProductCardSkeleton'
 import { FeedEmptyState, FeedErrorState } from './FeedStates'
+import ShowcaseBanner, { listingsAreShowcase } from './ShowcaseBanner'
 
 const SKELETON_COUNT = 6
 
@@ -21,6 +22,7 @@ interface MarketplaceFeedProps {
 function FeedContent({ initialListings = [] }: MarketplaceFeedProps) {
   const {
     listings,
+    showcaseFallback,
     loading,
     loadingMore,
     error,
@@ -51,6 +53,8 @@ function FeedContent({ initialListings = [] }: MarketplaceFeedProps) {
           sortOrder={sortOrder}
           onSort={setSort}
         />
+
+        <ShowcaseBanner active={Boolean(showcaseFallback) && listings.length > 0} />
 
         {/* Category navigation */}
         {viewMode !== 'swipe' && (

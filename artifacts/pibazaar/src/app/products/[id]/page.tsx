@@ -28,6 +28,10 @@ import {
 import { ShareListingButton } from '@/components/placeholders/ShareListingButton'
 import { usePiUsdPrice, formatUsd, formatPi } from '@/hooks/usePiUsdPrice'
 
+function isSampleListing(item: { isSample?: boolean; is_sample?: boolean; showcase?: boolean }) {
+  return Boolean(item.isSample || item.is_sample || item.showcase)
+}
+
 const CONDITION_LABELS: Record<string, string> = {
   new: 'New',
   like_new: 'Like New',
@@ -141,6 +145,7 @@ export default function ProductDetailPage() {
   const conditionLabel = CONDITION_LABELS[listing.condition] ?? listing.condition
   const locationText = [listing.city, listing.country].filter(Boolean).join(', ')
   const isDigital = listing.productType === 'digital'
+  const sample = isSampleListing(listing)
 
   const step = (dir: number) => {
     if (images.length < 2) return
@@ -153,7 +158,14 @@ export default function ProductDetailPage() {
       backHref="/marketplace"
       rightSlot={<ShareListingButton listingId={listing.id} />}
       bottomBar={
-        !isOwner ? (
+        sample ? (
+          <p
+            data-testid="sample-checkout-disabled"
+            className="w-full text-center text-[13px] leading-[18px] font-semibold text-[#5F6A73] px-2"
+          >
+            Preview sample listing — checkout disabled
+          </p>
+        ) : !isOwner ? (
           <div className="flex items-center gap-3">
             <div className="min-w-0 shrink-0 pl-1">
               <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5F6A73]">Total</p>
@@ -221,6 +233,11 @@ export default function ProductDetailPage() {
         </AnimatePresence>
 
         <div className="absolute top-3 left-3 flex gap-1.5">
+          {sample && (
+            <span data-testid="sample-badge" className="inline-flex items-center h-7 px-2.5 rounded-full bg-[#182026]/85 text-white text-[11px] font-bold uppercase tracking-wide shadow-sm">
+              Sample Listing
+            </span>
+          )}
           {listing.isProSeller && (
             <span className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-[#0F6B73] text-white text-[11px] font-bold uppercase tracking-wide shadow-sm">
               <BadgeCheck className="w-3.5 h-3.5" /> Pro seller
@@ -331,7 +348,7 @@ export default function ProductDetailPage() {
             <p className="text-[12px] text-[#5F6A73]">{seller.totalSales} completed sales</p>
           )}
         </div>
-        {!isOwner && (
+        {!isOwner && !sample && (
           <motion.button
             whileTap={{ scale: 0.95 }}
             type="button"
