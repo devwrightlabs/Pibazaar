@@ -325,7 +325,7 @@ export default function MainSidebar({ open, onClose }: MainSidebarProps) {
             <div className="mx-5 h-px" style={{ backgroundColor: 'var(--color-border)' }} />
 
             {/* Dashboard links */}
-            <nav className="px-5 py-3 flex flex-col gap-1">
+            <nav className="px-5 py-3 flex flex-col gap-1" aria-label="Dashboard">
               <p className="text-[10px] font-bold uppercase tracking-wider mb-1" style={{ color: 'var(--color-subtext)' }}>
                 Dashboard
               </p>
@@ -347,7 +347,7 @@ export default function MainSidebar({ open, onClose }: MainSidebarProps) {
             <div className="mx-5 h-px" style={{ backgroundColor: 'var(--color-border)' }} />
 
             {/* Settings links */}
-            <nav className="px-5 py-3 flex flex-col gap-1">
+            <nav className="px-5 py-3 flex flex-col gap-1" aria-label="Settings and support">
               {SETTINGS_LINKS.map((link) => (
                 <Link
                   key={link.label}

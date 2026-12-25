@@ -315,3 +315,36 @@ body {
   .bn-home-cats { margin-top: 4px; }
   .bn-showcase-banner { margin-bottom: 8px; }
 }
+
+/* Wave 4: keyboard skip link — visually hidden until it receives keyboard focus. */
+.skip-to-content {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: #0B555C;
+  color: #FFFFFF;
+  font-weight: 700;
+  font-size: 15px;
+  text-decoration: none;
+  box-shadow: 0 8px 20px -8px rgba(11, 85, 92, 0.7);
+  transform: translateY(-200%);
+  opacity: 0;
+  pointer-events: none;
+}
+.skip-to-content:focus,
+.skip-to-content:focus-visible {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+  outline: 3px solid #F6C879;
+  outline-offset: 2px;
+}
+#main:focus {
+  outline: none;
+}

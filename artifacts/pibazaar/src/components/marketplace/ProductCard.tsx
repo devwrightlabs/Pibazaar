@@ -20,6 +20,8 @@ interface ProductCardProps {
   item: Listing
   layout?: CardLayout
   index?: number
+  /** Heading level for the listing title so each route keeps a gap-free outline. */
+  headingLevel?: 'h2' | 'h3'
 }
 
 /** Deterministic warm sand/teal artwork used when a listing has no photo. */
@@ -133,7 +135,8 @@ function SellerLine({ item }: { item: Listing }) {
   )
 }
 
-export default function ProductCard({ item, layout = 'grid', index = 0 }: ProductCardProps) {
+export default function ProductCard({ item, layout = 'grid', index = 0, headingLevel = 'h3' }: ProductCardProps) {
+  const TitleTag = headingLevel
   const [, navigate] = useLocation()
   const [imgError, setImgError] = useState(false)
 
@@ -183,9 +186,9 @@ export default function ProductCard({ item, layout = 'grid', index = 0 }: Produc
 
         <div className="p-4 flex flex-col gap-2 flex-1">
           <PriceBlock pi={item.priceInPi} size="lg" />
-          <h3 className="text-[18px] leading-[24px] font-semibold line-clamp-2 font-heading text-[#182026]">
+          <TitleTag className="text-[18px] leading-[24px] font-semibold line-clamp-2 font-heading text-[#182026]">
             {item.title}
-          </h3>
+          </TitleTag>
           {item.description && <p className="text-sm text-[#5F6A73] line-clamp-2">{item.description}</p>}
           <SellerLine item={item} />
         </div>
@@ -239,7 +242,7 @@ export default function ProductCard({ item, layout = 'grid', index = 0 }: Produc
         <div className="flex flex-col justify-between gap-1.5 p-3 flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
             <button onClick={handleOpen} className="text-left flex-1 min-w-0">
-              <h3 className="text-[14px] leading-[19px] font-semibold line-clamp-2 text-[#182026]">{item.title}</h3>
+              <TitleTag className="text-[14px] leading-[19px] font-semibold line-clamp-2 text-[#182026]">{item.title}</TitleTag>
             </button>
             {conditionLabel && (
               <span className="text-[12px] font-semibold px-2 py-0.5 rounded-full shrink-0 bg-[#F5EDE0] text-[#5F6A73]">
@@ -312,9 +315,9 @@ export default function ProductCard({ item, layout = 'grid', index = 0 }: Produc
 
       <button onClick={handleOpen} className="px-3 pt-2.5 pb-3 flex flex-col gap-1 flex-1 text-left min-w-0">
         <PriceBlock pi={item.priceInPi} />
-        <h3 className="text-[13.5px] leading-[18px] font-medium line-clamp-2 text-[#182026] min-h-[36px]">
+        <TitleTag className="text-[13.5px] leading-[18px] font-medium line-clamp-2 text-[#182026] min-h-[36px]">
           {item.title}
-        </h3>
+        </TitleTag>
         <div className="mt-0.5">
           <SellerLine item={item} />
         </div>

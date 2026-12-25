@@ -278,7 +278,7 @@ export default function AdminFeaturesPage() {
             <SlidersHorizontal className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <h1 className="text-[20px] leading-[26px] font-bold font-heading text-[#182026]">Feature flags</h1>
+            <p className="text-[20px] leading-[26px] font-bold font-heading text-[#182026]">Feature flags</p>
             <p className="text-[13px] leading-[18px] text-[#5A6570]">
               Every flag ships off and fails closed until you turn it on.
             </p>

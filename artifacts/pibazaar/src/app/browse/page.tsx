@@ -111,7 +111,7 @@ function BrowseContent() {
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search listings, brands, categories…"
             aria-label="Search listings"
-            className="flex-1 self-stretch min-h-[44px] bg-transparent text-[15px] text-[#182026] placeholder:text-[#8A939B] focus:outline-none min-w-0"
+            className="flex-1 self-stretch min-h-[44px] bg-transparent text-[15px] text-[#182026] placeholder:text-[#5A6570] focus:outline-none min-w-0"
           />
           {searchInput && (
             <button
@@ -198,9 +198,9 @@ function BrowseContent() {
           ))}
         </div>
       ) : isError ? (
-        <FeedErrorState message={error instanceof Error ? error.message : undefined} onRetry={() => void refetch()} />
+        <FeedErrorState headingLevel="h2" message={error instanceof Error ? error.message : undefined} onRetry={() => void refetch()} />
       ) : listings.length === 0 ? (
-        <FeedEmptyState filtered={filtered} query={debouncedQuery || undefined} onClear={filtered ? clearAll : undefined} />
+        <FeedEmptyState headingLevel="h2" filtered={filtered} query={debouncedQuery || undefined} onClear={filtered ? clearAll : undefined} />
       ) : (
         <motion.div
           key={`${category}-${condition}-${sort}-${debouncedQuery}`}
@@ -210,7 +210,7 @@ function BrowseContent() {
           className="grid grid-cols-2 gap-3 px-4"
         >
           {listings.map((listing, i) => (
-            <ProductCard key={listing.id} item={listing} layout="grid" index={i} />
+            <ProductCard key={listing.id} item={listing} layout="grid" index={i} headingLevel="h2" />
           ))}
         </motion.div>
       )}

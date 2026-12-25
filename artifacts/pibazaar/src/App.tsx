@@ -10,6 +10,8 @@ import RootErrorBoundary from "@/components/RootErrorBoundary";
 import GlobalModal from "@/components/GlobalModal";
 import BottomNav from "@/components/BottomNav";
 import ErrorBoundary from "@/components/ErrorBoundary";
+import RouteTitle from "@/components/RouteTitle";
+import SkipToContent, { MainLandmarkSync } from "@/components/SkipToContent";
 
 // Pages
 import HomePage from "@/app/page";
@@ -129,9 +131,14 @@ function App() {
         <ThemeProvider>
           <FeatureFlagsProvider>
           <PiAuthProvider>
+            <SkipToContent />
+            <RouteTitle />
+            <MainLandmarkSync />
             <Navbar />
             <RootErrorBoundary>
-              <AppRoutes />
+              <div data-app-content="">
+                <AppRoutes />
+              </div>
             </RootErrorBoundary>
             <GlobalModal />
             <BottomNav />

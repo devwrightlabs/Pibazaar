@@ -11,7 +11,7 @@ export default function SiteFooter() {
       className="mt-8 mb-8 border-t border-border px-4 pt-6 pb-32 text-center text-sm"
       aria-label="Legal and support"
     >
-      <nav className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
+      <nav className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2" aria-label="Legal and support">
         <Link href="/terms" className="inline-flex items-center min-h-[44px] px-1 text-primary hover:underline">
           Terms of Service
         </Link>

@@ -89,7 +89,7 @@ export default function LeftSidebar({ open, onClose }: LeftSidebarProps) {
               </button>
             </div>
 
-            <nav className="px-3 pb-3">
+            <nav className="px-3 pb-3" aria-label="Menu sections">
               {NAV_ITEMS.map((item) => (
                 <button
                   key={item.key}

@@ -8,11 +8,15 @@ export function FeedEmptyState({
   filtered,
   query,
   onClear,
+  headingLevel = 'h3',
 }: {
   filtered?: boolean
   query?: string
   onClear?: () => void
+  /** Heading level so the state never skips a level under the page h1. */
+  headingLevel?: 'h2' | 'h3'
 }) {
+  const Heading = headingLevel
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
@@ -27,9 +31,9 @@ export function FeedEmptyState({
           <Plus className="w-4 h-4" strokeWidth={2.6} />
         </div>
       </div>
-      <h3 className="text-[18px] leading-[24px] font-bold font-heading text-[#182026]">
+      <Heading className="text-[18px] leading-[24px] font-bold font-heading text-[#182026]">
         {filtered ? 'No matches yet' : 'No listings found'}
-      </h3>
+      </Heading>
       <p className="mt-1 text-[14px] leading-[20px] text-[#5F6A73] max-w-[270px]">
         {filtered
           ? query
@@ -59,7 +63,16 @@ export function FeedEmptyState({
 }
 
 /** Feed error state — plain explanation, data-safe reassurance, Retry. */
-export function FeedErrorState({ message, onRetry }: { message?: ReactNode; onRetry: () => void }) {
+export function FeedErrorState({
+  message,
+  onRetry,
+  headingLevel = 'h3',
+}: {
+  message?: ReactNode
+  onRetry: () => void
+  headingLevel?: 'h2' | 'h3'
+}) {
+  const Heading = headingLevel
   return (
     <motion.div
       initial={{ opacity: 0, y: 8 }}
@@ -70,7 +83,7 @@ export function FeedErrorState({ message, onRetry }: { message?: ReactNode; onRe
       <div className="w-16 h-16 rounded-[20px] bg-[#FCE8E6] text-[#C62828] flex items-center justify-center mb-4">
         <WifiOff className="w-7 h-7" />
       </div>
-      <h3 className="text-[18px] leading-[24px] font-bold font-heading text-[#182026]">Couldn&apos;t load listings</h3>
+      <Heading className="text-[18px] leading-[24px] font-bold font-heading text-[#182026]">Couldn&apos;t load listings</Heading>
       <p className="mt-1 text-[14px] leading-[20px] text-[#5F6A73] max-w-[280px]">
         {message || 'The marketplace took too long to respond. Check your connection and try again.'}
       </p>

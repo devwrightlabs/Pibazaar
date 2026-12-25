@@ -157,7 +157,7 @@ export default function ChatInterface({
             placeholder="Type a message…"
             rows={1}
             disabled={sendMessage.isPending}
-            className="flex-1 px-3 py-2.5 text-[15px] resize-none outline-none bg-transparent text-[#182026] placeholder:text-[#8A939B] disabled:opacity-50 max-h-[120px]"
+            className="flex-1 px-3 py-2.5 text-[15px] resize-none outline-none bg-transparent text-[#182026] placeholder:text-[#5A6570] disabled:opacity-50 max-h-[120px]"
           />
           <motion.button
             whileTap={{ scale: 0.9 }}

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useParams, useLocation } from 'wouter'
+import { useParams, useLocation, Link } from 'wouter'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   Package,
@@ -17,11 +17,10 @@ import {
   ChevronRight,
 } from 'lucide-react'
 import { useListing, useStartConversation } from '@/lib/api/hooks'
-import { marketplaceFeaturesApi } from '@/lib/api/client'
+import { ApiError, marketplaceFeaturesApi } from '@/lib/api/client'
 import { useAuth } from '@/components/providers/PiAuthProvider'
 import {
   PhoneScreen,
-  EmptyStateCard,
   ErrorStateCard,
   VerifiedPioneerPill,
 } from '@/components/mobile/PhonePrimitives'
@@ -101,6 +100,21 @@ export default function ProductDetailPage() {
     }
   }
 
+  const isMissing = error instanceof ApiError && error.status === 404
+  const notFound = isMissing || (!error && !isLoading && !listing)
+
+  useEffect(() => {
+    if (isLoading) {
+      document.title = 'Listing · BazaarNet'
+    } else if (notFound) {
+      document.title = 'Listing not found · BazaarNet'
+    } else if (error) {
+      document.title = 'Listing · BazaarNet'
+    } else if (listing) {
+      document.title = listing.title + ' · BazaarNet'
+    }
+  }, [isLoading, notFound, error, listing])
+
   if (isLoading) {
     return (
       <PhoneScreen title="Listing" backHref="/marketplace">
@@ -109,7 +123,8 @@ export default function ProductDetailPage() {
     )
   }
 
-  if (error) {
+
+  if (error && !isMissing) {
     return (
       <PhoneScreen title="Listing" backHref="/marketplace">
         <ErrorStateCard
@@ -123,14 +138,27 @@ export default function ProductDetailPage() {
 
   if (!listing) {
     return (
-      <PhoneScreen title="Listing" backHref="/marketplace">
-        <EmptyStateCard
-          icon={<Package className="w-7 h-7" />}
-          title="Listing not found"
-          description="This item may have been sold or removed."
-          ctaLabel="Browse marketplace"
-          ctaHref="/marketplace"
-        />
+      <PhoneScreen title="Listing" backHref="/browse">
+        <section
+          aria-labelledby="listing-not-found-title"
+          className="flex flex-col items-center text-center py-10 px-4 rounded-[24px] border border-dashed border-[#E0D2BD] bg-white/70"
+        >
+          <div className="w-16 h-16 rounded-[20px] bg-[#F5EDE0] text-[#0B555C] flex items-center justify-center mb-4">
+            <Package className="w-7 h-7" aria-hidden="true" />
+          </div>
+          <h2 id="listing-not-found-title" className="text-[18px] font-semibold font-heading text-[#182026] mb-1">
+            Listing not found
+          </h2>
+          <p className="text-[14px] text-[#5A6570] max-w-[280px] mb-6">
+            This listing may have been sold, removed, or the link is incorrect.
+          </p>
+          <Link
+            href="/browse"
+            className="inline-flex items-center justify-center min-h-[44px] h-12 px-6 rounded-2xl bg-[#0B555C] hover:bg-[#0F6B73] text-[#FFFFFF] text-[15px] font-bold transition active:scale-[0.97]"
+          >
+            Browse listings
+          </Link>
+        </section>
       </PhoneScreen>
     )
   }
