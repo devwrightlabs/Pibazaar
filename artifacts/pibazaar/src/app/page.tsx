@@ -314,7 +314,7 @@ export default function HomePage() {
                   Trending near you
                 </h2>
               </div>
-              <Link href="/browse" className="inline-flex items-center gap-1 text-[13px] font-bold text-[#0F6B73]">
+              <Link href="/browse" className="inline-flex items-center gap-1 min-h-[44px] px-1 text-[13px] font-bold text-[#0F6B73]">
                 See all
                 <ArrowRight className="w-4 h-4" />
               </Link>

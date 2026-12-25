@@ -157,16 +157,8 @@ export default function ProductDetailPage() {
       title={listing.category || 'Listing'}
       backHref="/marketplace"
       rightSlot={<ShareListingButton listingId={listing.id} />}
-      bottomBarClassName="mb-4"
       bottomBar={
-        sample ? (
-          <p
-            data-testid="sample-checkout-disabled"
-            className="w-full text-center text-[13px] leading-[18px] font-semibold text-[#5F6A73] px-2"
-          >
-            Preview sample listing — checkout disabled
-          </p>
-        ) : !isOwner ? (
+        !sample && !isOwner ? (
           <div className="flex items-center gap-3">
             <div className="min-w-0 shrink-0 pl-1">
               <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#5F6A73]">Total</p>
@@ -199,7 +191,7 @@ export default function ProductDetailPage() {
       }
     >
       {/* Gallery */}
-      <div className="relative w-full aspect-[4/3] rounded-[24px] overflow-hidden bg-[#F5EDE0] shadow-[0_12px_32px_-18px_rgba(74,52,25,0.45)]">
+      <div className={`relative w-full ${sample ? 'aspect-[9/4]' : 'aspect-[4/3]'} rounded-[24px] overflow-hidden bg-[#F5EDE0] shadow-[0_12px_32px_-18px_rgba(74,52,25,0.45)]`}>
         <AnimatePresence mode="wait" initial={false}>
           {showImg ? (
             <motion.img
@@ -329,6 +321,17 @@ export default function ProductDetailPage() {
           )}
         </div>
       </section>
+
+      {/* Inline preview notice in normal document flow, so it never covers the escrow card on first paint. */}
+      {sample && (
+        <p
+          role="status"
+          data-testid="sample-checkout-disabled"
+          className="px-3.5 py-2.5 rounded-2xl bg-[#FBEFD9] border border-[#F0DDB8] text-center text-[13px] leading-[18px] font-semibold text-[#7A4E10]"
+        >
+          Preview sample listing — checkout disabled
+        </p>
+      )}
 
       {/* Seller card */}
       <section className="pb-card p-4 flex items-center gap-3">

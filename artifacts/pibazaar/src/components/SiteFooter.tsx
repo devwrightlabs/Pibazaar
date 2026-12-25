@@ -12,19 +12,19 @@ export default function SiteFooter() {
       aria-label="Legal and support"
     >
       <nav className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
-        <Link href="/terms" className="text-primary hover:underline">
+        <Link href="/terms" className="inline-flex items-center min-h-[44px] px-1 text-primary hover:underline">
           Terms of Service
         </Link>
         <span className="text-muted-foreground" aria-hidden="true">·</span>
-        <Link href="/privacy" className="text-primary hover:underline">
+        <Link href="/privacy" className="inline-flex items-center min-h-[44px] px-1 text-primary hover:underline">
           Privacy Policy
         </Link>
         <span className="text-muted-foreground" aria-hidden="true">·</span>
-        <Link href="/refund" className="text-primary hover:underline">
+        <Link href="/refund" className="inline-flex items-center min-h-[44px] px-1 text-primary hover:underline">
           Refund Policy
         </Link>
         <span className="text-muted-foreground" aria-hidden="true">·</span>
-        <Link href="/support" className="text-primary hover:underline">
+        <Link href="/support" className="inline-flex items-center min-h-[44px] px-1 text-primary hover:underline">
           Support Hub
         </Link>
       </nav>

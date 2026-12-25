@@ -47,7 +47,7 @@ export function PhoneScreen({
               <Link
                 href={backHref}
                 aria-label={backLabel}
-                className="inline-flex items-center justify-center w-10 h-10 -ml-2 rounded-full text-[#182026] hover:bg-[#F5EDE0] active:scale-95 transition shrink-0"
+                className="inline-flex items-center justify-center w-11 h-11 -ml-2 rounded-full text-[#182026] hover:bg-[#F5EDE0] active:scale-95 transition shrink-0"
               >
                 <ChevronLeft className="w-5 h-5" />
               </Link>
@@ -56,7 +56,7 @@ export function PhoneScreen({
                 type="button"
                 onClick={() => (window.history.length > 1 ? window.history.back() : setLocation('/'))}
                 aria-label={backLabel}
-                className="inline-flex items-center justify-center w-10 h-10 -ml-2 rounded-full text-[#182026] hover:bg-[#F5EDE0] active:scale-95 transition shrink-0"
+                className="inline-flex items-center justify-center w-11 h-11 -ml-2 rounded-full text-[#182026] hover:bg-[#F5EDE0] active:scale-95 transition shrink-0"
               >
                 <ChevronLeft className="w-5 h-5" />
               </button>

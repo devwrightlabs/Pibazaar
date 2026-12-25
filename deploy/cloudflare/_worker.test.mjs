@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import {
   APP_STUDIO_LOGIN_URL,
   LISTING_FEE_PI,
@@ -2483,4 +2484,22 @@ test('Wave 2: feature flag reads use a 30s cache, PATCH invalidates it, degraded
   const d2 = await handleRequest(new Request('https://bazaarnet.app/api/features'), baseEnv(), flakyFetch)
   assert.equal((await d2.json()).degraded, false, 'degraded response was not cached')
   assert.equal(failReads, 2)
+})
+
+// ─── Route drift guard (CTO two-way door) ─────────────────────────────────────
+
+test('every static <Route path> in App.tsx is served HTTP 200 (not 404) by the worker', async () => {
+  const app = readFileSync(new URL('../../artifacts/pibazaar/src/App.tsx', import.meta.url), 'utf8')
+  const declared = [...app.matchAll(/<Route\s+path="([^"]+)"/g)].map((m) => m[1])
+  const staticRoutes = declared.filter((route) => !route.includes(':'))
+  assert.ok(staticRoutes.length >= 25, 'expected the static route list, found ' + staticRoutes.length)
+  assert.ok(declared.some((route) => route.includes(':')), 'sanity: param routes exist and are skipped')
+  for (const mode of ['missing404', 'spaFallback']) {
+    const env = wave2AssetEnv(mode)
+    for (const route of staticRoutes) {
+      const res = await handleRequest(new Request('https://bazaarnet.app' + route), env)
+      assert.equal(res.status, 200, mode + ' ' + route + ' returned ' + res.status)
+      assert.match(res.headers.get('content-type') || '', /text\/html/, mode + ' ' + route)
+    }
+  }
 })

@@ -55,14 +55,16 @@ function FeedContent({ initialListings = [] }: MarketplaceFeedProps) {
           </div>
         )}
 
+        {/* Compact showcase notice sits above the search/sort controls so it and the
+            category chips both clear the fixed bottom nav on first paint. */}
+        <ShowcaseBanner active={Boolean(showcaseFallback) && listings.length > 0} />
+
         <ControlBar
           searchQuery={searchQuery}
           onSearch={setQ}
           sortOrder={sortOrder}
           onSort={setSort}
         />
-
-        <ShowcaseBanner active={Boolean(showcaseFallback) && listings.length > 0} />
 
         {/* Initial loading state — layout-matching shimmer skeletons */}
         {loading && listings.length === 0 && (

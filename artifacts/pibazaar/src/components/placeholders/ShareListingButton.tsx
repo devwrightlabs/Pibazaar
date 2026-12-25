@@ -37,7 +37,7 @@ export function ShareListingButton({ listingId }: ShareListingButtonProps) {
       type="button"
       onClick={handleShare}
       disabled={loading}
-      className="inline-flex items-center gap-1.5 h-10 px-4 rounded-full bg-[#F5EDE0] hover:bg-[#EAE0CF] text-[#182026] text-[13px] font-semibold transition active:scale-95"
+      className="inline-flex items-center gap-1.5 h-11 min-h-[44px] px-4 rounded-full bg-[#F5EDE0] hover:bg-[#EAE0CF] text-[#182026] text-[13px] font-semibold transition active:scale-95"
     >
       {copied ? (
         <>
