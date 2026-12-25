@@ -479,12 +479,12 @@ export async function completePaymentOnServer(
 
 export async function fetchPiPrice(): Promise<number | null> {
   try {
-    const response = await fetch('https://api.minepi.com/v2/prices/pi')
+    const response = await fetch('/api/pi-price')
     if (!response.ok) throw new Error('Failed to fetch Pi price')
     const data = await response.json() as { price?: number }
     return data.price ?? null
   } catch (error) {
-    console.error('Failed to fetch Pi price:', error)
+    // Same-origin /api/pi-price is optional display data; stay quiet if unavailable.
     return null
   }
 }

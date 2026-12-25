@@ -54,7 +54,7 @@ export function PiPremium() {
             <PiIcon />
             <div>
               <p className="text-[10px] text-[#F0C040]/70 uppercase tracking-widest font-medium">Welcome back</p>
-              <p className="font-bold text-white text-base leading-tight">PiBazaar</p>
+              <p className="font-bold text-white text-base leading-tight">BazaarNet</p>
             </div>
           </div>
           <div className="relative">

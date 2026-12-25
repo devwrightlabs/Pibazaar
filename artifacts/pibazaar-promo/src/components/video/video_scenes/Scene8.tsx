@@ -48,7 +48,7 @@ export function Scene8() {
           animate={phase >= 2 ? { y: 0, opacity: 1, filter: 'blur(0px)' } : { y: 50, opacity: 0, filter: 'blur(20px)' }}
           transition={{ duration: 1, type: 'spring' }}
         >
-          PiBazaar
+          BazaarNet
         </motion.h1>
 
         <motion.div

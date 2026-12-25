@@ -81,7 +81,7 @@ function BrowseContent() {
   }
 
   return (
-    <main className="min-h-screen bg-background pb-8">
+    <main className="min-h-screen bg-background" style={{ paddingBottom: "calc(112px + env(safe-area-inset-bottom))" }}>
       <div className="px-4 pt-4">
         <div className="flex items-end justify-between gap-3 mb-4">
           <div>

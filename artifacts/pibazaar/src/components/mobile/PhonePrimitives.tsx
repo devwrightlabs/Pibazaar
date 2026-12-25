@@ -64,7 +64,7 @@ export function PhoneScreen({
                 {title}
               </h1>
               {subtitle && (
-                <p className="text-[13px] leading-[18px] text-[#5A6570] truncate">{subtitle}</p>
+                <p className="text-[13px] leading-[18px] text-[#5A6570] line-clamp-2">{subtitle}</p>
               )}
             </div>
           </div>

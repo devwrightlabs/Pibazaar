@@ -32,7 +32,7 @@ export default function VerifiedBadge({ size = 'sm' }: VerifiedBadgeProps) {
           strokeLinejoin="round"
         />
       </svg>
-      Pi Verified
+      Pioneer
     </span>
   )
 }

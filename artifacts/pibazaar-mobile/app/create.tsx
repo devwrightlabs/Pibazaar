@@ -242,7 +242,7 @@ export default function CreateScreen() {
             <EmptyState
               icon="lock"
               title="Sign in to create a listing"
-              subtitle="You need an account to sell on PiBazaar."
+              subtitle="You need an account to sell on BazaarNet."
             />
             <Pressable
               onPress={() => router.push("/login")}

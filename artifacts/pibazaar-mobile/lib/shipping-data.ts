@@ -1,7 +1,7 @@
 /**
- * Centralized, client-side shipping directory — PiBazaar Mobile
+ * Centralized, client-side shipping directory — BazaarNet Mobile
  *
- * Shipping is STRICTLY INFORMATIONAL and handled OFF-PLATFORM. PiBazaar does not
+ * Shipping is STRICTLY INFORMATIONAL and handled OFF-PLATFORM. BazaarNet does not
  * manage logistics, labels, tracking, or fulfillment. This is a static, hand-
  * maintained list of real courier websites so buyers and sellers can arrange
  * delivery themselves. It is intentionally local state — no backend/API calls.
@@ -20,7 +20,7 @@ export interface Courier {
 }
 
 export const SHIPPING_DISCLAIMER =
-  "Shipping is arranged off-platform. PiBazaar does not handle logistics, " +
+  "Shipping is arranged off-platform. BazaarNet does not handle logistics, " +
   "tracking, customs, or fulfillment. These are external couriers — you and " +
   "the other party are responsible for arranging and paying for delivery.";
 

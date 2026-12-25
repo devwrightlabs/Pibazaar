@@ -27,7 +27,7 @@ const PI_SCALE = 10_000 // 4 decimal places (0.0001 Pi)
 
 export const CSP_HEADER = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' https://sdk.minepi.com",
+  "script-src 'self' https://sdk.minepi.com",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   "img-src 'self' data: blob: https:",

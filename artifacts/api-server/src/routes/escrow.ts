@@ -21,6 +21,7 @@ import {
   PiApiError,
 } from "../lib/pi";
 import { notify } from "../lib/notify";
+import { SHOWCASE_SELLER_ID } from "../lib/showcase";
 
 const router: IRouter = Router();
 
@@ -210,6 +211,9 @@ router.post(
     }
     if (listing.sellerId === uid) {
       throw new HttpError(400, "You cannot buy your own listing");
+    }
+    if (listing.sellerId === SHOWCASE_SELLER_ID) {
+      throw new HttpError(400, "Community showcase listings are samples and cannot be purchased");
     }
 
     const releaseType =

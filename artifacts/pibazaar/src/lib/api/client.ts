@@ -1,4 +1,4 @@
-// Self-contained typed API client for the PiBazaar Express backend.
+// Self-contained typed API client for the BazaarNet Express backend.
 // All requests go through the dev proxy at `/api/*` (→ localhost:8080).
 // Auth is a Bearer JWT persisted in localStorage.
 
@@ -18,8 +18,6 @@ import type {
   Address,
   ShippingDirectory,
   DashboardSummary,
-  SignupBody,
-  LoginBody,
   PiLoginBody,
   UpdateProfileBody,
   CreateEscrowBody,
@@ -148,10 +146,6 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 // ─── Auth ──────────────────────────────────────────────────────────────────
 
 export const authApi = {
-  signup: (body: SignupBody) =>
-    request<AuthResponse>('/auth/signup', { method: 'POST', body }),
-  login: (body: LoginBody) =>
-    request<AuthResponse>('/auth/login', { method: 'POST', body }),
   pi: (body: PiLoginBody, opts?: { link?: boolean }) =>
     request<AuthResponse>('/auth/pi', { method: 'POST', body, auth: !!opts?.link }),
   logout: () => request<{ ok: true }>('/auth/logout', { method: 'POST' }),

@@ -1,5 +1,5 @@
 /**
- * Database Schema Types - Pi Bazaar
+ * Database Schema Types - BazaarNet
  *
  * This file defines the exact database schema as specified in the requirements.
  */

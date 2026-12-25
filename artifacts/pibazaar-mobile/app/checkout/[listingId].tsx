@@ -1,5 +1,5 @@
 /**
- * Checkout — PiBazaar Mobile
+ * Checkout — BazaarNet Mobile
  *
  * Escrow checkout over the Express api-server:
  * - Fetches the listing via useListing(listingId) for the order summary.
@@ -154,7 +154,7 @@ export default function CheckoutScreen() {
             Sign in to check out
           </Text>
           <Text style={[styles.gateSubtitle, { color: colors.mutedForeground }]}>
-            You need a Pi account to make purchases on PiBazaar.
+            You need a Pi account to make purchases on BazaarNet.
           </Text>
           <Pressable
             onPress={() => router.push("/login")}

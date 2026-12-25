@@ -219,7 +219,14 @@ export function useStartConversation() {
 // ─── Notifications ──────────────────────────────────────────────────────────
 
 export function useNotifications() {
-  return useQuery({ queryKey: qk.notifications(), queryFn: () => notificationsApi.list() })
+  // Signed-out visitors cannot read notifications; skip the request so the
+  // browser doesn't log a 401 "Failed to load resource" console error.
+  const isAuthenticated = useStore((s) => s.isAuthenticated)
+  return useQuery({
+    queryKey: qk.notifications(),
+    queryFn: () => notificationsApi.list(),
+    enabled: isAuthenticated,
+  })
 }
 
 export function useReadNotification() {

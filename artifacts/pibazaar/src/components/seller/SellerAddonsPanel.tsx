@@ -75,7 +75,11 @@ export default function SellerAddonsPanel({ listings = [] }: SellerAddonsPanelPr
         paymentRail: 'pi_u2a',
       })
       setOrders((prev) => [res.order, ...prev.filter((o) => o.id !== res.order.id)])
-      showToast(`${addon.name} activated (${formatPi(addon.amountPi)} Pi)`)
+      if (res.order.status === 'pending') {
+        showToast('Order created (pending Pi payment confirmation)')
+      } else {
+        showToast(`${addon.name} activated (${formatPi(addon.amountPi)} Pi)`)
+      }
     } catch (err) {
       const status = (err as { status?: number } | null)?.status
       if (status === 503) {

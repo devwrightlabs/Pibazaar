@@ -2,6 +2,8 @@
 
 import { useEffect } from 'react'
 import { useUIStore } from '@/store/useUIStore'
+import { useStore } from '@/store/useStore'
+import { fetchPiPrice } from '@/lib/pi-sdk'
 
 /**
  * StoreHydration
@@ -18,6 +20,9 @@ import { useUIStore } from '@/store/useUIStore'
 export default function StoreHydration() {
   useEffect(() => {
     void useUIStore.persist.rehydrate()
+    void fetchPiPrice().then((price) => {
+      if (price != null) useStore.getState().setPiPriceUsd(price)
+    })
   }, [])
 
   return null

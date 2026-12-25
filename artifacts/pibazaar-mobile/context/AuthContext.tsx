@@ -1,5 +1,5 @@
 /**
- * AuthContext — PiBazaar Mobile
+ * AuthContext — BazaarNet Mobile
  *
  * Pi Network compliance: Pi Authentication SDK is the ONLY sign-in method.
  * There is no username/password signup or login — /auth/pi both signs in
@@ -49,7 +49,7 @@ interface AuthContextValue {
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const PI_BROWSER_REQUIRED =
-  "Pi login is only available inside the Pi Browser. Open PiBazaar in your Pi Browser to sign in.";
+  "Pi login is only available inside the Pi Browser. Open BazaarNet in your Pi Browser to sign in.";
 
 // Minimal shape of the Pi SDK we rely on (only present in the Pi Browser).
 type PiSdk = {

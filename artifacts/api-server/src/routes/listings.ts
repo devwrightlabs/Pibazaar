@@ -1,10 +1,20 @@
 import { Router, type IRouter } from "express";
 import { z } from "zod";
-import { and, asc, desc, eq, gte, ilike, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { db, listings, users } from "@workspace/db";
 import { asyncHandler, HttpError, param } from "../lib/http";
 import { requireAuth, optionalAuth } from "../middlewares/auth";
 import { serializeListing, serializePublicUser } from "../lib/serialize";
+import {
+  SHOWCASE_SELLER_ID,
+  countPioneerListings,
+  ensureShowcaseSeed,
+  findShowcaseListing,
+  isMissingRelation,
+  queryShowcase,
+  showcaseSeller,
+  type ShowcaseQuery,
+} from "../lib/showcase";
 
 const router: IRouter = Router();
 
@@ -33,9 +43,51 @@ router.get(
     const limit = Math.min(Number(req.query.limit) || 30, 100);
     const offset = Math.max(Number(req.query.offset) || 0, 0);
 
+    const showcaseQuery: ShowcaseQuery = {
+      q,
+      category,
+      condition,
+      productType,
+      country,
+      minPrice,
+      maxPrice,
+      sort,
+      limit,
+      offset,
+    };
+
+    let pioneerCount = 0;
+    try {
+      pioneerCount = await countPioneerListings();
+    } catch (err) {
+      if (isMissingRelation(err)) {
+        res.json(queryShowcase(showcaseQuery));
+        return;
+      }
+      throw err;
+    }
+
+    // Empty live catalog: seed the labeled showcase once, then serve it.
+    // Real Pioneer listings replace the showcase as soon as one exists.
+    if (pioneerCount === 0) {
+      try {
+        await ensureShowcaseSeed();
+      } catch (err) {
+        if (!isMissingRelation(err)) {
+          res.json(queryShowcase(showcaseQuery));
+          return;
+        }
+        res.json(queryShowcase(showcaseQuery));
+        return;
+      }
+    }
+
     const filters = [
       eq(listings.status, "active"),
       isNull(listings.deletedAt),
+      pioneerCount === 0
+        ? eq(listings.sellerId, SHOWCASE_SELLER_ID)
+        : ne(listings.sellerId, SHOWCASE_SELLER_ID),
     ];
     if (q) {
       filters.push(
@@ -63,24 +115,44 @@ router.get(
           ? [desc(listings.priceInPi)]
           : [desc(listings.isBoosted), desc(listings.createdAt)];
 
-    const rows = await db
-      .select()
-      .from(listings)
-      .where(and(...filters))
-      .orderBy(...orderBy)
-      .limit(limit)
-      .offset(offset);
+    let rows;
+    let total = 0;
+    try {
+      rows = await db
+        .select()
+        .from(listings)
+        .where(and(...filters))
+        .orderBy(...orderBy)
+        .limit(limit)
+        .offset(offset);
 
-    const [{ value: total }] = await db
-      .select({ value: sql<number>`count(*)::int` })
-      .from(listings)
-      .where(and(...filters));
+      const [{ value }] = await db
+        .select({ value: sql<number>`count(*)::int` })
+        .from(listings)
+        .where(and(...filters));
+      total = Number(value ?? 0);
+    } catch (err) {
+      if (isMissingRelation(err) || pioneerCount === 0) {
+        res.json(queryShowcase(showcaseQuery));
+        return;
+      }
+      throw err;
+    }
+
+    if (pioneerCount === 0 && rows.length === 0) {
+      res.json(queryShowcase(showcaseQuery));
+      return;
+    }
 
     res.json({
-      listings: rows.map(serializeListing),
+      listings: rows.map((row) => ({
+        ...serializeListing(row),
+        showcase: row.sellerId === SHOWCASE_SELLER_ID,
+      })),
       total,
       limit,
       offset,
+      showcase: pioneerCount === 0,
     });
   }),
 );
@@ -91,12 +163,30 @@ router.get(
   "/listings/:id",
   optionalAuth,
   asyncHandler(async (req, res) => {
-    const [row] = await db
-      .select()
-      .from(listings)
-      .where(and(eq(listings.id, param(req, "id")), isNull(listings.deletedAt)))
-      .limit(1);
-    if (!row) throw new HttpError(404, "Listing not found");
+    const id = param(req, "id");
+    let row;
+    try {
+      [row] = await db
+        .select()
+        .from(listings)
+        .where(and(eq(listings.id, id), isNull(listings.deletedAt)))
+        .limit(1);
+    } catch (err) {
+      const showcase = findShowcaseListing(id);
+      if (showcase && isMissingRelation(err)) {
+        res.json({ listing: showcase, seller: showcaseSeller(), showcase: true });
+        return;
+      }
+      throw err;
+    }
+    if (!row) {
+      const showcase = findShowcaseListing(id);
+      if (showcase) {
+        res.json({ listing: showcase, seller: showcaseSeller(), showcase: true });
+        return;
+      }
+      throw new HttpError(404, "Listing not found");
+    }
 
     // Drafts are only visible to their owner.
     if (row.status === "draft" && row.sellerId !== req.user?.id) {
@@ -109,9 +199,11 @@ router.get(
       .where(eq(users.id, row.sellerId))
       .limit(1);
 
+    const showcase = row.sellerId === SHOWCASE_SELLER_ID;
     res.json({
-      listing: serializeListing(row),
+      listing: { ...serializeListing(row), showcase },
       seller: seller ? serializePublicUser(seller) : null,
+      showcase,
     });
   }),
 );

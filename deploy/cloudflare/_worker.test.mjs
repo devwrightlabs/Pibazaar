@@ -1941,3 +1941,13 @@ test('Support Hub writes and POST /api/auth/pi fail closed when SUPABASE_SERVICE
   assert.equal(auth.status, 503)
   assert.equal(writes, 0)
 })
+
+test('CSP script-src does not allow unsafe-inline', async () => {
+  const { CSP_HEADER } = await import('./_worker.js')
+  const scriptSrc = CSP_HEADER.split(';').map((part) => part.trim()).find((part) => part.startsWith('script-src'))
+  if (!scriptSrc) throw new Error('script-src missing')
+  if (scriptSrc.includes("'unsafe-inline'")) throw new Error('script-src contains unsafe-inline: ' + scriptSrc)
+  if (!scriptSrc.includes("'self'") || !scriptSrc.includes('https://sdk.minepi.com')) {
+    throw new Error('script-src lost required sources: ' + scriptSrc)
+  }
+})

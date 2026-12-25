@@ -1,6 +1,6 @@
 // Informational, read-only shipping directory.
 //
-// PiBazaar does NOT manage, track, or facilitate shipping. Couriers are surfaced
+// BazaarNet does NOT manage, track, or facilitate shipping. Couriers are surfaced
 // purely as outbound links grouped by coverage; all fulfillment is arranged
 // offline between buyer and seller. The contract's `disclaimer` is rendered
 // prominently per the API requirement.

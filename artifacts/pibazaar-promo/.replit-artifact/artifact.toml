@@ -1,6 +1,6 @@
 kind = "video"
 previewPath = "/pibazaar-promo/"
-title = "PiBazaar Promo Video"
+title = "BazaarNet Promo Video"
 version = "1.0.0"
 id = "artifacts/pibazaar-promo"
 router = "path"

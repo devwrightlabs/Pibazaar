@@ -10,7 +10,7 @@ type PaymentStage = 'idle' | 'creating' | 'approving' | 'completing' | 'success'
 interface PaymentOverlayProps {
   /** Amount in Pi to charge — should equal escrow.amountPi. */
   amount: number
-  /** Short description shown to the user (e.g. "PiBazaar: Widget X"). */
+  /** Short description shown to the user (e.g. "BazaarNet: Widget X"). */
   memo: string
   /** Arbitrary metadata forwarded to the Pi SDK (escrowId is merged in). */
   metadata?: Record<string, unknown>
