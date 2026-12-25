@@ -2351,3 +2351,136 @@ test('Feature flags: Tier 2 enable is COMPLIANCE_LOCKED and audit failure revert
   assert.equal(res.status, 503)
   assert.equal(failing.state.find((r) => r.key === 'seller_response_badge').enabled, false)
 })
+
+// ─── Wave 2 gap fixes ────────────────────────────────────────────────────────
+
+function wave2AssetEnv(mode) {
+  // mode 'missing404': assets 404 for unknown paths (local harness)
+  // mode 'spaFallback': assets answer any missing path with the SPA shell (Cloudflare Pages)
+  const shell = '<!DOCTYPE html><html><body><div id="root"></div></body></html>'
+  return baseEnv({
+    ASSETS: {
+      fetch: async (req) => {
+        const p = new URL(req.url).pathname
+        if (p === '/' || p === '/index.html') {
+          return new Response(shell, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } })
+        }
+        if (p === '/favicon.svg') return new Response('<svg/>', { status: 200, headers: { 'content-type': 'image/svg+xml' } })
+        if (mode === 'spaFallback') return new Response(shell, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } })
+        return new Response('not found', { status: 404, headers: { 'content-type': 'text/plain' } })
+      },
+    },
+  })
+}
+
+test('Wave 2: /favicon.ico is served as a real ICO with 200 image/x-icon', async () => {
+  for (const mode of ['missing404', 'spaFallback']) {
+    const res = await handleRequest(new Request('https://bazaarnet.app/favicon.ico'), wave2AssetEnv(mode))
+    assert.equal(res.status, 200, mode)
+    assert.match(res.headers.get('content-type') || '', /^image\/x-icon/, mode)
+    const bytes = new Uint8Array(await res.arrayBuffer())
+    assert.deepEqual([...bytes.slice(0, 4)], [0, 0, 1, 0], 'ICO header')
+    const count = bytes[4] | (bytes[5] << 8)
+    assert.ok(count >= 2, 'at least 16x16 and 32x32 frames')
+    const sizes = []
+    for (let i = 0; i < count; i++) sizes.push(bytes[6 + i * 16] || 256)
+    assert.ok(sizes.includes(16) && sizes.includes(32), 'frames ' + sizes.join(','))
+    assert.equal(res.headers.get('x-frame-options'), null)
+  }
+  const head = await handleRequest(new Request('https://bazaarnet.app/favicon.ico', { method: 'HEAD' }), wave2AssetEnv('spaFallback'))
+  assert.equal(head.status, 200)
+  assert.match(head.headers.get('content-type') || '', /^image\/x-icon/)
+})
+
+test('Wave 2: known SPA routes return 200 HTML and unknown routes return real 404 HTML', async () => {
+  const known = [
+    '/', '/browse', '/bulk-upload', '/chat', '/chat/new', '/chat/abc', '/checkout/abc', '/create', '/dashboard',
+    '/login', '/map', '/marketplace', '/messages', '/messages/abc', '/notifications', '/orders', '/orders/abc',
+    '/products/11111111-1111-4111-8111-111111111101', '/privacy', '/profile', '/settings', '/terms', '/support',
+    '/help', '/refund', '/refunds', '/shipping', '/transactions/escrow/abc', '/saved', '/saved-searches',
+    '/discovery', '/analytics', '/seller/analytics', '/disputes', '/admin/features', '/browse/',
+  ]
+  for (const mode of ['missing404', 'spaFallback']) {
+    const env = wave2AssetEnv(mode)
+    for (const route of known) {
+      const res = await handleRequest(new Request('https://bazaarnet.app' + route, { headers: { accept: 'text/html' } }), env)
+      assert.equal(res.status, 200, mode + ' ' + route)
+      assert.match(res.headers.get('content-type') || '', /text\/html/, mode + ' ' + route)
+    }
+    for (const route of ['/this-route-does-not-exist-404', '/nope/deeper/path', '/products']) {
+      const res = await handleRequest(new Request('https://bazaarnet.app' + route, { headers: { accept: 'text/html' } }), env)
+      assert.equal(res.status, 404, mode + ' ' + route)
+      assert.match(res.headers.get('content-type') || '', /text\/html/, mode + ' ' + route)
+      assert.match(await res.text(), /id="root"/, 'SPA shell still served for branded 404')
+      assert.equal(res.headers.get('x-frame-options'), null)
+    }
+    const svg = await handleRequest(new Request('https://bazaarnet.app/favicon.svg'), env)
+    assert.equal(svg.status, 200)
+    assert.match(svg.headers.get('content-type') || '', /image\/svg\+xml/)
+  }
+})
+
+test('Wave 2: security headers include Permissions-Policy, base-uri and form-action, no unsafe-inline scripts', async () => {
+  const env = wave2AssetEnv('spaFallback')
+  const responses = [
+    await handleRequest(new Request('https://bazaarnet.app/'), env),
+    await handleRequest(new Request('https://bazaarnet.app/this-route-does-not-exist-404'), env),
+    await handleRequest(new Request('https://bazaarnet.app/favicon.ico'), env),
+    await handleRequest(new Request('https://bazaarnet.app/api/healthz'), env, async () => jsonResp([])),
+  ]
+  for (const res of responses) {
+    const csp = res.headers.get('content-security-policy') || ''
+    assert.ok(csp.includes("base-uri 'self'"), 'base-uri')
+    assert.ok(csp.includes("form-action 'self'"), 'form-action')
+    assert.ok(csp.includes("connect-src 'self' https://socialchain.app"), 'connect-src')
+    const scriptSrc = csp.split(';').map((x) => x.trim()).find((x) => x.startsWith('script-src')) || ''
+    assert.ok(!scriptSrc.includes("'unsafe-inline'"), scriptSrc)
+    assert.equal(res.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=(), payment=(), usb=()')
+    assert.equal(res.headers.get('x-frame-options'), null)
+  }
+})
+
+test('Wave 2: feature flag reads use a 30s cache, PATCH invalidates it, degraded reads are not cached', async () => {
+  const { clearFeatureFlagCache } = await import('./_worker.js')
+  clearFeatureFlagCache()
+  const db = flagDb(FLAG_ROWS.map((r) => (r.key === 'saved_searches' ? { ...r, enabled: true } : r)))
+  let reads = 0
+  const counting = async (url, init) => {
+    if (String(url).includes('/rest/v1/feature_flags') && ((init && init.method) || 'GET').toUpperCase() === 'GET') reads++
+    return db.fetchImpl(url, init)
+  }
+  const env = baseEnv({ FEATURE_ADMIN_TOKEN: FLAG_ADMIN_TOKEN })
+  assert.equal(await isFeatureEnabled(env, 'saved_searches', counting), true)
+  assert.equal(await isFeatureEnabled(env, 'saved_searches', counting), true)
+  const pub = await handleRequest(new Request('https://bazaarnet.app/api/features'), env, counting)
+  assert.equal((await pub.json()).flags.saved_searches, true)
+  assert.equal(reads, 1, 'second and third reads served from cache')
+
+  const patched = await handleRequest(
+    new Request('https://bazaarnet.app/api/admin/features/saved_searches', {
+      method: 'PATCH',
+      headers: { 'x-admin-token': FLAG_ADMIN_TOKEN, 'content-type': 'application/json' },
+      body: JSON.stringify({ enabled: false }),
+    }),
+    env,
+    counting,
+  )
+  assert.equal(patched.status, 200)
+  assert.equal(await isFeatureEnabled(env, 'saved_searches', counting), false, 'cache invalidated after PATCH')
+
+  clearFeatureFlagCache()
+  let failReads = 0
+  const flaky = flagDb(FLAG_ROWS)
+  let down = true
+  const flakyFetch = async (url, init) => {
+    if (String(url).includes('/rest/v1/feature_flags')) failReads++
+    if (down) throw new Error('db down')
+    return flaky.fetchImpl(url, init)
+  }
+  const d1 = await handleRequest(new Request('https://bazaarnet.app/api/features'), baseEnv(), flakyFetch)
+  assert.equal((await d1.json()).degraded, true)
+  down = false
+  const d2 = await handleRequest(new Request('https://bazaarnet.app/api/features'), baseEnv(), flakyFetch)
+  assert.equal((await d2.json()).degraded, false, 'degraded response was not cached')
+  assert.equal(failReads, 2)
+})

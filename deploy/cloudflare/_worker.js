@@ -33,12 +33,17 @@ export const CSP_HEADER = [
   "img-src 'self' data: blob: https:",
   "connect-src 'self' https://socialchain.app",
   "frame-ancestors 'self' https://*.pinet.com https://*.minepi.com",
+  "base-uri 'self'",
+  "form-action 'self'",
 ].join('; ')
+
+export const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(), usb=()'
 
 export const SECURITY_HEADERS = {
   'content-security-policy': CSP_HEADER,
   'referrer-policy': 'strict-origin-when-cross-origin',
   'x-content-type-options': 'nosniff',
+  'permissions-policy': PERMISSIONS_POLICY,
 }
 
 const JSON_HEADERS = {
@@ -2850,22 +2855,64 @@ function defaultFlagMap() {
   return flags
 }
 
+// Isolate-level 30s TTL cache of feature_flags rows, keyed by Supabase URL.
+// Only successful reads are cached (degraded/error results are never cached), and
+// every successful admin PATCH invalidates the entry for that Supabase URL.
+export const FEATURE_FLAG_CACHE_TTL_MS = 30_000
+const featureFlagRowsCache = new Map()
+
+export function clearFeatureFlagCache(env) {
+  if (env && env.SUPABASE_URL) featureFlagRowsCache.delete(String(env.SUPABASE_URL))
+  else featureFlagRowsCache.clear()
+}
+
+/**
+ * Reads all feature flag rows, using the 30s cache when fresh.
+ * Returns { ok, rows, cached }. Never throws. Failures are not cached.
+ * Cache entries are scoped to the Supabase URL and the fetch implementation,
+ * so independent callers never share rows.
+ */
+async function readFeatureFlagRows(env, fetchImpl) {
+  if (!env?.SUPABASE_URL || !(env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY)) {
+    return { ok: false, rows: null, cached: false }
+  }
+  const cacheKey = String(env.SUPABASE_URL)
+  const implKey = typeof fetchImpl === 'function' ? fetchImpl : fetch
+  let bucket = featureFlagRowsCache.get(cacheKey)
+  const hit = bucket ? bucket.get(implKey) : undefined
+  if (hit && Date.now() - hit.at < FEATURE_FLAG_CACHE_TTL_MS) {
+    return { ok: true, rows: hit.rows, cached: true }
+  }
+  if (hit && bucket) bucket.delete(implKey)
+  try {
+    const r = await sbFetch(
+      env,
+      'feature_flags?select=' + FEATURE_FLAG_COLUMNS + '&order=key.asc',
+      {},
+      fetchImpl,
+    )
+    if (!r.ok || !Array.isArray(r.data)) return { ok: false, rows: null, cached: false }
+    const rows = r.data.filter((row) => row && typeof row.key === 'string')
+    if (!bucket) {
+      bucket = new WeakMap()
+      featureFlagRowsCache.set(cacheKey, bucket)
+    }
+    bucket.set(implKey, { at: Date.now(), rows })
+    return { ok: true, rows, cached: false }
+  } catch {
+    return { ok: false, rows: null, cached: false }
+  }
+}
+
 /** Fail-closed single flag read. Never throws. */
 export async function isFeatureEnabled(env, key, fetchImpl = fetch) {
   if (!key || typeof key !== 'string' || !FEATURE_KEY_RE.test(key)) return false
   if (!Object.prototype.hasOwnProperty.call(FEATURE_FLAG_CATALOG, key)) return false
-  try {
-    const r = await sbFetch(
-      env,
-      'feature_flags?select=' + FEATURE_FLAG_COLUMNS + '&key=eq.' + encodeURIComponent(key) + '&limit=1',
-      {},
-      fetchImpl,
-    )
-    if (!r.ok || !Array.isArray(r.data) || !r.data[0]) return false
-    return rowEnabled(r.data[0], env)
-  } catch {
-    return false
-  }
+  const r = await readFeatureFlagRows(env, fetchImpl)
+  if (!r.ok) return false
+  const row = r.rows.find((item) => item.key === key)
+  if (!row) return false
+  return rowEnabled(row, env)
 }
 
 /** Returns a 503 FEATURE_DISABLED response when the flag is off, otherwise null. */
@@ -2881,17 +2928,11 @@ async function handlePublicFeatures(env, fetchImpl) {
   const updatedAt = new Date().toISOString()
   const degraded = () => json({ flags: {}, degraded: true, updatedAt }, 200, { 'cache-control': 'no-store' })
   try {
-    if (!env?.SUPABASE_URL || !(env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY)) return degraded()
-    const r = await sbFetch(
-      env,
-      'feature_flags?select=key,enabled,compliance_tier,requires_legal_signoff,legal_signoff_ref,updated_at&order=key.asc',
-      {},
-      fetchImpl,
-    )
-    if (!r.ok || !Array.isArray(r.data)) return degraded()
+    const r = await readFeatureFlagRows(env, fetchImpl)
+    if (!r.ok || !Array.isArray(r.rows)) return degraded()
     const flags = defaultFlagMap()
     let latest = null
-    for (const row of r.data) {
+    for (const row of r.rows) {
       if (!row || typeof row.key !== 'string') continue
       // Only catalogued Wave 1 keys are exposed; Tier 2 rows are never surfaced publicly.
       if (!Object.prototype.hasOwnProperty.call(FEATURE_FLAG_CATALOG, row.key)) continue
@@ -3052,7 +3093,8 @@ async function handleAdminPatchFeature(request, env, rawKey, fetchImpl) {
     ? ins.data[0]
     : { flag_key: key, previous_enabled: previousEnabled, new_enabled: nextEnabled, actor: 'admin', reason, created_at: nowIso }
 
-  // 6. Done.
+  // 6. Invalidate the isolate cache so the next read reflects the new state.
+  clearFeatureFlagCache(env)
   return json({ flag: serializeFeatureFlag(upd.data[0]), audit }, 200, { 'cache-control': 'no-store' })
 }
 
@@ -4230,6 +4272,91 @@ async function handlePiPrice(fetchImpl) {
   })
 }
 
+// Client-side routes rendered by artifacts/pibazaar/src/App.tsx. Keep in sync.
+const SPA_EXACT_ROUTES = new Set([
+  '/',
+  '/browse',
+  '/bulk-upload',
+  '/chat',
+  '/chat/new',
+  '/create',
+  '/dashboard',
+  '/login',
+  '/map',
+  '/marketplace',
+  '/messages',
+  '/notifications',
+  '/orders',
+  '/privacy',
+  '/profile',
+  '/settings',
+  '/terms',
+  '/support',
+  '/help',
+  '/refund',
+  '/refunds',
+  '/shipping',
+  '/saved',
+  '/saved-searches',
+  '/discovery',
+  '/analytics',
+  '/seller/analytics',
+  '/disputes',
+  '/admin/features',
+  '/index.html',
+])
+const SPA_PARAM_ROUTES = [
+  /^\/chat\/[^/]+$/,
+  /^\/checkout\/[^/]+$/,
+  /^\/messages\/[^/]+$/,
+  /^\/orders\/[^/]+$/,
+  /^\/products\/[^/]+$/,
+  /^\/transactions\/escrow\/[^/]+$/,
+]
+
+export function isKnownSpaRoute(pathname) {
+  let p = String(pathname || '/')
+  try { p = decodeURIComponent(p) } catch { /* keep raw */ }
+  if (p.length > 1) p = p.replace(/\/+$/, '') || '/'
+  if (SPA_EXACT_ROUTES.has(p)) return true
+  return SPA_PARAM_ROUTES.some((re) => re.test(p))
+}
+
+// Original non-Pi geometric BazaarNet market-bag icon (16/32/48px PNG frames),
+// identical to artifacts/pibazaar/public/favicon.ico. Embedded so /favicon.ico is
+// always served as image/x-icon even if the static asset is missing.
+const FAVICON_ICO_BASE64 = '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'
+
+function faviconBytes() {
+  const bin = atob(FAVICON_ICO_BASE64)
+  const out = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
+  return out
+}
+
+async function serveFavicon(request, env, url) {
+  const headers = {
+    'content-type': 'image/x-icon',
+    'cache-control': 'public, max-age=86400',
+  }
+  try {
+    if (env && env.ASSETS) {
+      const asset = await env.ASSETS.fetch(request)
+      const ct = asset.headers.get('content-type') || ''
+      if (asset.ok && !ct.includes('text/html')) {
+        const buf = await asset.arrayBuffer()
+        const sig = new Uint8Array(buf.slice(0, 4))
+        // ICO header: 00 00 01 00
+        if (sig.length === 4 && sig[0] === 0 && sig[1] === 0 && sig[2] === 1 && sig[3] === 0) {
+          return applySecurityHeaders(new Response(request.method === 'HEAD' ? null : buf, { status: 200, headers }))
+        }
+      }
+    }
+  } catch { /* fall through to embedded icon */ }
+  const bytes = faviconBytes()
+  return applySecurityHeaders(new Response(request.method === 'HEAD' ? null : bytes, { status: 200, headers }))
+}
+
 export async function handleRequest(request, env, fetchImpl = fetch) {
   const url = new URL(request.url)
   if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
@@ -4240,15 +4367,33 @@ export async function handleRequest(request, env, fetchImpl = fetch) {
       return json({ error: 'Internal server error' }, 500)
     }
   }
+  if (url.pathname === '/favicon.ico' && (request.method === 'GET' || request.method === 'HEAD')) {
+    return serveFavicon(request, env, url)
+  }
   const assetRes = await env.ASSETS.fetch(request)
-  if (assetRes.status === 404 && (request.method === 'GET' || request.method === 'HEAD')) {
-    const accept = request.headers.get('accept') || ''
+  if (request.method === 'GET' || request.method === 'HEAD') {
+    const ct = assetRes.headers.get('content-type') || ''
     const last = url.pathname.split('/').pop() || ''
-    if (!last.includes('.') && (accept.includes('text/html') || accept === '' || accept.includes('*/*'))) {
-      const spa = await env.ASSETS.fetch(
-        new Request(new URL('/index.html', url.origin), { method: 'GET', headers: request.headers }),
-      )
-      return applySecurityHeaders(spa)
+    const looksLikeFile = last.includes('.')
+    // Cloudflare Pages may answer a missing path with the SPA shell (200 text/html)
+    // or with 404. Either way, a navigation to a non-file path gets the SPA shell,
+    // with HTTP 404 when the path is not a known client route (real 404, branded UI).
+    const shellServed = assetRes.status === 404 || (assetRes.status === 200 && ct.includes('text/html') && url.pathname !== '/' && !looksLikeFile)
+    if (shellServed && !looksLikeFile) {
+      const accept = request.headers.get('accept') || ''
+      if (assetRes.status === 200 || accept.includes('text/html') || accept === '' || accept.includes('*/*')) {
+        const spa = assetRes.status === 200 && ct.includes('text/html') && url.pathname !== '/'
+          ? assetRes
+          : await env.ASSETS.fetch(
+              new Request(new URL('/index.html', url.origin), { method: 'GET', headers: request.headers }),
+            )
+        const known = isKnownSpaRoute(url.pathname)
+        const out = applySecurityHeaders(spa)
+        if (known) return out
+        const headers = new Headers(out.headers)
+        headers.set('cache-control', 'no-store')
+        return new Response(request.method === 'HEAD' ? null : out.body, { status: 404, statusText: 'Not Found', headers })
+      }
     }
   }
   return applySecurityHeaders(assetRes)

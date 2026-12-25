@@ -47,6 +47,14 @@ function FeedContent({ initialListings = [] }: MarketplaceFeedProps) {
   return (
     <PullToRefresh onRefresh={handleRefresh}>
       <div>
+        {/* Category navigation — placed above the showcase notice and feed so every
+            chip sits fully above the fixed bottom nav on first paint (390x844 & 375x812). */}
+        {viewMode !== 'swipe' && (
+          <div className="px-4 mt-2 mb-1" data-testid="category-nav">
+            <CategoryNav activeCategory={activeCategory} onSelect={setCategory} />
+          </div>
+        )}
+
         <ControlBar
           searchQuery={searchQuery}
           onSearch={setQ}
@@ -55,13 +63,6 @@ function FeedContent({ initialListings = [] }: MarketplaceFeedProps) {
         />
 
         <ShowcaseBanner active={Boolean(showcaseFallback) && listings.length > 0} />
-
-        {/* Category navigation */}
-        {viewMode !== 'swipe' && (
-          <div className="px-4 mt-3 mb-4">
-            <CategoryNav activeCategory={activeCategory} onSelect={setCategory} />
-          </div>
-        )}
 
         {/* Initial loading state — layout-matching shimmer skeletons */}
         {loading && listings.length === 0 && (

@@ -87,7 +87,7 @@ export default function HomePage() {
               className="pb-hero !p-3.5"
             >
               <div className="relative z-10">
-                <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-white/15 text-[11px] font-bold uppercase tracking-[0.08em] text-white/95 backdrop-blur">
+                <span className="inline-flex items-center gap-1.5 h-7 px-2.5 rounded-full bg-white/15 text-[12px] font-bold uppercase tracking-[0.08em] text-white/95 backdrop-blur">
                   <Sparkles className="w-3.5 h-3.5" />
                   BazaarNet · Peer-to-peer Pi trades
                 </span>
@@ -121,7 +121,7 @@ export default function HomePage() {
                   ].map(({ Icon, label }) => (
                     <div key={label} className="flex flex-col items-center gap-1 rounded-xl bg-white/10 py-1.5 px-1 text-center backdrop-blur">
                       <Icon className="w-4 h-4 text-[#F6C879]" />
-                      <span className="text-[11px] font-semibold leading-[14px] text-white/95">{label}</span>
+                      <span className="text-[12px] font-semibold leading-[15px] text-white/95">{label}</span>
                     </div>
                   ))}
                 </div>
@@ -130,34 +130,34 @@ export default function HomePage() {
 
             {/* Proactive one-tap next steps */}
             <div className="p-2.5 rounded-2xl bg-[#F5EDE0] border border-[#E2D7C5]/80">
-              <p className="text-[11px] font-bold uppercase tracking-[0.06em] text-[#5A6570] mb-1.5">
+              <p className="text-[12px] font-bold uppercase tracking-[0.06em] text-[#5A6570] mb-1.5">
                 Quick actions
               </p>
               <div className="grid grid-cols-4 gap-1.5">
                 <Link
                   href="/marketplace"
-                  className="flex items-center justify-center px-1 py-2 rounded-xl bg-white text-[#182026] text-[11px] leading-[14px] font-semibold text-center border border-[#E2D7C5] active:scale-[0.98] transition-transform"
+                  className="flex items-center justify-center px-1 py-2 rounded-xl bg-white text-[#182026] text-[12px] leading-[15px] font-semibold text-center border border-[#E2D7C5] active:scale-[0.98] transition-transform"
                 >
                   <span>Browse local</span>
                   
                 </Link>
                 <Link
                   href="/create"
-                  className="flex items-center justify-center px-1 py-2 rounded-xl bg-white text-[#182026] text-[11px] leading-[14px] font-semibold text-center border border-[#E2D7C5] active:scale-[0.98] transition-transform"
+                  className="flex items-center justify-center px-1 py-2 rounded-xl bg-white text-[#182026] text-[12px] leading-[15px] font-semibold text-center border border-[#E2D7C5] active:scale-[0.98] transition-transform"
                 >
                   <span>Post an item</span>
                   
                 </Link>
                 <Link
                   href="/saved-searches"
-                  className="flex items-center justify-center px-1 py-2 rounded-xl bg-white text-[#182026] text-[11px] leading-[14px] font-semibold text-center border border-[#E2D7C5] active:scale-[0.98] transition-transform"
+                  className="flex items-center justify-center px-1 py-2 rounded-xl bg-white text-[#182026] text-[12px] leading-[15px] font-semibold text-center border border-[#E2D7C5] active:scale-[0.98] transition-transform"
                 >
                   <span>Price-drop alerts</span>
                   
                 </Link>
                 <Link
                   href="/support"
-                  className="flex items-center justify-center px-1 py-2 rounded-xl bg-white text-[#182026] text-[11px] leading-[14px] font-semibold text-center border border-[#E2D7C5] active:scale-[0.98] transition-transform"
+                  className="flex items-center justify-center px-1 py-2 rounded-xl bg-white text-[#182026] text-[12px] leading-[15px] font-semibold text-center border border-[#E2D7C5] active:scale-[0.98] transition-transform"
                 >
                   <span>Support hub</span>
                   

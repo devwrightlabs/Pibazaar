@@ -169,11 +169,11 @@ export default function ProductDetailPage() {
         ) : !isOwner ? (
           <div className="flex items-center gap-3">
             <div className="min-w-0 shrink-0 pl-1">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-[#5F6A73]">Total</p>
+              <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-[#5F6A73]">Total</p>
               <p className="text-[18px] leading-[22px] font-bold font-heading text-[#182026] whitespace-nowrap">
                 {piText}
               </p>
-              {usdText && <p className="text-[11px] font-semibold text-[#5F6A73]">≈ {usdText}</p>}
+              {usdText && <p className="text-[12px] font-semibold text-[#5F6A73]">≈ {usdText}</p>}
             </div>
             <motion.button
               whileTap={{ scale: 0.97 }}
@@ -235,17 +235,17 @@ export default function ProductDetailPage() {
 
         <div className="absolute top-3 left-3 flex gap-1.5">
           {sample && (
-            <span data-testid="sample-badge" className="inline-flex items-center h-7 px-2.5 rounded-full bg-[#182026]/85 text-white text-[11px] font-bold uppercase tracking-wide shadow-sm">
+            <span data-testid="sample-badge" className="inline-flex items-center h-7 px-2.5 rounded-full bg-[#182026]/85 text-white text-[12px] font-bold uppercase tracking-wide shadow-sm">
               Sample Listing
             </span>
           )}
           {listing.isProSeller && (
-            <span className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-[#0F6B73] text-white text-[11px] font-bold uppercase tracking-wide shadow-sm">
+            <span className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-[#0F6B73] text-white text-[12px] font-bold uppercase tracking-wide shadow-sm">
               <BadgeCheck className="w-3.5 h-3.5" /> Pro seller
             </span>
           )}
           {listing.isBoosted && (
-            <span className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-[#C8643B] text-white text-[11px] font-bold uppercase tracking-wide shadow-sm">
+            <span className="inline-flex items-center gap-1 h-7 px-2.5 rounded-full bg-[#C8643B] text-white text-[12px] font-bold uppercase tracking-wide shadow-sm">
               <Zap className="w-3.5 h-3.5 fill-current" /> Boosted
             </span>
           )}
@@ -269,7 +269,7 @@ export default function ProductDetailPage() {
             >
               <ChevronRight className="w-5 h-5" />
             </button>
-            <span className="absolute bottom-3 right-3 h-6 px-2 rounded-full bg-[#182026]/70 text-white text-[11px] font-semibold flex items-center backdrop-blur">
+            <span className="absolute bottom-3 right-3 h-6 px-2 rounded-full bg-[#182026]/70 text-white text-[12px] font-semibold flex items-center backdrop-blur">
               {activeImg + 1} / {images.length}
             </span>
           </>

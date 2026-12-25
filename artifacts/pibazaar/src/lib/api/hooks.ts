@@ -183,7 +183,14 @@ export function useEscrowAction<TArgs>(
 // ─── Conversations & messages ───────────────────────────────────────────────
 
 export function useConversations() {
-  return useQuery({ queryKey: qk.conversations(), queryFn: () => conversationsApi.list() })
+  // Signed-out visitors have no conversations; skip the request so /messages
+  // doesn't log a 401 "Failed to load resource" console error.
+  const isAuthenticated = useStore((s) => s.isAuthenticated)
+  return useQuery({
+    queryKey: qk.conversations(),
+    queryFn: () => conversationsApi.list(),
+    enabled: isAuthenticated,
+  })
 }
 
 export function useMessages(conversationId: string | undefined) {

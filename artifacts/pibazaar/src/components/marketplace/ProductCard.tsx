@@ -40,7 +40,7 @@ function MediaFallback({ title, category }: { title: string; category?: string }
         <ImageOff className="w-5 h-5 text-[#0F6B73]" />
       </div>
       {category && (
-        <span className="text-[11px] font-semibold tracking-wide uppercase text-[#5F6A73]">{category}</span>
+        <span className="text-[12px] font-semibold tracking-wide uppercase text-[#5F6A73]">{category}</span>
       )}
     </div>
   )
@@ -65,7 +65,7 @@ function PriceBlock({ pi, size = 'md' }: { pi: number; size?: 'md' | 'lg' }) {
 
 function ConditionPill({ label }: { label: string }) {
   return (
-    <span className="inline-flex items-center h-6 px-2 rounded-full bg-white/92 text-[#182026] text-[11px] font-semibold shadow-sm backdrop-blur">
+    <span className="inline-flex items-center h-6 px-2 rounded-full bg-white/92 text-[#182026] text-[12px] font-semibold shadow-sm backdrop-blur">
       {label}
     </span>
   )
@@ -75,7 +75,7 @@ function SamplePill() {
   return (
     <span
       data-testid="sample-badge"
-      className="inline-flex items-center h-6 px-2 rounded-full bg-[#182026]/85 text-white text-[10px] font-bold uppercase tracking-wide shadow-sm backdrop-blur"
+      className="inline-flex items-center h-6 px-2 rounded-full bg-[#182026]/85 text-white text-[12px] font-bold uppercase tracking-wide shadow-sm backdrop-blur"
     >
       Sample
     </span>
@@ -88,7 +88,7 @@ function isSampleListing(item: Listing) {
 
 function BoostPill() {
   return (
-    <span className="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[#C8643B] text-white text-[10px] font-bold uppercase tracking-wide shadow-sm">
+    <span className="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[#C8643B] text-white text-[12px] font-bold uppercase tracking-wide shadow-sm">
       <Zap className="w-3 h-3 fill-current" />
       Boosted
     </span>
@@ -97,7 +97,7 @@ function BoostPill() {
 
 function ProPill() {
   return (
-    <span className="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[#0F6B73] text-white text-[10px] font-bold uppercase tracking-wide shadow-sm">
+    <span className="inline-flex items-center gap-1 h-6 px-2 rounded-full bg-[#0F6B73] text-white text-[12px] font-bold uppercase tracking-wide shadow-sm">
       <Sparkles className="w-3 h-3" />
       Pro seller
     </span>
@@ -119,12 +119,12 @@ function SellerLine({ item }: { item: Listing }) {
         )}
       </span>
       {item.isProSeller ? (
-        <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#0F6B73] shrink-0">
+        <span className="inline-flex items-center gap-0.5 text-[12px] font-semibold text-[#0F6B73] shrink-0">
           <BadgeCheck className="w-3.5 h-3.5" />
           Pro
         </span>
       ) : (
-        <span className="inline-flex items-center gap-0.5 text-[11px] font-semibold text-[#1D6F42] shrink-0">
+        <span className="inline-flex items-center gap-0.5 text-[12px] font-semibold text-[#1D6F42] shrink-0">
           <ShieldCheck className="w-3.5 h-3.5" />
           Escrow
         </span>
@@ -242,7 +242,7 @@ export default function ProductCard({ item, layout = 'grid', index = 0 }: Produc
               <h3 className="text-[14px] leading-[19px] font-semibold line-clamp-2 text-[#182026]">{item.title}</h3>
             </button>
             {conditionLabel && (
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full shrink-0 bg-[#F5EDE0] text-[#5F6A73]">
+              <span className="text-[12px] font-semibold px-2 py-0.5 rounded-full shrink-0 bg-[#F5EDE0] text-[#5F6A73]">
                 {conditionLabel}
               </span>
             )}
@@ -257,7 +257,7 @@ export default function ProductCard({ item, layout = 'grid', index = 0 }: Produc
               View Details
             </button>
             {sample ? (
-              <span className="flex-1 h-9 rounded-xl text-[11px] font-semibold bg-[#F5EDE0] text-[#5F6A73] flex items-center justify-center">
+              <span className="flex-1 h-9 rounded-xl text-[12px] font-semibold bg-[#F5EDE0] text-[#5F6A73] flex items-center justify-center">
                 Preview sample
               </span>
             ) : (

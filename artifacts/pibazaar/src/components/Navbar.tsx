@@ -30,7 +30,7 @@ export default function Navbar() {
     >
       <div className="phone-shell flex items-center justify-between gap-2 h-14">
         {/* Original geometric BazaarNet logo — links home */}
-        <Link href="/" className="flex shrink-0 items-center gap-2" aria-label="BazaarNet home">
+        <Link href="/" className="flex shrink-0 items-center gap-2 min-h-[44px]" aria-label="BazaarNet home">
           <motion.div
             whileTap={{ scale: 0.92 }}
             className="shrink-0 rounded-[12px]"
@@ -47,7 +47,7 @@ export default function Navbar() {
         <motion.button
           whileTap={{ scale: 0.95 }}
           onClick={() => setJurisdictionMode(isLocal ? 'global' : 'local')}
-          className="flex min-w-0 items-center gap-1.5 h-8 px-3 rounded-full text-[12px] font-semibold border transition-colors"
+          className="flex min-w-0 items-center gap-1.5 h-11 min-h-[44px] px-3 rounded-full text-[12px] font-semibold border transition-colors"
           style={{
             backgroundColor: isLocal ? '#FBEFD9' : '#FFFFFF',
             color: isLocal ? '#9A6416' : '#0F6B73',
@@ -84,7 +84,7 @@ export default function Navbar() {
             <Link
               href="/login"
               aria-label="Sign in"
-              className="inline-flex items-center justify-center gap-1 h-9 px-3.5 rounded-full bg-[#FFFFFF] text-[#0F6B73] border border-[#0F6B73]/25 text-[13px] font-bold shadow-sm transition-all active:scale-95"
+              className="inline-flex items-center justify-center gap-1 h-11 min-h-[44px] px-3.5 rounded-full bg-[#FFFFFF] text-[#0F6B73] border border-[#0F6B73]/25 text-[13px] font-bold shadow-sm transition-all active:scale-95"
             >
               Sign in
             </Link>

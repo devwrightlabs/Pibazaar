@@ -109,7 +109,7 @@ export default function NotificationBell() {
       <button
         onClick={() => setOpen((v) => !v)}
         aria-label="Notifications"
-        className="relative flex items-center justify-center w-9 h-9 rounded-full transition-colors"
+        className="relative flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full transition-colors"
         style={{
           background: open
             ? 'rgba(240, 192, 64, 0.12)'

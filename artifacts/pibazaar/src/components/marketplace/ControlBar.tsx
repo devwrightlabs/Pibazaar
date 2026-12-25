@@ -82,13 +82,13 @@ export default function ControlBar({
             value={localQuery}
             onChange={handleSearchChange}
             aria-label="Search listings"
-            className="flex-1 bg-transparent text-[15px] text-[#182026] placeholder:text-[#8A939B] focus:outline-none min-w-0"
+            className="flex-1 self-stretch min-h-[44px] bg-transparent text-[15px] text-[#182026] placeholder:text-[#8A939B] focus:outline-none min-w-0"
           />
           {localQuery && (
             <button
               onClick={handleClear}
               aria-label="Clear search"
-              className="shrink-0 w-7 h-7 rounded-full bg-[#F3EBDD] text-[#5F6A73] flex items-center justify-center active:scale-90 transition"
+              className="shrink-0 w-11 h-11 min-w-[44px] min-h-[44px] -mr-3 rounded-full bg-[#F3EBDD] text-[#5F6A73] flex items-center justify-center active:scale-90 transition"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -108,7 +108,7 @@ export default function ControlBar({
                 onClick={() => setViewMode(mode)}
                 aria-label={label}
                 aria-pressed={isActive}
-                className="relative w-10 h-8 rounded-xl flex items-center justify-center transition-colors"
+                className="relative w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center transition-colors"
                 style={{
                   backgroundColor: isActive ? '#FFFFFF' : 'transparent',
                   boxShadow: isActive ? '0 1px 3px rgba(74,52,25,0.14)' : 'none',
@@ -129,7 +129,7 @@ export default function ControlBar({
                 value={sortOrder}
                 onChange={(e) => onSort(e.target.value as SortOrder)}
                 aria-label="Sort listings"
-                className="h-9 max-w-[150px] rounded-full pl-8 pr-3 text-[12px] font-bold bg-white text-[#0F6B73] border border-[#EADFCF] shadow-sm appearance-none cursor-pointer focus:outline-none truncate"
+                className="h-11 min-h-[44px] max-w-[150px] rounded-full pl-8 pr-3 text-[12px] font-bold bg-white text-[#0F6B73] border border-[#EADFCF] shadow-sm appearance-none cursor-pointer focus:outline-none truncate"
               >
                 {SORT_OPTIONS.map((o) => (
                   <option key={o.value} value={o.value}>
@@ -144,7 +144,7 @@ export default function ControlBar({
             whileTap={{ scale: 0.9 }}
             onClick={() => setThemeMode(isDark ? 'light' : 'dark')}
             aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-            className="w-9 h-9 shrink-0 rounded-full bg-white border border-[#EADFCF] shadow-sm flex items-center justify-center text-[#0F6B73]"
+            className="w-11 h-11 min-w-[44px] min-h-[44px] shrink-0 rounded-full bg-white border border-[#EADFCF] shadow-sm flex items-center justify-center text-[#0F6B73]"
           >
             {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </motion.button>

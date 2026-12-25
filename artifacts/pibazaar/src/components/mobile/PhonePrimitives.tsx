@@ -36,7 +36,7 @@ export function PhoneScreen({
       style={{
         paddingTop: 'max(16px, env(safe-area-inset-top))',
         paddingBottom: bottomBar
-          ? 'calc(264px + env(safe-area-inset-bottom))'
+          ? 'calc(320px + env(safe-area-inset-bottom))'
           : 'calc(112px + env(safe-area-inset-bottom))',
       }}
     >
