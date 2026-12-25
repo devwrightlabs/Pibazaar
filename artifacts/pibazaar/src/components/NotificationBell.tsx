@@ -41,6 +41,7 @@ export default function NotificationBell() {
   const [open, setOpen] = useState(false)
   const [loading, setLoading] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
+  const bellRef = useRef<HTMLButtonElement>(null)
 
   const fetchNotifications = useCallback(async () => {
     const token = getToken()
@@ -79,6 +80,19 @@ export default function NotificationBell() {
     return () => document.removeEventListener('mousedown', handleOutsideClick)
   }, [open])
 
+  // Escape closes the panel and returns focus to the bell
+  useEffect(() => {
+    function handleEscape(e: KeyboardEvent) {
+      if (e.key !== 'Escape') return
+      setOpen(false)
+      bellRef.current?.focus()
+    }
+    if (open) {
+      document.addEventListener('keydown', handleEscape)
+    }
+    return () => document.removeEventListener('keydown', handleEscape)
+  }, [open])
+
   const markAllRead = async () => {
     const token = getToken()
     if (!token) return
@@ -107,8 +121,12 @@ export default function NotificationBell() {
     <div className="relative" ref={dropdownRef}>
       {/* Bell button */}
       <button
+        ref={bellRef}
+        type="button"
         onClick={() => setOpen((v) => !v)}
         aria-label="Notifications"
+        aria-expanded={open}
+        aria-controls="notifications-panel"
         className="relative flex items-center justify-center w-11 h-11 min-w-[44px] min-h-[44px] rounded-full transition-colors"
         style={{
           background: open
@@ -135,9 +153,11 @@ export default function NotificationBell() {
       {/* Dropdown */}
       {open && (
         <div
-          className="absolute right-0 mt-2 z-50 rounded-2xl shadow-2xl overflow-hidden"
+          id="notifications-panel"
+          role="region"
+          aria-label="Notifications"
+          className="fixed left-3 right-3 top-[64px] z-[60] mx-auto max-w-[366px] rounded-2xl shadow-2xl overflow-hidden sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:mx-0 sm:w-80 sm:max-w-none"
           style={{
-            width: '320px',
             background: 'var(--color-card-bg, #16213E)',
             border: '1px solid rgba(240, 192, 64, 0.18)',
           }}

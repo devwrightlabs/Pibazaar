@@ -61,7 +61,16 @@ export function titleForPath(pathname: string): string {
 export default function RouteTitle() {
   const [location] = useLocation()
   useEffect(() => {
-    document.title = titleForPath(location.split(/[?#]/)[0] || '/')
+    const path = location.split(/[?#]/)[0] || '/'
+    document.title = titleForPath(path)
+    const href = window.location.origin + path
+    let link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
+    if (!link) {
+      link = document.createElement('link')
+      link.setAttribute('rel', 'canonical')
+      document.head.appendChild(link)
+    }
+    link.setAttribute('href', href)
   }, [location])
   return null
 }

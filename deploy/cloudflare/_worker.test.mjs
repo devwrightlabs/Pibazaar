@@ -2503,3 +2503,33 @@ test('every static <Route path> in App.tsx is served HTTP 200 (not 404) by the w
     }
   }
 })
+
+
+test('Wave 5: /sitemap.xml is real XML and /manifest.json is BazaarNet JSON', async () => {
+  for (const mode of ['missing404', 'spaFallback']) {
+    const env = wave2AssetEnv(mode)
+    const sitemap = await handleRequest(new Request('https://pibazaar-j7v.pages.dev/sitemap.xml'), env)
+    assert.equal(sitemap.status, 200, mode + ' sitemap status')
+    assert.match(sitemap.headers.get('content-type') || '', /application\/xml/, mode + ' sitemap type')
+    const xml = await sitemap.text()
+    assert.ok(xml.startsWith('<?xml'), mode + ' xml declaration')
+    assert.ok(xml.includes('<urlset'), mode + ' urlset')
+    assert.ok(xml.includes('/browse'), mode + ' browse')
+    assert.ok(xml.includes('https://pibazaar-j7v.pages.dev/support'), mode + ' origin')
+    assert.ok(!xml.includes('<!DOCTYPE html'), mode + ' not spa shell')
+
+    const manifest = await handleRequest(new Request('https://bazaarnet-app.pages.dev/manifest.json'), env)
+    assert.equal(manifest.status, 200, mode + ' manifest status')
+    assert.match(manifest.headers.get('content-type') || '', /application\/json/, mode + ' manifest type')
+    const raw = await manifest.text()
+    const json = JSON.parse(raw)
+    assert.equal(json.name, 'BazaarNet')
+    assert.equal(json.short_name, 'BazaarNet')
+    assert.ok(!raw.includes('Pi Bazaar'), 'no Pi Bazaar')
+    assert.ok(!raw.includes('\u03c0'), 'no pi glyph')
+    assert.ok(!raw.includes('<!DOCTYPE html'), 'not spa shell')
+  }
+  const head = await handleRequest(new Request('https://pibazaar-j7v.pages.dev/sitemap.xml', { method: 'HEAD' }), wave2AssetEnv('spaFallback'))
+  assert.equal(head.status, 200)
+  assert.match(head.headers.get('content-type') || '', /application\/xml/)
+})

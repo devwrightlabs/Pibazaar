@@ -4357,6 +4357,39 @@ async function serveFavicon(request, env, url) {
   return applySecurityHeaders(new Response(request.method === 'HEAD' ? null : bytes, { status: 200, headers }))
 }
 
+
+const SITEMAP_PATHS = ['/', '/browse', '/support', '/terms', '/privacy', '/refund']
+
+const MANIFEST_JSON = JSON.stringify({
+  name: 'BazaarNet',
+  short_name: 'BazaarNet',
+  description: 'Peer-to-peer local marketplace',
+  start_url: '/',
+  display: 'standalone',
+  background_color: '#FBF7F1',
+  theme_color: '#0F6B73',
+  icons: [
+    { src: '/favicon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+    { src: '/favicon.ico', sizes: '48x48', type: 'image/x-icon' },
+  ],
+})
+
+function sitemapXml(origin) {
+  const base = String(origin || 'https://pibazaar-j7v.pages.dev').replace(/\/+$/, '')
+  const urls = SITEMAP_PATHS.map((p) => '  <url><loc>' + base + p + '</loc></url>').join('\n')
+  return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + '\n</urlset>\n'
+}
+
+function serveDiscoveryFile(request, body, contentType) {
+  return applySecurityHeaders(new Response(request.method === 'HEAD' ? null : body, {
+    status: 200,
+    headers: {
+      'content-type': contentType,
+      'cache-control': 'public, max-age=300',
+    },
+  }))
+}
+
 export async function handleRequest(request, env, fetchImpl = fetch) {
   const url = new URL(request.url)
   if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
@@ -4366,6 +4399,12 @@ export async function handleRequest(request, env, fetchImpl = fetch) {
     } catch {
       return json({ error: 'Internal server error' }, 500)
     }
+  }
+  if (url.pathname === '/sitemap.xml' && (request.method === 'GET' || request.method === 'HEAD')) {
+    return serveDiscoveryFile(request, sitemapXml(url.origin), 'application/xml; charset=utf-8')
+  }
+  if (url.pathname === '/manifest.json' && (request.method === 'GET' || request.method === 'HEAD')) {
+    return serveDiscoveryFile(request, MANIFEST_JSON, 'application/json; charset=utf-8')
   }
   if (url.pathname === '/favicon.ico' && (request.method === 'GET' || request.method === 'HEAD')) {
     return serveFavicon(request, env, url)

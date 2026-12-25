@@ -138,7 +138,7 @@ export default function ProductDetailPage() {
 
   if (!listing) {
     return (
-      <PhoneScreen title="Listing" backHref="/browse">
+      <PhoneScreen title="Listing" titleAs="p" backHref="/browse">
         <section
           aria-labelledby="listing-not-found-title"
           className="flex flex-col items-center text-center py-10 px-4 rounded-[24px] border border-dashed border-[#E0D2BD] bg-white/70"
@@ -146,9 +146,9 @@ export default function ProductDetailPage() {
           <div className="w-16 h-16 rounded-[20px] bg-[#F5EDE0] text-[#0B555C] flex items-center justify-center mb-4">
             <Package className="w-7 h-7" aria-hidden="true" />
           </div>
-          <h2 id="listing-not-found-title" className="text-[18px] font-semibold font-heading text-[#182026] mb-1">
+          <h1 id="listing-not-found-title" className="text-[18px] font-semibold font-heading text-[#182026] mb-1">
             Listing not found
-          </h2>
+          </h1>
           <p className="text-[14px] text-[#5A6570] max-w-[280px] mb-6">
             This listing may have been sold, removed, or the link is incorrect.
           </p>

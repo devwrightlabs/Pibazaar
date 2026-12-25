@@ -5,6 +5,8 @@ import { motion } from 'framer-motion'
 
 interface PhoneScreenProps {
   title: string
+  /** Render the top-bar title as a non-heading when the page body owns the h1. */
+  titleAs?: 'h1' | 'p'
   subtitle?: string
   backHref?: string
   backLabel?: string
@@ -20,6 +22,7 @@ interface PhoneScreenProps {
  */
 export function PhoneScreen({
   title,
+  titleAs = 'h1',
   subtitle,
   backHref,
   backLabel = 'Back',
@@ -62,9 +65,15 @@ export function PhoneScreen({
               </button>
             )}
             <div className="min-w-0">
-              <h1 className="text-[20px] leading-[26px] font-bold font-heading text-[#182026] truncate">
-                {title}
-              </h1>
+              {titleAs === 'p' ? (
+                <p className="text-[20px] leading-[26px] font-bold font-heading text-[#182026] truncate">
+                  {title}
+                </p>
+              ) : (
+                <h1 className="text-[20px] leading-[26px] font-bold font-heading text-[#182026] truncate">
+                  {title}
+                </h1>
+              )}
               {subtitle && (
                 <p className="text-[13px] leading-[18px] text-[#5A6570] line-clamp-2">{subtitle}</p>
               )}

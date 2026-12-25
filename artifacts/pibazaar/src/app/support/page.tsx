@@ -242,9 +242,11 @@ export default function SupportPage() {
             return (
               <button
                 key={key}
+                id={`support-tab-${key}`}
                 type="button"
                 role="tab"
                 aria-selected={active}
+                aria-controls={`support-panel-${key}`}
                 onClick={() => setTab(key)}
                 className="flex items-center justify-center gap-1.5 h-11 min-h-[44px] rounded-xl text-[13px] font-semibold transition-colors"
                 style={{
@@ -378,6 +380,21 @@ export default function SupportPage() {
         )}
 
         {/* List / 4-State Handling */}
+        {(['feature', 'bug', 'ticket'] as const).filter((key) => key !== tab).map((key) => (
+          <div
+            key={key}
+            id={`support-panel-${key}`}
+            role="tabpanel"
+            aria-labelledby={`support-tab-${key}`}
+            hidden
+          />
+        ))}
+        <div
+          id={`support-panel-${tab}`}
+          role="tabpanel"
+          aria-labelledby={`support-tab-${tab}`}
+          tabIndex={0}
+        >
         {loading ? (
           <SkeletonList rows={3} />
         ) : tab === 'ticket' && !isAuthenticated ? (
@@ -544,6 +561,7 @@ export default function SupportPage() {
             })}
           </div>
         )}
+        </div>
 
         {/* Direct Email & Policy Fallback */}
         <section className="p-4 rounded-2xl bg-[#F5EDE0] space-y-2">

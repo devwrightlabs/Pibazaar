@@ -47,7 +47,7 @@ export default function NotificationsPage() {
         <Empty>
           <EmptyHeader>
             <EmptyMedia>🔒</EmptyMedia>
-            <EmptyTitle>Sign in required</EmptyTitle>
+            <h1 className="text-lg font-medium tracking-tight">Sign in required</h1>
             <EmptyDescription>Log in to view your notifications.</EmptyDescription>
           </EmptyHeader>
         </Empty>
