@@ -3570,6 +3570,9 @@ export const DEFAULT_PEGPAY_PUBLIC_API_URL = 'https://pi-gateway-app.pages.dev'
 const PEGPAY_SERVICE_ORIGIN = 'https://pegpay.internal'
 const PEGPAY_PUBLIC_TIMEOUT_MS = 6000
 const PEGPAY_LAST_KNOWN_TTL_MS = 15 * 60 * 1000
+// Fresh in-memory TTL: bursts of price/quote/catalog calls within 30s reuse the
+// last successful live rate instead of calling PegPay on every request.
+export const PEGPAY_FRESH_TTL_MS = 30_000
 const PEGPAY_QUOTE_TTL_MS = 90_000
 
 // USD anchors for seller add-ons (server-side only; never sent to or shown in the UI).
@@ -3654,6 +3657,19 @@ export function quoteUsdInPi4(usdAmount, piUsdRate) {
 /** Live Pi/USD rate from PegPay public GET /v1/dashboard/price, with last-known fallback. */
 export async function fetchPegPayPublicRate(env) {
   const cfg = getPegPayPublicConfig(env)
+  const fresh = pegpayLastKnownRates.get(cfg.cacheKey)
+  const startedAt = Date.now()
+  if (fresh && fresh.live && fresh.rate > 0 && startedAt - fresh.savedAt < PEGPAY_FRESH_TTL_MS && startedAt >= fresh.savedAt) {
+    return {
+      piUsdRate: fresh.rate,
+      rateSource: 'pegpay',
+      isLive: fresh.isLive,
+      quotedAt: fresh.quotedAt,
+      expiresAt: new Date(fresh.savedAt + PEGPAY_QUOTE_TTL_MS).toISOString(),
+      transport: cfg.transport,
+      cached: true,
+    }
+  }
   const headers = { Accept: 'application/json' }
   if (cfg.apiKey) headers.Authorization = 'Bearer ' + cfg.apiKey
   const data = await pegpayRequestJson(cfg, '/v1/dashboard/price', { method: 'GET', headers })
@@ -3661,10 +3677,10 @@ export async function fetchPegPayPublicRate(env) {
   const rate = rawRate === null || rawRate === undefined ? NaN : Number(rawRate)
   const now = Date.now()
   if (Number.isFinite(rate) && rate > 0) {
-    pegpayLastKnownRates.set(cfg.cacheKey, { rate, savedAt: now })
     const fetchedAt = typeof data.fetchedAt === 'number' && Number.isFinite(data.fetchedAt)
       ? new Date(data.fetchedAt).toISOString()
       : new Date(now).toISOString()
+    pegpayLastKnownRates.set(cfg.cacheKey, { rate, savedAt: now, live: true, isLive: Boolean(data.isLive ?? true), quotedAt: fetchedAt })
     return {
       piUsdRate: rate,
       rateSource: 'pegpay',
@@ -3711,7 +3727,7 @@ export async function createPegPayPublicQuote(usdAmount, env) {
     const piUsdRate = Number(data?.piUsdRate)
     const piAmount = Number(data?.piAmount)
     if (data && Number.isFinite(piUsdRate) && piUsdRate > 0 && Number.isFinite(piAmount) && piAmount > 0) {
-      pegpayLastKnownRates.set(cfg.cacheKey, { rate: piUsdRate, savedAt: Date.now() })
+      pegpayLastKnownRates.set(cfg.cacheKey, { rate: piUsdRate, savedAt: Date.now(), live: true, isLive: true, quotedAt: new Date().toISOString() })
       const expiresAt = typeof data.expiresAt === 'number' && Number.isFinite(data.expiresAt)
         ? new Date(data.expiresAt).toISOString()
         : typeof data.expiresAt === 'string' ? data.expiresAt : new Date(Date.now() + PEGPAY_QUOTE_TTL_MS).toISOString()
@@ -3930,6 +3946,13 @@ async function handlePurchaseSellerAddon(request, env, user, fetchImpl) {
   // Pi price shown in the catalog; falls back to the base catalog Pi price when
   // PegPay has no rate. Only reached after the fail-closed rail gates above.
   const pegRate = await fetchPegPayPublicRate(env)
+  // Fail closed on live settlement rails: if PegPay has no rate (live or the
+  // 15-minute last-known fallback), never record the unpegged base 1 Pi / 5 Pi
+  // catalog price (~17x undercharge vs the $1 / $5 USD anchors). Simulated
+  // sandbox orders (ALLOW_SIMULATED_ADDONS=true) keep the base-price fallback.
+  if (!simulated && SELLER_ADDON_USD_ANCHORS[addon.code] && (pegRate.piUsdRate === null || pegRate.piUsdRate === undefined)) {
+    return json({ error: 'QUOTE_UNAVAILABLE', code: 'QUOTE_UNAVAILABLE', message: 'Live PegPay pricing is temporarily unavailable. Please try again shortly.' }, 503)
+  }
   const amountPi = addonDisplayPi(addon, pegRate).pricePi
   const now = Date.now()
   const nowIso = new Date(now).toISOString()

@@ -131,7 +131,7 @@ export default function SellerAddonsPanel({ listings = [] }: SellerAddonsPanelPr
 
       <p className="px-1 text-[12px] leading-snug text-[#4A5560]" data-testid="pegpay-attribution">
         {rateSource === 'pegpay' || rateSource === 'last-known'
-          ? 'Live USD-pegged prices shown in Pi · '
+          ? 'Live pegged prices shown in Pi · '
           : 'Prices shown in Pi · '}
         <span className="font-semibold">Powered by PegPay</span>
       </p>

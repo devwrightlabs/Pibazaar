@@ -2855,7 +2855,8 @@ test('PegPay public: service binding env.PEGPAY serves price + catalog without g
     assert.equal(qj.previewOnly, true)
   })
   assert.equal(globalCalls.length, 0)
-  assert.ok(stub.calls.length >= 3)
+  // 30s fresh TTL: catalog + quote reuse the rate fetched by /api/pegpay/price.
+  assert.equal(stub.calls.length, 1)
   for (const c of stub.calls) {
     assert.ok(c.url.startsWith('https://pegpay.internal/v1/'), c.url)
     assert.equal(c.headers.Authorization, undefined)
@@ -2961,14 +2962,23 @@ test('PegPay public: timeout aborts and last-known rate is reused within TTL', a
     const r = await fetchPegPayPublicRate(baseEnv())
     assert.equal(r.rateSource, 'pegpay')
   })
+  // Age the cached rate past the 30s fresh TTL (but inside the 15-minute
+  // last-known window) so the next call actually reaches PegPay and times out.
+  const realNow = Date.now
   const hang = pegpayStub({ hang: true })
-  const started = Date.now()
-  await withGlobalFetch(hang.impl, async () => {
-    const r = await fetchPegPayPublicRate(baseEnv())
-    assert.equal(r.rateSource, 'last-known')
-    assert.equal(r.piUsdRate, PEGPAY_RATE)
-  })
-  assert.ok(Date.now() - started < 9000, 'timeout should abort within ~6s')
+  const started = realNow()
+  Date.now = () => realNow() + 31_000
+  try {
+    await withGlobalFetch(hang.impl, async () => {
+      const r = await fetchPegPayPublicRate(baseEnv())
+      assert.equal(r.rateSource, 'last-known')
+      assert.equal(r.piUsdRate, PEGPAY_RATE)
+    })
+  } finally {
+    Date.now = realNow
+  }
+  assert.equal(hang.calls.length, 1)
+  assert.ok(realNow() - started < 9000, 'timeout should abort within ~6s')
 })
 
 test('PegPay public: quote validates input', async () => {
@@ -3025,4 +3035,112 @@ test('PegPay public: allowed sandbox add-on order records the same live USD-pegg
     assert.equal(d.order.amountPi, cat.addons[0].pricePi)
   })
   assert.equal(writes.length, 1)
+})
+
+
+// ─── PegPay hardening: 30s fresh TTL cache + fail-closed live add-on purchase ──
+
+test('PegPay hardening: 30s fresh TTL reuses the cached live rate without calling PegPay again', async () => {
+  resetPegPayPublicRateCache()
+  const stub = pegpayStub({ rate: 0.05 })
+  const env = baseEnv({ PEGPAY: { fetch: stub.impl } })
+  await withGlobalFetch(async () => { throw new Error('global fetch must not be used') }, async () => {
+    const first = await (await handleRequest(new Request('https://pibazaar-j7v.pages.dev/api/pegpay/price'), env)).json()
+    assert.equal(first.rateSource, 'pegpay')
+    assert.equal(stub.calls.length, 1)
+
+    const second = await (await handleRequest(new Request('https://pibazaar-j7v.pages.dev/api/pegpay/price'), env)).json()
+    const cat = await (await handleRequest(new Request('https://pibazaar-j7v.pages.dev/api/seller/addons/catalog'), env)).json()
+    const q = await handleRequest(new Request('https://pibazaar-j7v.pages.dev/api/pegpay/quote', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ addonCode: 'featured_boost_7d' }),
+    }), env)
+    assert.equal(q.status, 200)
+    const qj = await q.json()
+    assert.equal(stub.calls.length, 1, 'burst within 30s must not re-hit PegPay')
+    assert.equal(second.piUsdRate, 0.05)
+    assert.equal(second.rateSource, 'pegpay')
+    assert.equal(second.quotedAt, first.quotedAt)
+    assert.equal(cat.addons[0].pricePi, '20.0000')
+    assert.equal(qj.piAmount, '20.0000')
+
+    const direct = await fetchPegPayPublicRate(env)
+    assert.equal(direct.cached, true)
+    assert.equal(stub.calls.length, 1)
+  })
+
+  // After the fresh TTL lapses, PegPay is consulted again.
+  const realNow = Date.now
+  Date.now = () => realNow() + 31_000
+  try {
+    const later = pegpayStub({ rate: 0.04 })
+    const r = await fetchPegPayPublicRate(baseEnv({ PEGPAY: { fetch: later.impl } }))
+    assert.equal(later.calls.length, 1)
+    assert.equal(r.piUsdRate, 0.04)
+    assert.equal(r.rateSource, 'pegpay')
+  } finally {
+    Date.now = realNow
+  }
+
+  // resetPegPayPublicRateCache clears the fresh cache too.
+  resetPegPayPublicRateCache()
+  const again = pegpayStub({ rate: 0.05 })
+  await fetchPegPayPublicRate(baseEnv({ PEGPAY: { fetch: again.impl } }))
+  assert.equal(again.calls.length, 1)
+  resetPegPayPublicRateCache()
+})
+
+test('PegPay hardening: live pi_u2a / pipeg add-on purchase fails closed 503 QUOTE_UNAVAILABLE when no PegPay rate exists', async () => {
+  const cookieA = await cookieFor(USER_A, 'SellerA')
+  const originalWarn = console.warn
+  console.warn = () => {}
+  try {
+    for (const [rail, overrides] of [
+      ['pi_u2a', { PI_API_KEY: 'configured-pi-key' }],
+      ['pipeg', { PI_API_KEY: '', PEGPAY_API_URL: 'https://pegpay.example.test', PEGPAY_API_KEY: 'sk_test_live' }],
+    ]) {
+      resetPegPayPublicRateCache()
+      const stored = new Map()
+      const writes = []
+      const down = pegpayStub({ throwErr: true })
+      await withGlobalFetch(down.impl, async () => {
+        const env = baseEnv(overrides)
+        assert.equal(env.ALLOW_SIMULATED_ADDONS, undefined)
+        const res = await purchaseAddon(cookieA, { paymentRail: rail, paymentId: 'quote-down-' + rail }, env, makeAddonMock(stored, writes))
+        assert.equal(res.status, 503, rail)
+        const j = await res.json()
+        assert.equal(j.error, 'QUOTE_UNAVAILABLE', rail)
+        assert.equal(j.code, 'QUOTE_UNAVAILABLE', rail)
+      })
+      assert.equal(writes.length, 0, rail + ' must not record an unpegged order')
+    }
+
+    // Live rail with a healthy PegPay rate still records the pegged Pi price.
+    resetPegPayPublicRateCache()
+    const ok = pegpayStub({ rate: 0.05 })
+    const stored = new Map()
+    const writes = []
+    await withGlobalFetch(ok.impl, async () => {
+      const res = await purchaseAddon(cookieA, { paymentRail: 'pi_u2a', paymentId: 'quote-ok-u2a' }, baseEnv({ PI_API_KEY: 'configured-pi-key' }), makeAddonMock(stored, writes))
+      assert.equal(res.status, 201)
+      const d = await res.json()
+      assert.equal(d.simulated, false)
+      assert.equal(d.order.amountPi, '20.0000')
+    })
+    assert.equal(writes.length, 1)
+
+    // Simulated sandbox mode keeps its base-price fallback when PegPay is down.
+    resetPegPayPublicRateCache()
+    const down2 = pegpayStub({ throwErr: true })
+    const stored2 = new Map()
+    const writes2 = []
+    await withGlobalFetch(down2.impl, async () => {
+      const res = await purchaseAddon(cookieA, { paymentRail: 'simulated', paymentId: 'quote-down-sim' }, baseEnv({ ALLOW_SIMULATED_ADDONS: 'true' }), makeAddonMock(stored2, writes2))
+      assert.equal(res.status, 201)
+      assert.equal((await res.json()).order.amountPi, '1.0000')
+    })
+    assert.equal(writes2.length, 1)
+  } finally {
+    console.warn = originalWarn
+    resetPegPayPublicRateCache()
+  }
 })

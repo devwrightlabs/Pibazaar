@@ -22,8 +22,7 @@ export default function HelpPage() {
         <section className="space-y-2">
           <h2 className="font-heading text-lg font-bold" style={{ color: 'var(--color-text)' }}>Browse and buy</h2>
           <p className="text-sm leading-relaxed" style={{ color: 'var(--color-subtext)' }}>
-            Home and Browse show a two-column photo grid. Each card leads with the Pi price and a USD
-            equivalent when a quote is available. Open a listing to see the seller, the fee breakdown,
+            Home and Browse show a two-column photo grid. Each card shows the price in Pi. Open a listing to see the seller, the fee breakdown,
             and the buy button.
           </p>
         </section>

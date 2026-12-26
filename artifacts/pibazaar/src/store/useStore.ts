@@ -27,9 +27,6 @@ interface AppState {
   setDraft: (patch: Partial<ListingDraft>) => void
   clearDraft: () => void
 
-  // Pi price (USD) for display conversions
-  piPriceUsd: number | null
-  setPiPriceUsd: (price: number | null) => void
 
   // Global modal
   modalOpen: boolean
@@ -56,8 +53,6 @@ export const useStore = create<AppState>((set) => ({
   setDraft: (patch) => set((state) => ({ draft: { ...state.draft, ...patch } })),
   clearDraft: () => set({ draft: EMPTY_DRAFT }),
 
-  piPriceUsd: null,
-  setPiPriceUsd: (price) => set({ piPriceUsd: price }),
 
   modalOpen: false,
   modalConfig: null,

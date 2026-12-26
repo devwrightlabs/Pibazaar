@@ -5,7 +5,7 @@ import { MapPin, ShieldCheck, Sparkles, ImageOff, BadgeCheck, Zap } from 'lucide
 
 import type { Listing } from '@/lib/api/types'
 import FavoriteButton from '@/components/marketplace/FavoriteButton'
-import { usePiUsdPrice, formatUsd, formatPi } from '@/hooks/usePiUsdPrice'
+import { formatPi } from '@/lib/formatPi'
 
 export type CardLayout = 'grid' | 'list' | 'swipe'
 
@@ -49,8 +49,6 @@ function MediaFallback({ title, category }: { title: string; category?: string }
 }
 
 function PriceBlock({ pi, size = 'md' }: { pi: number; size?: 'md' | 'lg' }) {
-  const usd = usePiUsdPrice()
-  const usdText = formatUsd(pi, usd)
   return (
     <div className="flex items-baseline gap-1.5 min-w-0 flex-wrap">
       <span
@@ -58,9 +56,6 @@ function PriceBlock({ pi, size = 'md' }: { pi: number; size?: 'md' | 'lg' }) {
       >
         {formatPi(pi)} <span className="text-[#0F6B73]">Pi</span>
       </span>
-      {usdText && (
-        <span className="text-[12px] font-semibold text-[#5F6A73] whitespace-nowrap">≈ {usdText}</span>
-      )}
     </div>
   )
 }
@@ -220,6 +215,8 @@ export default function ProductCard({ item, layout = 'grid', index = 0, headingL
       <motion.div
         {...entry}
         whileTap={{ scale: 0.985 }}
+        // Framer Motion adds tabindex=0 to whileTap elements; the inner buttons are the tab stops.
+        tabIndex={-1}
         className="pb-card overflow-hidden flex flex-row"
       >
         <button onClick={handleOpen} className="relative w-[120px] shrink-0 overflow-hidden self-stretch">
@@ -282,6 +279,8 @@ export default function ProductCard({ item, layout = 'grid', index = 0, headingL
     <motion.article
       {...entry}
       whileTap={{ scale: 0.97 }}
+      // Framer Motion adds tabindex=0 to whileTap elements; the inner buttons are the tab stops.
+      tabIndex={-1}
       whileHover={{ y: -2 }}
       className="pb-card overflow-hidden flex flex-col group"
     >

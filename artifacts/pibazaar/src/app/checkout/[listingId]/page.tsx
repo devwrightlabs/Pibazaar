@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { useParams, useLocation } from 'wouter'
 import { ShieldCheck, Lock } from 'lucide-react'
 import { motion } from 'framer-motion'
-import { usePiUsdPrice, formatUsd } from '@/hooks/usePiUsdPrice'
 import { useListing, useCreateEscrow } from '@/lib/api/hooks'
 import { pegpayApi, type PegPayStatusResponse } from '@/lib/api/client'
 import { useAuth } from '@/components/providers/PiAuthProvider'
@@ -26,7 +25,6 @@ export default function CheckoutPage() {
   const [rail, setRail] = useState<'pi_wallet' | 'pipeg'>('pi_wallet')
   const [pegpayStatus, setPegpayStatus] = useState<PegPayStatusResponse | null>(null)
   const [pegpayPending, setPegpayPending] = useState(false)
-  const usdPerPi = usePiUsdPrice()
 
   useEffect(() => {
     let cancelled = false
@@ -215,9 +213,6 @@ export default function CheckoutPage() {
             <span className="text-[16px] font-semibold text-[#182026]">Total due today</span>
             <span className="text-right">
               <span className="block text-[22px] leading-[26px] font-bold font-heading text-[#182026]">{priceText}</span>
-              {formatUsd(amountUnits / 10_000, usdPerPi) && (
-                <span className="block text-[12px] font-semibold text-[#5F6A73]">≈ {formatUsd(amountUnits / 10_000, usdPerPi)} USD</span>
-              )}
             </span>
           </div>
         </div>

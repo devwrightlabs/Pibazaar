@@ -12,6 +12,7 @@ import PullToRefresh from './PullToRefresh'
 import ProductCardSkeleton from './ProductCardSkeleton'
 import { FeedEmptyState, FeedErrorState } from './FeedStates'
 import ShowcaseBanner, { listingsAreShowcase } from './ShowcaseBanner'
+import QuickFilterChips from './QuickFilterChips'
 
 const SKELETON_COUNT = 6
 
@@ -37,6 +38,12 @@ function FeedContent({ initialListings = [], headingLevel = 'h3' }: MarketplaceF
     setQ,
     sortOrder,
     setSort,
+    total,
+    priceBand,
+    setPriceBand,
+    condition,
+    setCondition,
+    clearQuickFilters,
     sentinelRef,
     retry,
     refresh,
@@ -70,6 +77,21 @@ function FeedContent({ initialListings = [], headingLevel = 'h3' }: MarketplaceF
           onSort={setSort}
         />
 
+        {/* Quick Pi price-range + condition chips with a live match count. Placed
+            below the search/sort controls so "Search listings" still clears the
+            fixed bottom nav on first paint (390x844). */}
+        {viewMode !== 'swipe' && (
+          <QuickFilterChips
+            priceBand={priceBand}
+            onPriceBand={setPriceBand}
+            condition={condition}
+            onCondition={setCondition}
+            onClear={clearQuickFilters}
+            matchCount={total}
+            loading={loading || loadingMore}
+          />
+        )}
+
         {/* Initial loading state — layout-matching shimmer skeletons */}
         {loading && listings.length === 0 && (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 px-4" aria-busy="true" aria-label="Loading listings">
@@ -86,11 +108,12 @@ function FeedContent({ initialListings = [], headingLevel = 'h3' }: MarketplaceF
         {!loading && !error && listings.length === 0 && (
           <FeedEmptyState
             headingLevel={headingLevel}
-            filtered={Boolean(searchQuery) || activeCategory !== 'All'}
+            filtered={Boolean(searchQuery) || activeCategory !== 'All' || priceBand !== 'any' || condition !== null}
             query={searchQuery || undefined}
             onClear={() => {
               setQ('')
               setCategory('All')
+              clearQuickFilters()
             }}
           />
         )}

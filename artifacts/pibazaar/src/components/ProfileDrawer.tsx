@@ -28,7 +28,6 @@ export default function ProfileDrawer({ open, onClose }: ProfileDrawerProps) {
   const { currentUser } = useStore()
   const themeMode = useUIStore((s) => s.themeMode)
   const setThemeMode = useUIStore((s) => s.setThemeMode)
-  const piPriceUsd = useStore((s) => s.piPriceUsd)
   const { logout, loginWithPi } = useAuth()
   const updateProfile = useUpdateProfile()
 
@@ -172,18 +171,6 @@ export default function ProfileDrawer({ open, onClose }: ProfileDrawerProps) {
 
         {/* Header with Pi Price Ticker */}
         <div className="px-5 pt-6 pb-4">
-          {piPriceUsd !== null && (
-            <div
-              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold mb-4"
-              style={{
-                backgroundColor: 'rgba(240, 192, 64, 0.12)',
-                color: 'var(--color-gold)',
-                border: '1px solid rgba(240, 192, 64, 0.25)',
-              }}
-            >
-              <span>1 Pi = ${piPriceUsd.toFixed(2)}</span>
-            </div>
-          )}
 
           {/* User Info */}
           {profileLoading ? (

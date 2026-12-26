@@ -5,12 +5,22 @@
 
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { useListings } from '@/lib/api/hooks'
-import type { Listing, ListingQuery } from '@/lib/api/types'
+import type { Listing, ListingCondition, ListingQuery } from '@/lib/api/types'
 
 // Kept as an alias so existing feed components keep compiling.
 export type RecommendedListing = Listing
 
 export type SortOrder = 'recent' | 'price_asc' | 'price_desc'
+
+/** Quick price-range filter bands, expressed in Pi. */
+export type PriceBand = 'any' | 'under10' | '10to50' | 'over50'
+
+const PRICE_BAND_RANGE: Record<PriceBand, { minPrice?: number; maxPrice?: number }> = {
+  any: {},
+  under10: { maxPrice: 9.9999 },
+  '10to50': { minPrice: 10, maxPrice: 50 },
+  over50: { minPrice: 50.0001 },
+}
 
 const PAGE_SIZE = 20
 
@@ -18,6 +28,8 @@ export function useMarketplace(_initialListings: RecommendedListing[] = []) {
   const [activeCategory, setActiveCategory] = useState('All')
   const [searchQuery, setSearchQuery] = useState('')
   const [sortOrder, setSortOrder] = useState<SortOrder>('recent')
+  const [priceBand, setPriceBandState] = useState<PriceBand>('any')
+  const [condition, setConditionState] = useState<ListingCondition | null>(null)
   const [limit, setLimit] = useState(PAGE_SIZE)
   const sentinelRef = useRef<HTMLDivElement | null>(null)
 
@@ -25,6 +37,8 @@ export function useMarketplace(_initialListings: RecommendedListing[] = []) {
     q: searchQuery.trim() || undefined,
     category: activeCategory === 'All' ? undefined : activeCategory,
     sort: sortOrder,
+    condition: condition ?? undefined,
+    ...PRICE_BAND_RANGE[priceBand],
     limit,
     offset: 0,
   }
@@ -50,6 +64,22 @@ export function useMarketplace(_initialListings: RecommendedListing[] = []) {
     setLimit(PAGE_SIZE)
   }, [])
 
+  const setPriceBand = useCallback((band: PriceBand) => {
+    setPriceBandState(band)
+    setLimit(PAGE_SIZE)
+  }, [])
+
+  const setCondition = useCallback((next: ListingCondition | null) => {
+    setConditionState(next)
+    setLimit(PAGE_SIZE)
+  }, [])
+
+  const clearQuickFilters = useCallback(() => {
+    setPriceBandState('any')
+    setConditionState(null)
+    setLimit(PAGE_SIZE)
+  }, [])
+
   const loadMore = useCallback(() => {
     if (hasMore && !isFetching) setLimit((l) => l + PAGE_SIZE)
   }, [hasMore, isFetching])
@@ -70,6 +100,12 @@ export function useMarketplace(_initialListings: RecommendedListing[] = []) {
 
   return {
     listings,
+    total,
+    priceBand,
+    setPriceBand,
+    condition,
+    setCondition,
+    clearQuickFilters,
     showcaseFallback: Boolean(data?.showcaseFallback || data?.showcase),
     loading: isLoading,
     loadingMore: isFetching && !isLoading,

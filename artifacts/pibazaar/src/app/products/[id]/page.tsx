@@ -25,7 +25,8 @@ import {
   VerifiedPioneerPill,
 } from '@/components/mobile/PhonePrimitives'
 import { ShareListingButton } from '@/components/placeholders/ShareListingButton'
-import { usePiUsdPrice, formatUsd, formatPi } from '@/hooks/usePiUsdPrice'
+import { formatPi } from '@/lib/formatPi'
+import EscrowProtectionSheet, { EscrowProtectionPill } from '@/components/marketplace/EscrowProtectionSheet'
 import { applyIndexingState } from '@/components/RouteTitle'
 
 function isSampleListing(item: { isSample?: boolean; is_sample?: boolean; showcase?: boolean }) {
@@ -72,7 +73,7 @@ export default function ProductDetailPage() {
   const startConversation = useStartConversation()
   const [activeImg, setActiveImg] = useState(0)
   const [imgErrors, setImgErrors] = useState<Record<number, boolean>>({})
-  const usdPerPi = usePiUsdPrice()
+  const [escrowSheetOpen, setEscrowSheetOpen] = useState(false)
 
   useEffect(() => {
     if (id) {
@@ -177,7 +178,6 @@ export default function ProductDetailPage() {
   const sellerName = seller?.username || 'Pioneer'
   const isOwner = Boolean(user && user.id === listing.sellerId)
   const piText = `${formatPi(listing.priceInPi)} Pi`
-  const usdText = formatUsd(listing.priceInPi, usdPerPi)
   const images = listing.images ?? []
   const currentImg = images[activeImg]
   const showImg = Boolean(currentImg) && !imgErrors[activeImg]
@@ -205,7 +205,6 @@ export default function ProductDetailPage() {
               <p className="text-[18px] leading-[22px] font-bold font-heading text-[#182026] whitespace-nowrap">
                 {piText}
               </p>
-              {usdText && <p className="text-[12px] font-semibold text-[#5F6A73]">≈ {usdText}</p>}
             </div>
             <motion.button
               whileTap={{ scale: 0.97 }}
@@ -332,9 +331,9 @@ export default function ProductDetailPage() {
           <p className="text-[32px] leading-[36px] font-bold font-heading tracking-tight text-[#182026]">
             {formatPi(listing.priceInPi)} <span className="text-[#0F6B73]">Pi</span>
           </p>
-          {usdText && (
-            <span className="text-[15px] font-semibold text-[#5F6A73]">≈ {usdText} USD</span>
-          )}
+        </div>
+        <div>
+          <EscrowProtectionPill onOpen={() => setEscrowSheetOpen(true)} expanded={escrowSheetOpen} />
         </div>
         <h1 className="text-[20px] leading-[26px] font-semibold font-heading text-[#182026]">
           {listing.title}
@@ -452,6 +451,13 @@ export default function ProductDetailPage() {
           </p>
         </section>
       )}
+      <EscrowProtectionSheet
+        open={escrowSheetOpen}
+        onClose={() => setEscrowSheetOpen(false)}
+        piText={piText}
+        isDigital={isDigital}
+        sample={sample}
+      />
     </PhoneScreen>
   )
 }
