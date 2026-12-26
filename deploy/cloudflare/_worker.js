@@ -3554,13 +3554,275 @@ function serializeSellerAddonOrder(row) {
   }
 }
 
-function handleGetSellerAddonCatalog() {
+// ─── Public PegPay SDK / API pricing (USD-pegged add-ons, displayed in Pi) ────
+//
+// Mirrors PLU-Lumina 46ce7ba: when env.PEGPAY is a Cloudflare Service Binding
+// (PEGPAY -> pi-gateway) requests go to https://pegpay.internal through that
+// binding and never use global fetch, avoiding Cloudflare pages.dev -> pages.dev
+// Error 1042. Otherwise falls back to PEGPAY_API_URL / PIPEG_API_URL, or the
+// public default https://pi-gateway-app.pages.dev.
+//   GET  /v1/dashboard/price  — public, no key required
+//   POST /v1/quotes           — merchant endpoint; only called when a key is configured
+// Read-only pricing: never activates add-ons and never changes the fail-closed
+// ALLOW_SIMULATED_ADDONS purchase gate.
+
+export const DEFAULT_PEGPAY_PUBLIC_API_URL = 'https://pi-gateway-app.pages.dev'
+const PEGPAY_SERVICE_ORIGIN = 'https://pegpay.internal'
+const PEGPAY_PUBLIC_TIMEOUT_MS = 6000
+const PEGPAY_LAST_KNOWN_TTL_MS = 15 * 60 * 1000
+const PEGPAY_QUOTE_TTL_MS = 90_000
+
+// USD anchors for seller add-ons (server-side only; never sent to or shown in the UI).
+export const SELLER_ADDON_USD_ANCHORS = Object.freeze({
+  featured_boost_7d: 1,
+  pro_seller_monthly: 5,
+})
+
+const pegpayLastKnownRates = new Map()
+
+export function resetPegPayPublicRateCache() {
+  pegpayLastKnownRates.clear()
+}
+
+export function getPegPayPublicConfig(env) {
+  const useBinding = Boolean(env?.PEGPAY && typeof env.PEGPAY.fetch === 'function')
+  const rawUrl = String(env?.PEGPAY_API_URL ?? env?.PIPEG_API_URL ?? '').trim()
+  const fallbackUrl = (rawUrl || DEFAULT_PEGPAY_PUBLIC_API_URL).replace(/\/+$/, '')
+  const apiKey = String(env?.PEGPAY_API_KEY ?? env?.PIPEG_API_KEY ?? '').trim()
+  return {
+    useBinding,
+    binding: useBinding ? env.PEGPAY : null,
+    transport: useBinding ? 'service-binding' : 'public-fetch',
+    baseUrl: useBinding ? PEGPAY_SERVICE_ORIGIN : fallbackUrl,
+    cacheKey: useBinding ? 'service:PEGPAY' : fallbackUrl,
+    apiKey,
+  }
+}
+
+function pegpayPublicFetch(cfg, url, init) {
+  if (cfg.useBinding) return cfg.binding.fetch(url, init)
+  return fetch(url, init)
+}
+
+function pegpayWarn(message, detail) {
+  // Never log API keys or Authorization headers.
+  if (detail === undefined) console.warn('[pegpay] ' + message)
+  else console.warn('[pegpay] ' + message, detail)
+}
+
+async function pegpayRequestJson(cfg, path, init) {
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), PEGPAY_PUBLIC_TIMEOUT_MS) : null
+  try {
+    const res = await pegpayPublicFetch(cfg, cfg.baseUrl + path, { ...init, signal: ctrl ? ctrl.signal : undefined })
+    if (!res || !res.ok) {
+      pegpayWarn(path + ' returned non-OK status', res ? res.status : 'no-response')
+      return null
+    }
+    return await res.json().catch(() => null)
+  } catch (err) {
+    pegpayWarn(path + ' failed', err instanceof Error ? err.name : 'error')
+    return null
+  } finally {
+    if (timer) clearTimeout(timer)
+  }
+}
+
+function pegpayDecimalToScaled(value, scale) {
+  let s = typeof value === 'number' ? String(value) : String(value).trim()
+  if (/e/i.test(s)) s = Number(value).toFixed(scale + 6)
+  if (!/^\d*(\.\d*)?$/.test(s) || s === '' || s === '.') throw new RangeError('Invalid decimal')
+  const [w, f = ''] = s.split('.')
+  const frac = (f + '0'.repeat(scale)).slice(0, scale)
+  let n = BigInt(w || '0') * 10n ** BigInt(scale) + BigInt(frac || '0')
+  if (f.length > scale && Number(f[scale]) >= 5) n += 1n
+  return n
+}
+
+/** USD -> Pi at the live rate, rounded up to 4 decimals (BazaarNet ledger precision). */
+export function quoteUsdInPi4(usdAmount, piUsdRate) {
+  const cents = pegpayDecimalToScaled(usdAmount, 2)
+  const rate = pegpayDecimalToScaled(piUsdRate, 12)
+  if (rate <= 0n) throw new RangeError('piUsdRate must be positive')
+  const denom = 100n * rate
+  const units = (cents * 10_000n * 1_000_000_000_000n + denom - 1n) / denom
+  const whole = units / 10_000n
+  const frac = String(units % 10_000n).padStart(4, '0')
+  return whole.toString() + '.' + frac
+}
+
+/** Live Pi/USD rate from PegPay public GET /v1/dashboard/price, with last-known fallback. */
+export async function fetchPegPayPublicRate(env) {
+  const cfg = getPegPayPublicConfig(env)
+  const headers = { Accept: 'application/json' }
+  if (cfg.apiKey) headers.Authorization = 'Bearer ' + cfg.apiKey
+  const data = await pegpayRequestJson(cfg, '/v1/dashboard/price', { method: 'GET', headers })
+  const rawRate = data && typeof data === 'object' ? (data.piUsdRate ?? data.priceUsd) : null
+  const rate = rawRate === null || rawRate === undefined ? NaN : Number(rawRate)
+  const now = Date.now()
+  if (Number.isFinite(rate) && rate > 0) {
+    pegpayLastKnownRates.set(cfg.cacheKey, { rate, savedAt: now })
+    const fetchedAt = typeof data.fetchedAt === 'number' && Number.isFinite(data.fetchedAt)
+      ? new Date(data.fetchedAt).toISOString()
+      : new Date(now).toISOString()
+    return {
+      piUsdRate: rate,
+      rateSource: 'pegpay',
+      isLive: Boolean(data.isLive ?? true),
+      quotedAt: fetchedAt,
+      expiresAt: new Date(now + PEGPAY_QUOTE_TTL_MS).toISOString(),
+      transport: cfg.transport,
+    }
+  }
+  const cached = pegpayLastKnownRates.get(cfg.cacheKey)
+  if (cached && now - cached.savedAt <= PEGPAY_LAST_KNOWN_TTL_MS && cached.rate > 0) {
+    return {
+      piUsdRate: cached.rate,
+      rateSource: 'last-known',
+      isLive: false,
+      quotedAt: new Date(cached.savedAt).toISOString(),
+      expiresAt: new Date(now + PEGPAY_QUOTE_TTL_MS).toISOString(),
+      transport: cfg.transport,
+    }
+  }
+  return {
+    piUsdRate: null,
+    rateSource: 'unavailable',
+    isLive: false,
+    quotedAt: new Date(now).toISOString(),
+    expiresAt: null,
+    transport: cfg.transport,
+  }
+}
+
+/**
+ * Quote a USD amount in Pi. Uses PegPay POST /v1/quotes only when a merchant key
+ * is configured (that endpoint requires a key); otherwise computes from the
+ * public GET /v1/dashboard/price rate. Returns null piAmount when no rate exists.
+ */
+export async function createPegPayPublicQuote(usdAmount, env) {
+  const cfg = getPegPayPublicConfig(env)
+  if (cfg.apiKey) {
+    const data = await pegpayRequestJson(cfg, '/v1/quotes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json', Authorization: 'Bearer ' + cfg.apiKey },
+      body: JSON.stringify({ usdAmount }),
+    })
+    const piUsdRate = Number(data?.piUsdRate)
+    const piAmount = Number(data?.piAmount)
+    if (data && Number.isFinite(piUsdRate) && piUsdRate > 0 && Number.isFinite(piAmount) && piAmount > 0) {
+      pegpayLastKnownRates.set(cfg.cacheKey, { rate: piUsdRate, savedAt: Date.now() })
+      const expiresAt = typeof data.expiresAt === 'number' && Number.isFinite(data.expiresAt)
+        ? new Date(data.expiresAt).toISOString()
+        : typeof data.expiresAt === 'string' ? data.expiresAt : new Date(Date.now() + PEGPAY_QUOTE_TTL_MS).toISOString()
+      return {
+        piAmount: quoteUsdInPi4(usdAmount, piUsdRate),
+        pegpayPiAmount: piAmount,
+        rateSource: 'pegpay',
+        quoteId: typeof data.quoteId === 'string' ? data.quoteId : null,
+        expiresAt,
+        quotedAt: new Date().toISOString(),
+        transport: cfg.transport,
+        quoteMethod: 'pegpay-quotes',
+      }
+    }
+  }
+  const rate = await fetchPegPayPublicRate(env)
+  return {
+    piAmount: rate.piUsdRate ? quoteUsdInPi4(usdAmount, rate.piUsdRate) : null,
+    pegpayPiAmount: null,
+    rateSource: rate.rateSource,
+    quoteId: null,
+    expiresAt: rate.expiresAt,
+    quotedAt: rate.quotedAt,
+    transport: cfg.transport,
+    quoteMethod: 'public-price',
+  }
+}
+
+function addonDisplayPi(addon, rate) {
+  const usd = SELLER_ADDON_USD_ANCHORS[addon.code]
+  if (usd && rate.piUsdRate) {
+    return { pricePi: quoteUsdInPi4(usd, rate.piUsdRate), pegged: true }
+  }
+  return { pricePi: toPiDecimalString(Number(addon.amountPi)), pegged: false }
+}
+
+async function handleGetSellerAddonCatalog(env) {
+  const rate = await fetchPegPayPublicRate(env)
+  const addons = SELLER_ADDON_CATALOG.map((addon) => {
+    const d = addonDisplayPi(addon, rate)
+    return {
+      ...addon,
+      pricePi: d.pricePi,
+      usdPegged: d.pegged,
+      rateSource: d.pegged ? rate.rateSource : 'catalog',
+    }
+  })
   return json({
-    addons: SELLER_ADDON_CATALOG,
+    addons,
     nonCustodial: true,
     currency: 'PI',
+    quoteProvider: 'pegpay',
+    rateSource: rate.rateSource,
+    quotedAt: rate.quotedAt,
+    expiresAt: rate.expiresAt,
     disclosure: 'Seller add-ons are direct one-time Pi payments with no stored credit balance, wallet top-up, or auto-debit.',
-  })
+  }, 200, { 'cache-control': 'public, max-age=30' })
+}
+
+async function handlePegPayPublicPrice(env) {
+  const rate = await fetchPegPayPublicRate(env)
+  return json({
+    provider: 'pegpay',
+    rateSource: rate.rateSource,
+    isLive: rate.isLive,
+    piUsdRate: rate.piUsdRate,
+    quotedAt: rate.quotedAt,
+    expiresAt: rate.expiresAt,
+    transport: rate.transport,
+    currency: 'PI',
+  }, rate.piUsdRate ? 200 : 503, { 'cache-control': 'no-store' })
+}
+
+async function handlePegPayPublicQuote(request, env) {
+  let body = null
+  try { body = await request.json() } catch { body = null }
+  if (!body || typeof body !== 'object') return json({ error: 'Invalid JSON body' }, 400)
+  let usdAmount = null
+  let addonCode = null
+  if (typeof body.addonCode === 'string' && body.addonCode.trim()) {
+    addonCode = body.addonCode.trim()
+    if (!SELLER_ADDON_MAP.has(addonCode) || !SELLER_ADDON_USD_ANCHORS[addonCode]) {
+      return json({ error: 'Unknown add-on code' }, 400)
+    }
+    usdAmount = SELLER_ADDON_USD_ANCHORS[addonCode]
+  } else {
+    usdAmount = Number(body.usdAmount)
+    if (!Number.isFinite(usdAmount) || usdAmount <= 0 || usdAmount > 100000) {
+      return json({ error: 'Provide a valid addonCode or positive usdAmount' }, 400)
+    }
+    usdAmount = Math.round(usdAmount * 100) / 100
+  }
+  const quote = await createPegPayPublicQuote(usdAmount, env)
+  if (!quote.piAmount) {
+    return json({ error: 'Live Pi quote is unavailable right now', provider: 'pegpay', rateSource: 'unavailable' }, 503, { 'cache-control': 'no-store' })
+  }
+  return json({
+    provider: 'pegpay',
+    addonCode,
+    piAmount: quote.piAmount,
+    pricePi: quote.piAmount,
+    currency: 'PI',
+    rateSource: quote.rateSource,
+    quoteMethod: quote.quoteMethod,
+    quoteId: quote.quoteId,
+    quotedAt: quote.quotedAt,
+    expiresAt: quote.expiresAt,
+    transport: quote.transport,
+    nonCustodial: true,
+    previewOnly: true,
+  }, 200, { 'cache-control': 'no-store' })
 }
 
 async function handleListSellerAddons(env, user, fetchImpl) {
@@ -3664,8 +3926,11 @@ async function handlePurchaseSellerAddon(request, env, user, fetchImpl) {
     }
   }
 
-  // Exact integer-scaled Pi amount (no float drift)
-  const amountPi = toPiDecimalString(Number(addon.amountPi))
+  // Exact integer-scaled Pi amount (no float drift). Matches the live USD-pegged
+  // Pi price shown in the catalog; falls back to the base catalog Pi price when
+  // PegPay has no rate. Only reached after the fail-closed rail gates above.
+  const pegRate = await fetchPegPayPublicRate(env)
+  const amountPi = addonDisplayPi(addon, pegRate).pricePi
   const now = Date.now()
   const nowIso = new Date(now).toISOString()
   const expiresAt = new Date(now + addon.durationDays * 86_400_000).toISOString()
@@ -3743,6 +4008,14 @@ export async function handleApi(request, env, url, fetchImpl = fetch) {
   // Gate.io / OKX / Bitget, CoinGecko fallback). Never used to re-price checkout.
   if (path === '/pi-price' && (method === 'GET' || method === 'HEAD')) {
     return handlePiPrice(fetchImpl)
+  }
+
+  // Public PegPay pricing (read-only, Pi-only display). Service binding env.PEGPAY when bound.
+  if (path === '/pegpay/price' && (method === 'GET' || method === 'HEAD')) {
+    return handlePegPayPublicPrice(env)
+  }
+  if (path === '/pegpay/quote' && method === 'POST') {
+    return handlePegPayPublicQuote(request, env)
   }
 
   // Public listings browse & detail
@@ -4202,7 +4475,7 @@ export async function handleApi(request, env, url, fetchImpl = fetch) {
 
   // Non-Custodial Seller / Listing Add-Ons
   if (path === '/seller/addons/catalog' && (method === 'GET' || method === 'HEAD')) {
-    return handleGetSellerAddonCatalog()
+    return handleGetSellerAddonCatalog(env)
   }
   if (path === '/seller/addons' && (method === 'GET' || method === 'HEAD')) {
     const denied = requireUser(); if (denied) return denied

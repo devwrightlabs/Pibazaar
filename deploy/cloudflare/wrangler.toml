@@ -1,0 +1,15 @@
+# Cloudflare Pages project configuration for BazaarNet (pibazaar).
+# Service binding so the Pages worker reaches PegPay (pi-gateway) directly and
+# never makes a pages.dev -> pages.dev subrequest (Cloudflare Error 1042).
+# If the Pages project is deployed by direct upload, also add the same binding in
+# the Cloudflare dashboard: Pages > pibazaar > Settings > Bindings > Service bindings
+#   Variable name: PEGPAY   Service: pi-gateway
+# Without the binding the worker falls back to public fetch of
+# PEGPAY_API_URL / PIPEG_API_URL or https://pi-gateway-app.pages.dev.
+name = "pibazaar"
+pages_build_output_dir = "../../artifacts/pibazaar/dist/public"
+compatibility_date = "2026-01-01"
+
+[[services]]
+binding = "PEGPAY"
+service = "pi-gateway"

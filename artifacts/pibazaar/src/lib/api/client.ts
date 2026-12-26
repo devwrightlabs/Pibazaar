@@ -522,6 +522,10 @@ export const sellerAddonsApi = {
       nonCustodial: true
       currency: 'PI'
       disclosure: string
+      quoteProvider?: 'pegpay'
+      rateSource?: string
+      quotedAt?: string
+      expiresAt?: string | null
     }>('/seller/addons/catalog'),
   listOrders: () =>
     request<{ orders: SellerAddonOrder[]; nonCustodial: true }>('/seller/addons', { auth: true }),

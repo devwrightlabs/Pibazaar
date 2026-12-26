@@ -1762,6 +1762,11 @@ test('Seller Add-ons: public catalog returns exact Pi prices and non-custodial f
 })
 
 test('Seller Add-ons: purchase validates listing ownership, uses exact Pi math, and is idempotent', async () => {
+  // PegPay unreachable here: recorded amount falls back to the base catalog Pi price.
+  const __restorePegPay = globalThis.fetch
+  globalThis.fetch = async () => { throw new Error('pegpay offline in test') }
+  resetPegPayPublicRateCache()
+  try {
   const cookieA = await cookieFor(USER_A, 'SellerA')
   const cookieB = await cookieFor(USER_B, 'OtherB')
   const storedOrders = new Map()
@@ -1843,6 +1848,9 @@ test('Seller Add-ons: purchase validates listing ownership, uses exact Pi math, 
   assert.equal(listRes.status, 200)
   const listData = await listRes.json()
   assert.equal(listData.orders.length, 1)
+  } finally {
+    globalThis.fetch = __restorePegPay
+  }
 })
 
 // ─── Ship Gate: simulated seller add-on activation is opt-in only ────────────
@@ -1932,6 +1940,11 @@ test('Seller Add-ons Ship Gate: pipeg without live PegPay env vars fails closed 
 })
 
 test('Seller Add-ons Ship Gate: with ALLOW_SIMULATED_ADDONS=true explicit simulated sandbox purchase succeeds and is idempotent', async () => {
+  // PegPay unreachable here: recorded amount falls back to the base catalog Pi price.
+  const __restorePegPay = globalThis.fetch
+  globalThis.fetch = async () => { throw new Error('pegpay offline in test') }
+  resetPegPayPublicRateCache()
+  try {
   const cookieA = await cookieFor(USER_A, 'SellerA')
   const stored = new Map()
   const writes = []
@@ -1952,6 +1965,9 @@ test('Seller Add-ons Ship Gate: with ALLOW_SIMULATED_ADDONS=true explicit simula
   assert.equal(d2.idempotent, true)
   assert.equal(d2.order.id, d1.order.id)
   assert.equal(writes.length, 1)
+  } finally {
+    globalThis.fetch = __restorePegPay
+  }
 })
 
 test('Seller Add-ons Ship Gate: configured live rails create pending (not free-active) orders', async () => {
@@ -2743,4 +2759,270 @@ test('Wave 8: /products/:id returns 404 + X-Robots-Tag noindex when the listing 
     const thrown = await handleRequest(new Request('https://pibazaar-j7v.pages.dev/products/' + EXISTING_UUID, { headers: html }), dbEnv, async () => { throw new Error('network down') })
     assertOk(thrown, mode + ' db network error fails open')
   }
+})
+
+// ─── Public PegPay SDK pricing (service binding + public fallback) ───────────
+
+import {
+  getPegPayPublicConfig,
+  fetchPegPayPublicRate,
+  createPegPayPublicQuote,
+  quoteUsdInPi4,
+  resetPegPayPublicRateCache,
+  SELLER_ADDON_USD_ANCHORS,
+} from './_worker.js'
+
+const PEGPAY_RATE = 0.05
+
+function pegpayStub({ rate = PEGPAY_RATE, priceStatus = 200, quotesStatus = 201, hang = false, throwErr = false } = {}) {
+  const calls = []
+  const impl = async (input, init = {}) => {
+    const url = typeof input === 'string' ? input : input.url
+    calls.push({ url, method: (init.method || 'GET').toUpperCase(), headers: init.headers || {}, body: init.body })
+    if (throwErr) throw new Error('upstream boom sk_live_should_not_leak')
+    if (hang) {
+      return await new Promise((_, reject) => {
+        const sig = init.signal
+        if (sig) sig.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })))
+      })
+    }
+    if (url.endsWith('/v1/dashboard/price')) {
+      return new Response(JSON.stringify({ priceUsd: rate, piUsdRate: rate, isLive: true, source: 'median', fetchedAt: Date.now() }), { status: priceStatus, headers: { 'content-type': 'application/json' } })
+    }
+    if (url.endsWith('/v1/quotes')) {
+      const body = JSON.parse(init.body || '{}')
+      return new Response(JSON.stringify({ quoteId: 'q-123', usdAmount: body.usdAmount, piAmount: body.usdAmount / rate, piUsdRate: rate, buffer: 0.02, expiresAt: Date.now() + 90000 }), { status: quotesStatus, headers: { 'content-type': 'application/json' } })
+    }
+    return new Response('not found', { status: 404 })
+  }
+  return { impl, calls }
+}
+
+async function withGlobalFetch(impl, fn) {
+  const original = globalThis.fetch
+  globalThis.fetch = impl
+  try {
+    return await fn()
+  } finally {
+    globalThis.fetch = original
+  }
+}
+
+test('PegPay public: quoteUsdInPi4 converts USD to Pi rounded up to 4 decimals', () => {
+  assert.equal(quoteUsdInPi4(1, 0.05), '20.0000')
+  assert.equal(quoteUsdInPi4(5, 0.05), '100.0000')
+  assert.equal(quoteUsdInPi4(1, 0.05727), '17.4612')
+  assert.equal(quoteUsdInPi4(50, 0.05727), '873.0575')
+})
+
+test('PegPay public: service binding env.PEGPAY serves price + catalog without global fetch (no Error 1042)', async () => {
+  resetPegPayPublicRateCache()
+  const stub = pegpayStub()
+  const globalCalls = []
+  const env = baseEnv({ PEGPAY: { fetch: stub.impl } })
+  const cfg = getPegPayPublicConfig(env)
+  assert.equal(cfg.useBinding, true)
+  assert.equal(cfg.transport, 'service-binding')
+  await withGlobalFetch(async (u) => { globalCalls.push(String(u)); throw new Error('global fetch must not be used when PEGPAY is bound') }, async () => {
+    const price = await handleRequest(new Request('https://pibazaar-j7v.pages.dev/api/pegpay/price'), env)
+    assert.equal(price.status, 200)
+    const pj = await price.json()
+    assert.equal(pj.rateSource, 'pegpay')
+    assert.equal(pj.transport, 'service-binding')
+    assert.equal(pj.piUsdRate, PEGPAY_RATE)
+
+    const cat = await handleRequest(new Request('https://pibazaar-j7v.pages.dev/api/seller/addons/catalog'), env)
+    assert.equal(cat.status, 200)
+    const cj = await cat.json()
+    assert.equal(cj.quoteProvider, 'pegpay')
+    assert.equal(cj.rateSource, 'pegpay')
+    assert.equal(cj.addons[0].amountPi, '1.0000')
+    assert.equal(cj.addons[0].pricePi, '20.0000')
+    assert.equal(cj.addons[0].usdPegged, true)
+    assert.equal(cj.addons[1].pricePi, '100.0000')
+    assert.equal(cj.currency, 'PI')
+    assert.ok(!JSON.stringify(cj).includes('priceUsd'))
+
+    const q = await handleRequest(new Request('https://pibazaar-j7v.pages.dev/api/pegpay/quote', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ addonCode: 'pro_seller_monthly' }),
+    }), env)
+    assert.equal(q.status, 200)
+    const qj = await q.json()
+    assert.equal(qj.piAmount, '100.0000')
+    assert.equal(qj.addonCode, 'pro_seller_monthly')
+    assert.equal(qj.quoteMethod, 'public-price')
+    assert.equal(qj.transport, 'service-binding')
+    assert.equal(qj.previewOnly, true)
+  })
+  assert.equal(globalCalls.length, 0)
+  assert.ok(stub.calls.length >= 3)
+  for (const c of stub.calls) {
+    assert.ok(c.url.startsWith('https://pegpay.internal/v1/'), c.url)
+    assert.equal(c.headers.Authorization, undefined)
+  }
+})
+
+test('PegPay public: falls back to public https://pi-gateway-app.pages.dev with no key', async () => {
+  resetPegPayPublicRateCache()
+  const stub = pegpayStub()
+  await withGlobalFetch(stub.impl, async () => {
+    const res = await handleRequest(new Request('https://pibazaar-j7v.pages.dev/api/pegpay/price'), baseEnv())
+    assert.equal(res.status, 200)
+    const j = await res.json()
+    assert.equal(j.transport, 'public-fetch')
+    assert.equal(j.rateSource, 'pegpay')
+  })
+  assert.equal(stub.calls[0].url, 'https://pi-gateway-app.pages.dev/v1/dashboard/price')
+  assert.equal(stub.calls[0].headers.Authorization, undefined)
+})
+
+test('PegPay public: PEGPAY_API_URL / PIPEG_API_URL override and key is sent only when configured; POST /v1/quotes used with key', async () => {
+  resetPegPayPublicRateCache()
+  const stub = pegpayStub()
+  await withGlobalFetch(stub.impl, async () => {
+    const res = await handleRequest(new Request('https://pibazaar-j7v.pages.dev/api/pegpay/quote', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ addonCode: 'featured_boost_7d' }),
+    }), baseEnv({ PIPEG_API_URL: 'https://pegpay.example.test/', PEGPAY_API_KEY: 'sk_test_abc' }))
+    assert.equal(res.status, 200)
+    const j = await res.json()
+    assert.equal(j.quoteMethod, 'pegpay-quotes')
+    assert.equal(j.quoteId, 'q-123')
+    assert.equal(j.piAmount, '20.0000')
+    assert.ok(!JSON.stringify(j).includes('sk_test_abc'))
+  })
+  assert.equal(stub.calls[0].url, 'https://pegpay.example.test/v1/quotes')
+  assert.equal(stub.calls[0].method, 'POST')
+  assert.equal(stub.calls[0].headers.Authorization, 'Bearer sk_test_abc')
+
+  resetPegPayPublicRateCache()
+  const stub2 = pegpayStub({ quotesStatus: 401 })
+  await withGlobalFetch(stub2.impl, async () => {
+    const q = await createPegPayPublicQuote(2, baseEnv({ PEGPAY_API_URL: 'https://pegpay2.example.test', PIPEG_API_KEY: 'sk_bad' }))
+    assert.equal(q.quoteMethod, 'public-price')
+    assert.equal(q.piAmount, '40.0000')
+  })
+  assert.deepEqual(stub2.calls.map((c) => c.url), ['https://pegpay2.example.test/v1/quotes', 'https://pegpay2.example.test/v1/dashboard/price'])
+})
+
+test('PegPay public: service binding wins over configured URL', async () => {
+  resetPegPayPublicRateCache()
+  const stub = pegpayStub()
+  const globalCalls = []
+  await withGlobalFetch(async (u) => { globalCalls.push(String(u)); return new Response('{}', { status: 500 }) }, async () => {
+    const rate = await fetchPegPayPublicRate(baseEnv({ PEGPAY: { fetch: stub.impl }, PEGPAY_API_URL: 'https://pi-gateway-app.pages.dev' }))
+    assert.equal(rate.rateSource, 'pegpay')
+    assert.equal(rate.transport, 'service-binding')
+  })
+  assert.equal(globalCalls.length, 0)
+})
+
+test('PegPay public: upstream failure degrades gracefully, leaks no secrets, catalog falls back to base Pi price', async () => {
+  resetPegPayPublicRateCache()
+  const warnings = []
+  const originalWarn = console.warn
+  console.warn = (...args) => warnings.push(args.map(String).join(' '))
+  try {
+    const stub = pegpayStub({ throwErr: true })
+    await withGlobalFetch(stub.impl, async () => {
+      const price = await handleRequest(new Request('https://pibazaar-j7v.pages.dev/api/pegpay/price'), baseEnv({ PEGPAY_API_KEY: 'sk_live_secret_xyz' }))
+      assert.equal(price.status, 503)
+      const pj = await price.json()
+      assert.equal(pj.rateSource, 'unavailable')
+      assert.ok(!JSON.stringify(pj).includes('sk_live'))
+
+      const cat = await handleRequest(new Request('https://pibazaar-j7v.pages.dev/api/seller/addons/catalog'), baseEnv())
+      assert.equal(cat.status, 200)
+      const cj = await cat.json()
+      assert.equal(cj.addons[0].pricePi, '1.0000')
+      assert.equal(cj.addons[0].usdPegged, false)
+      assert.equal(cj.addons[1].pricePi, '5.0000')
+
+      const q = await handleRequest(new Request('https://pibazaar-j7v.pages.dev/api/pegpay/quote', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ usdAmount: 3 }),
+      }), baseEnv())
+      assert.equal(q.status, 503)
+    })
+    const bad = pegpayStub({ priceStatus: 502 })
+    await withGlobalFetch(bad.impl, async () => {
+      const rate = await fetchPegPayPublicRate(baseEnv())
+      assert.equal(rate.rateSource, 'unavailable')
+    })
+  } finally {
+    console.warn = originalWarn
+  }
+  assert.ok(warnings.length > 0)
+  assert.ok(warnings.every((w) => !w.includes('sk_') && !w.includes('Bearer')))
+})
+
+test('PegPay public: timeout aborts and last-known rate is reused within TTL', async () => {
+  resetPegPayPublicRateCache()
+  const ok = pegpayStub()
+  await withGlobalFetch(ok.impl, async () => {
+    const r = await fetchPegPayPublicRate(baseEnv())
+    assert.equal(r.rateSource, 'pegpay')
+  })
+  const hang = pegpayStub({ hang: true })
+  const started = Date.now()
+  await withGlobalFetch(hang.impl, async () => {
+    const r = await fetchPegPayPublicRate(baseEnv())
+    assert.equal(r.rateSource, 'last-known')
+    assert.equal(r.piUsdRate, PEGPAY_RATE)
+  })
+  assert.ok(Date.now() - started < 9000, 'timeout should abort within ~6s')
+})
+
+test('PegPay public: quote validates input', async () => {
+  resetPegPayPublicRateCache()
+  const stub = pegpayStub()
+  await withGlobalFetch(stub.impl, async () => {
+    const env = baseEnv()
+    const post = (body) => handleRequest(new Request('https://pibazaar-j7v.pages.dev/api/pegpay/quote', { method: 'POST', headers: { 'content-type': 'application/json' }, body }), env)
+    assert.equal((await post('not json')).status, 400)
+    assert.equal((await post(JSON.stringify({ usdAmount: -1 }))).status, 400)
+    assert.equal((await post(JSON.stringify({ addonCode: 'nope' }))).status, 400)
+    const ok = await post(JSON.stringify({ usdAmount: 10 }))
+    assert.equal(ok.status, 200)
+    assert.equal((await ok.json()).piAmount, '200.0000')
+  })
+  assert.deepEqual(SELLER_ADDON_USD_ANCHORS, { featured_boost_7d: 1, pro_seller_monthly: 5 })
+})
+
+test('PegPay public: pricing endpoints never open the fail-closed add-on purchase gate', async () => {
+  resetPegPayPublicRateCache()
+  const stub = pegpayStub()
+  const cookieA = await cookieFor(USER_A, 'SellerA')
+  const stored = new Map()
+  const writes = []
+  const sb = makeAddonMock(stored, writes)
+  await withGlobalFetch(stub.impl, async () => {
+    const env = baseEnv({ PEGPAY: { fetch: stub.impl }, PEGPAY_API_URL: 'https://pi-gateway-app.pages.dev', PI_API_KEY: '' })
+    assert.equal(env.ALLOW_SIMULATED_ADDONS, undefined)
+    const cat = await handleRequest(new Request('https://pibazaar-j7v.pages.dev/api/seller/addons/catalog'), env, sb)
+    assert.equal(cat.status, 200)
+    const sim = await purchaseAddon(cookieA, { paymentRail: 'simulated', paymentId: 'pegpay-gate-1' }, env, sb)
+    assert.equal(sim.status, 403)
+    const u2a = await purchaseAddon(cookieA, { paymentRail: 'pi_u2a', paymentId: 'pegpay-gate-2' }, env, sb)
+    assert.equal(u2a.status, 503)
+    const pp = await purchaseAddon(cookieA, { paymentRail: 'pipeg', paymentId: 'pegpay-gate-3' }, env, sb)
+    assert.equal(pp.status, 503)
+  })
+  assert.equal(writes.length, 0)
+})
+
+test('PegPay public: allowed sandbox add-on order records the same live USD-pegged Pi price the catalog shows', async () => {
+  resetPegPayPublicRateCache()
+  const stub = pegpayStub({ rate: 0.05 })
+  const cookieA = await cookieFor(USER_A, 'SellerA')
+  const stored = new Map()
+  const writes = []
+  await withGlobalFetch(stub.impl, async () => {
+    const env = baseEnv({ ALLOW_SIMULATED_ADDONS: 'true' })
+    const cat = await (await handleRequest(new Request('https://pibazaar-j7v.pages.dev/api/seller/addons/catalog'), env)).json()
+    const created = await purchaseAddon(cookieA, { paymentRail: 'simulated', paymentId: 'pegpay-amount-1' }, env, makeAddonMock(stored, writes))
+    assert.equal(created.status, 201)
+    const d = await created.json()
+    assert.equal(cat.addons[0].pricePi, '20.0000')
+    assert.equal(d.order.amountPi, cat.addons[0].pricePi)
+  })
+  assert.equal(writes.length, 1)
 })

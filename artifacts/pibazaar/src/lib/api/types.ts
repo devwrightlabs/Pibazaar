@@ -560,6 +560,10 @@ export interface SellerAddonCatalogItem {
   name: string
   description: string
   amountPi: string
+  /** Live USD-pegged price in Pi from PegPay (falls back to amountPi when no rate). */
+  pricePi?: string
+  usdPegged?: boolean
+  rateSource?: 'pegpay' | 'last-known' | 'catalog' | 'unavailable'
   durationDays: number
   requiresListing: boolean
   nonCustodial: true

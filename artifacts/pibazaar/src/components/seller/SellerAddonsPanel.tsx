@@ -6,6 +6,14 @@ import { useStore } from '@/store/useStore'
 import { SkeletonList, ErrorStateCard, SuccessToast } from '@/components/mobile/PhonePrimitives'
 import { formatPi } from '@/lib/formatPi'
 
+function addonPricePi(addon: SellerAddonCatalogItem): string {
+  return formatPi(addon.pricePi ?? addon.amountPi)
+}
+
+function addonPricePrefix(addon: SellerAddonCatalogItem): string {
+  return addon.usdPegged ? '~' : ''
+}
+
 interface SellerAddonsPanelProps {
   listings?: SellerListingAnalytics[]
 }
@@ -20,6 +28,7 @@ export default function SellerAddonsPanel({ listings = [] }: SellerAddonsPanelPr
   const [purchasing, setPurchasing] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const [purchaseError, setPurchaseError] = useState<string | null>(null)
+  const [rateSource, setRateSource] = useState<string | null>(null)
 
   const showToast = useCallback((msg: string) => {
     setToast(msg)
@@ -32,6 +41,7 @@ export default function SellerAddonsPanel({ listings = [] }: SellerAddonsPanelPr
     try {
       const catRes = await sellerAddonsApi.getCatalog()
       setCatalog(catRes.addons ?? [])
+      setRateSource((catRes as { rateSource?: string }).rateSource ?? null)
       if (isAuthenticated) {
         try {
           const ordRes = await sellerAddonsApi.listOrders()
@@ -78,7 +88,7 @@ export default function SellerAddonsPanel({ listings = [] }: SellerAddonsPanelPr
       if (res.order.status === 'pending') {
         showToast('Order created (pending Pi payment confirmation)')
       } else {
-        showToast(`${addon.name} activated (${formatPi(addon.amountPi)} Pi)`)
+        showToast(`${addon.name} activated (${formatPi(res.order.amountPi)} Pi)`)
       }
     } catch (err) {
       const status = (err as { status?: number } | null)?.status
@@ -119,6 +129,13 @@ export default function SellerAddonsPanel({ listings = [] }: SellerAddonsPanelPr
         </span>
       </div>
 
+      <p className="px-1 text-[12px] leading-snug text-[#4A5560]" data-testid="pegpay-attribution">
+        {rateSource === 'pegpay' || rateSource === 'last-known'
+          ? 'Live USD-pegged prices shown in Pi · '
+          : 'Prices shown in Pi · '}
+        <span className="font-semibold">Powered by PegPay</span>
+      </p>
+
       {purchaseError && (
         <div role="alert" className="p-3 rounded-2xl bg-[#FCE8E6] text-[#C62828] text-[13px] font-medium">
           {purchaseError}
@@ -141,7 +158,7 @@ export default function SellerAddonsPanel({ listings = [] }: SellerAddonsPanelPr
                   </p>
                 </div>
                 <span className="text-[15px] font-bold text-[#0F6B73] shrink-0">
-                  {formatPi(addon.amountPi)} Pi
+                  {addonPricePrefix(addon)}{addonPricePi(addon)} Pi
                 </span>
               </div>
 
@@ -153,7 +170,7 @@ export default function SellerAddonsPanel({ listings = [] }: SellerAddonsPanelPr
                   <select
                     value={selectedListingId}
                     onChange={(e) => setSelectedListingId(e.target.value)}
-                    className="w-full h-10 px-3 rounded-xl bg-white border border-[#E2D7C5] text-[13px] text-[#182026]"
+                    className="w-full min-h-[44px] h-11 px-3 rounded-xl bg-white border border-[#E2D7C5] text-[13px] text-[#182026]"
                   >
                     {listings.map((l) => (
                       <option key={l.listingId} value={l.listingId}>
@@ -172,7 +189,7 @@ export default function SellerAddonsPanel({ listings = [] }: SellerAddonsPanelPr
               >
                 {purchasing === addon.code
                   ? 'Activating…'
-                  : `Activate · ${formatPi(addon.amountPi)} Pi`}
+                  : `Activate · ${addonPricePrefix(addon)}${addonPricePi(addon)} Pi`}
               </button>
             </div>
           ))}
