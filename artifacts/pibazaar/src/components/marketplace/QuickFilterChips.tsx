@@ -73,10 +73,14 @@ export default function QuickFilterChips({
       </div>
       <div
         role="group"
-        aria-label="Quick filters"
-        className="flex items-center gap-2 overflow-x-auto pb-1 -mx-4 px-4 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        aria-label="Filter by price"
+        className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        <span className="shrink-0 text-[12px] font-bold uppercase tracking-[0.06em] text-[#5A6570]" aria-hidden="true">
+        <span
+          data-testid="price-filter-label"
+          className="shrink-0 text-[12px] font-bold uppercase tracking-[0.06em] text-[#5A6570]"
+          aria-hidden="true"
+        >
           Price
         </span>
         {PRICE_BANDS.map(({ key, label, aria }) => {
@@ -94,8 +98,18 @@ export default function QuickFilterChips({
             </button>
           )
         })}
-        <span className="shrink-0 ml-1 w-px h-6 bg-[#E2D7C5]" aria-hidden="true" />
-        <span className="shrink-0 text-[12px] font-bold uppercase tracking-[0.06em] text-[#5A6570]" aria-hidden="true">
+      </div>
+      <div
+        role="group"
+        aria-label="Filter by condition"
+        data-testid="condition-filter-row"
+        className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        <span
+          data-testid="condition-filter-label"
+          className="shrink-0 text-[12px] font-bold uppercase tracking-[0.06em] text-[#5A6570]"
+          aria-hidden="true"
+        >
           Condition
         </span>
         {CONDITIONS.map(({ key, label }) => {
