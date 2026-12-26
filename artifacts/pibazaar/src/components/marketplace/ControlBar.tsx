@@ -123,13 +123,13 @@ export default function ControlBar({
 
         <div className="flex items-center gap-2 min-w-0">
           {onSort && (
-            <label className="relative inline-flex items-center min-w-0">
+            <label className="relative inline-flex items-center min-w-0 max-w-[150px] shrink" data-testid="marketplace-sort">
               <ArrowUpDown className="w-3.5 h-3.5 text-[#0F6B73] absolute left-3 pointer-events-none" />
               <select
                 value={sortOrder}
                 onChange={(e) => onSort(e.target.value as SortOrder)}
                 aria-label="Sort listings"
-                className="h-11 min-h-[44px] max-w-[150px] rounded-full pl-8 pr-3 text-[12px] font-bold bg-white text-[#0F6B73] border border-[#EADFCF] shadow-sm appearance-none cursor-pointer focus:outline-none truncate"
+                className="h-11 min-h-[44px] w-full min-w-[44px] max-w-[150px] rounded-full pl-8 pr-3 text-[12px] font-bold bg-white text-[#0F6B73] border border-[#EADFCF] shadow-sm appearance-none cursor-pointer focus:outline-none truncate"
               >
                 {SORT_OPTIONS.map((o) => (
                   <option key={o.value} value={o.value}>
