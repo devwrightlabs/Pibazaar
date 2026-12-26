@@ -7,6 +7,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import StarRating from '@/components/ui/StarRating'
 import type { Escrow, EscrowStatus, ReleaseType } from '@/lib/api/types'
 import { formatPi } from '@/lib/formatPi'
+import HandoffChecklist from '@/components/orders/HandoffChecklist'
+import { SuccessToast } from '@/components/mobile/PhonePrimitives'
 
 /**
  * OrderTracker — Visual escrow timeline + role-based lifecycle actions.
@@ -95,6 +97,8 @@ export default function OrderTracker({ escrowId, onBack }: OrderTrackerProps) {
   const [reviewRating, setReviewRating] = useState(5)
   const [reviewComment, setReviewComment] = useState('')
   const [reviewDone, setReviewDone] = useState(false)
+  const [handoffReady, setHandoffReady] = useState(false)
+  const [successToast, setSuccessToast] = useState<string | null>(null)
 
   const shipMut = useEscrowAction((args: { trackingNumber?: string; carrier?: string }) =>
     escrowApi.ship(escrowId, args),
@@ -183,7 +187,11 @@ export default function OrderTracker({ escrowId, onBack }: OrderTrackerProps) {
 
   const handleConfirm = () => {
     confirmMut.mutate(undefined, {
-      onSuccess: () => flash('Receipt confirmed — Pi released to the seller!', 'success'),
+      onSuccess: () => {
+        flash('Receipt confirmed — Pi released to the seller!', 'success')
+        setSuccessToast('Item confirmed')
+        setTimeout(() => setSuccessToast(null), 3500)
+      },
       onError: onErr('Failed to confirm receipt.'),
     })
   }
@@ -270,11 +278,12 @@ export default function OrderTracker({ escrowId, onBack }: OrderTrackerProps) {
 
   return (
     <div className="min-h-screen min-w-[320px] pb-28" style={{ backgroundColor: 'var(--color-bg)' }}>
+      <SuccessToast message={successToast} visible={!!successToast} />
       <div className="px-4 pt-6 max-w-lg mx-auto space-y-5">
         {/* Header */}
         <div className="flex items-center gap-3">
           {onBack && (
-            <button onClick={onBack} className="text-xl" style={{ color: 'var(--color-gold)' }} aria-label="Go back">
+            <button onClick={onBack} className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] text-xl" style={{ color: 'var(--color-gold)' }} aria-label="Go back">
               ←
             </button>
           )}
@@ -535,6 +544,7 @@ export default function OrderTracker({ escrowId, onBack }: OrderTrackerProps) {
                       type="button"
                       onClick={() => setReviewRating(i + 1)}
                       aria-label={`Rate ${i + 1} stars`}
+                      className="inline-flex items-center justify-center min-w-[44px] min-h-[44px]"
                     >
                       <StarRating score={i < reviewRating ? 1 : 0} max={1} size={28} />
                     </button>
@@ -565,19 +575,29 @@ export default function OrderTracker({ escrowId, onBack }: OrderTrackerProps) {
           </div>
         )}
 
+        {/* BN-3 buyer handoff checklist */}
+        {canConfirm && isBuyer && (
+          <HandoffChecklist
+            listingId={e.listingId}
+            onSomethingWrong={() => setShowDispute(true)}
+            onReadyChange={setHandoffReady}
+          />
+        )}
+
         {/* Action buttons */}
         <div className="space-y-3">
           {canConfirm && (
-            <Button
-              variant="default"
-              loading={confirmMut.isPending}
-              disabled={anyActionPending}
+            <button
+              type="button"
+              disabled={anyActionPending || confirmMut.isPending || !handoffReady}
+              aria-disabled={anyActionPending || confirmMut.isPending || !handoffReady}
+              aria-describedby="handoff-confirm-help"
+              data-testid="handoff-confirm"
               onClick={handleConfirm}
-              className="w-full"
-              style={{ backgroundColor: 'var(--color-success)', color: '#fff' }}
+              className="w-full min-h-[48px] rounded-xl px-4 text-[15px] font-bold text-white bg-[#0F6B73] disabled:opacity-50 disabled:cursor-not-allowed active:scale-[0.98]"
             >
-              ✓ Confirm Receipt
-            </Button>
+              {confirmMut.isPending ? 'Confirming…' : 'Item matches — confirm'}
+            </button>
           )}
           {canDeliver && (
             <Button
@@ -608,7 +628,7 @@ export default function OrderTracker({ escrowId, onBack }: OrderTrackerProps) {
               className="w-full"
               style={{ color: 'var(--color-error)', borderColor: 'var(--color-error)' }}
             >
-              Open Dispute
+              Something&apos;s wrong — open dispute
             </Button>
           )}
           {canDispute && showDispute && (

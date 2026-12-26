@@ -2558,7 +2558,7 @@ test('Wave 2: security headers include Permissions-Policy, base-uri and form-act
     assert.ok(csp.includes("connect-src 'self' https://socialchain.app"), 'connect-src')
     const scriptSrc = csp.split(';').map((x) => x.trim()).find((x) => x.startsWith('script-src')) || ''
     assert.ok(!scriptSrc.includes("'unsafe-inline'"), scriptSrc)
-    assert.equal(res.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=(), payment=(), usb=()')
+    assert.equal(res.headers.get('permissions-policy'), 'camera=(), microphone=(), geolocation=(self), payment=(), usb=()')
     assert.equal(res.headers.get('x-frame-options'), null)
   }
 })

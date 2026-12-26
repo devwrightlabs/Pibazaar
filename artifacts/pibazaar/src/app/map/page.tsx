@@ -10,7 +10,7 @@ export default function MapPage() {
       <div className="px-4 pt-6 pb-4">
         <h1
           className="text-2xl font-bold mb-4"
-          style={{ fontFamily: 'Sora, sans-serif', color: '#ffffff' }}
+          style={{ fontFamily: 'Sora, sans-serif', color: '#182026' }}
         >
           Nearby Listings
         </h1>

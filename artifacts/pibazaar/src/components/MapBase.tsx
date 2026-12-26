@@ -10,6 +10,8 @@ import {
   useMapEvents,
 } from 'react-leaflet'
 import L from 'leaflet'
+import 'leaflet/dist/leaflet.css'
+import '@/styles/map-controls.css'
 import type { Map as LeafletMap } from 'leaflet'
 import type { Listing } from '@/lib/api/types'
 import { useUIStore } from '@/store/useUIStore'
@@ -18,15 +20,6 @@ import { useListings } from '@/lib/api/hooks'
 
 /* ─── Leaflet CSS injection (idempotent) ───────────────────────────────── */
 
-function ensureLeafletCss() {
-  if (typeof document === 'undefined') return
-  if (document.querySelector('link[data-leaflet-css]')) return
-  const link = document.createElement('link')
-  link.rel = 'stylesheet'
-  link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'
-  link.setAttribute('data-leaflet-css', '1')
-  document.head.appendChild(link)
-}
 
 /* ─── Custom gold pin icon (HTML/CSS divIcon) ──────────────────────────── */
 
@@ -116,11 +109,6 @@ export default function MapBase({ radius, height, listings: listingsProp }: MapB
     })
     return () => cancelAnimationFrame(raf)
   }, [themeMode])
-
-  /* ── Inject Leaflet CSS once ───────────────────────────────────────── */
-  useEffect(() => {
-    ensureLeafletCss()
-  }, [])
 
   /* ── Filter listings within current radius ─────────────────────────── */
   useEffect(() => {

@@ -8,6 +8,9 @@ import RadiusSlider from './RadiusSlider'
 import LoadingSkeleton from './LoadingSkeleton'
 import { useListings } from '@/lib/api/hooks'
 import { formatPi } from '@/lib/formatPi'
+import 'leaflet/dist/leaflet.css'
+import '@/styles/map-controls.css'
+import { SuccessToast } from '@/components/mobile/PhonePrimitives'
 
 const DEFAULT_CENTER: [number, number] = [25.0343, -77.3963]
 const DEFAULT_ZOOM = 12
@@ -32,15 +35,6 @@ function MapViewInner({ center, zoom, listings, radius, onError }: MapViewInnerP
     const initMap = async () => {
       try {
         const L = (await import('leaflet')).default
-        // Leaflet CSS is loaded via a <link> tag to avoid TypeScript module resolution issues
-        if (!document.querySelector('link[data-leaflet-css]')) {
-          const link = document.createElement('link')
-          link.rel = 'stylesheet'
-          link.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css'
-          link.setAttribute('data-leaflet-css', '1')
-          document.head.appendChild(link)
-        }
-
         if (!mapRef.current || !isMounted) return
 
         if (mapInstanceRef.current) {
@@ -135,6 +129,10 @@ export default function MapView() {
   const [locationDenied, setLocationDenied] = useState(false)
   const [locationLoading, setLocationLoading] = useState(true)
   const [mapError, setMapError] = useState<string | null>(null)
+  const [retrying, setRetrying] = useState(false)
+  const [retryNote, setRetryNote] = useState<string | null>(null)
+  const [areaLabel, setAreaLabel] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
 
   const { data, isLoading: listingsLoading } = useListings({ limit: 100 })
   const listings = (data?.listings ?? []).filter((l) => l.status === 'active')
@@ -160,25 +158,45 @@ export default function MapView() {
   }, [])
 
   const handleRetryLocation = () => {
-    setLocationLoading(true)
-    setLocationDenied(false)
+    setRetryNote(null)
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setLocationDenied(true)
+      setRetryNote('Location is not available on this device. Enter your city to see nearby listings.')
+      return
+    }
+    const policy = (document as Document & { permissionsPolicy?: { allowsFeature?: (f: string) => boolean }; featurePolicy?: { allowsFeature?: (f: string) => boolean } })
+    const allowed = policy.permissionsPolicy?.allowsFeature?.('geolocation') ?? policy.featurePolicy?.allowsFeature?.('geolocation')
+    if (allowed === false) {
+      setLocationDenied(true)
+      setRetryNote('Location is turned off for this site. Enter your city to see nearby listings.')
+      return
+    }
+    setRetrying(true)
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setCenter([pos.coords.latitude, pos.coords.longitude])
         setLocationDenied(false)
-        setLocationLoading(false)
+        setRetrying(false)
+        setRetryNote(null)
+        setAreaLabel('Your current location')
+        setToast('Location updated')
+        window.setTimeout(() => setToast(null), 3500)
       },
       () => {
         setLocationDenied(true)
-        setLocationLoading(false)
+        setRetrying(false)
+        setRetryNote('Location is still off. Enter your city to see nearby listings.')
       },
       { timeout: 8000 }
     )
   }
 
-  const handleManualLocation = (lat: number, lng: number, _city: string) => {
+  const handleManualLocation = (lat: number, lng: number, city: string) => {
     setCenter([lat, lng])
     setLocationDenied(false)
+    setAreaLabel(city)
+    setToast('Showing listings near ' + city)
+    window.setTimeout(() => setToast(null), 3500)
   }
 
   if (locationLoading || listingsLoading) {
@@ -192,9 +210,9 @@ export default function MapView() {
         style={{ backgroundColor: 'var(--color-card-bg)' }}
       >
 
-        <h3 className="text-lg font-semibold mb-2" style={{ color: 'var(--color-text)' }}>
+        <h2 className="text-lg font-semibold mb-2" style={{ color: 'var(--color-text)' }}>
           Map unavailable
-        </h3>
+        </h2>
         <p className="text-sm mb-4" style={{ color: 'var(--color-subtext)' }}>
           {mapError}
         </p>
@@ -212,9 +230,18 @@ export default function MapView() {
   return (
     <div className="flex flex-col gap-4">
       <RadiusSlider value={radius} onChange={setRadius} />
-      {locationDenied && (
-        <MapFallback onLocationFound={handleManualLocation} onRetryLocation={handleRetryLocation} />
+      {areaLabel && (
+        <h2 className="text-[15px] font-semibold text-[#182026]" data-testid="map-area-label">Nearby · {areaLabel}</h2>
       )}
+      {locationDenied && (
+        <MapFallback
+          onLocationFound={handleManualLocation}
+          onRetryLocation={handleRetryLocation}
+          retryNote={retryNote}
+          retrying={retrying}
+        />
+      )}
+      <SuccessToast message={toast} visible={!!toast} />
       <ErrorBoundary
         fallback={
           <div
@@ -222,9 +249,9 @@ export default function MapView() {
             style={{ backgroundColor: 'var(--color-card-bg)' }}
           >
     
-            <h3 className="text-lg font-semibold mb-2" style={{ color: 'var(--color-text)', fontFamily: 'Sora, sans-serif' }}>
+            <h2 className="text-lg font-semibold mb-2" style={{ color: 'var(--color-text)', fontFamily: 'Sora, sans-serif' }}>
               Map failed to load
-            </h3>
+            </h2>
             <p className="text-sm mb-4" style={{ color: 'var(--color-subtext)' }}>
               There was an error rendering the map.
             </p>

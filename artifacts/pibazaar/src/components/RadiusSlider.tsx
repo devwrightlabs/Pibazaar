@@ -50,7 +50,7 @@ export default function RadiusSlider({ value, onChange }: Props) {
         max={500}
         value={localValue}
         onChange={handleChange}
-        className="w-full h-2 rounded-full appearance-none cursor-pointer"
+        className="w-full min-h-[44px] h-11 rounded-full appearance-none cursor-pointer"
         style={{
           accentColor: 'var(--color-gold)',
           backgroundColor: 'var(--color-secondary-bg)',

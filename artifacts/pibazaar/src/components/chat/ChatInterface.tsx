@@ -11,11 +11,16 @@ import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '@/components/providers/PiAuthProvider'
 import { useMessages, useSendMessage } from '@/lib/api/hooks'
 import { Button } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
 import { Skeleton } from '@/components/ui/skeleton'
 import { motion } from 'framer-motion'
 import { Send, ChevronLeft, MessageCircle } from 'lucide-react'
 import SignInGate from '@/components/mobile/SignInGate'
+import MeetupCheckInCard from '@/components/chat/MeetupCheckInCard'
+import ChatGuardBanner from '@/components/chat/ChatGuardBanner'
+import { SuccessToast } from '@/components/mobile/PhonePrimitives'
+import { useConversations } from '@/lib/api/hooks'
+import { detectChatGuard, threadNeedsGuard } from '@/lib/chatGuard'
+import { meetupReplyLabel, parseMeetupStatus, formatStatusTime, type MeetupReply } from '@/lib/meetupCheckin'
 
 interface ChatInterfaceProps {
   /** conversations.id */
@@ -35,6 +40,8 @@ export default function ChatInterface({
   const { data, isLoading, isError, refetch } = useMessages(conversationId)
   const sendMessage = useSendMessage(conversationId)
   const [text, setText] = useState('')
+  const [toast, setToast] = useState<string | null>(null)
+  const conversations = useConversations()
 
   const messages = data?.messages ?? []
   const messagesEndRef = useRef<HTMLDivElement>(null)
@@ -42,6 +49,26 @@ export default function ChatInterface({
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages.length])
+
+  const conversation = conversations.data?.conversations.find((c) => c.id === conversationId) as
+    | ({ listingId: string | null; escrowId?: string | null } & Record<string, unknown>)
+    | undefined
+
+  const threadGuard = threadNeedsGuard(messages)
+  const draftGuard = detectChatGuard(text)
+  const guardReasons = Array.from(new Set([...threadGuard.reasons, ...draftGuard.reasons]))
+  const guard = {
+    flagged: guardReasons.length > 0,
+    reasons: guardReasons,
+    passphrase: guardReasons.includes('passphrase'),
+  }
+
+  const sendMeetupStatus = (content: string) => sendMessage.mutateAsync(content)
+
+  const onMeetupSent = (reply: MeetupReply) => {
+    setToast('Check-in sent: ' + meetupReplyLabel(reply))
+    window.setTimeout(() => setToast(null), 3500)
+  }
 
   const handleSend = () => {
     const trimmed = text.trim()
@@ -73,7 +100,7 @@ export default function ChatInterface({
         {onBack && (
           <button
             onClick={onBack}
-            className="w-10 h-10 -ml-2 rounded-full flex items-center justify-center hover:bg-[#F5EDE0] active:scale-95 transition-colors"
+            className="w-11 h-11 -ml-2 rounded-full flex items-center justify-center hover:bg-[#F5EDE0] active:scale-95 transition-colors"
             aria-label="Back"
           >
             <ChevronLeft className="w-5 h-5 text-[#182026]" />
@@ -121,6 +148,17 @@ export default function ChatInterface({
           <>
             {messages.map((msg) => {
               const isOwn = msg.senderId === user.id
+              const statusReply = parseMeetupStatus(msg.content)
+              if (statusReply) {
+                return (
+                  <div key={msg.id} className="flex justify-center my-2" data-testid="meetup-status-chip">
+                    <span className="inline-flex items-center gap-1.5 min-h-[32px] px-3 rounded-full bg-[#F5EDE0] border border-[#EADFCF] text-[#182026] text-[12px] font-semibold">
+                      <span className="w-2 h-2 rounded-full bg-[#0F6B73]" aria-hidden="true" />
+                      {isOwn ? 'You' : otherUserName}: {meetupReplyLabel(statusReply)} · {formatStatusTime(msg.createdAt)}
+                    </span>
+                  </div>
+                )
+              }
               return (
                 <motion.div
                   key={msg.id}
@@ -147,6 +185,23 @@ export default function ChatInterface({
         )}
       </div>
 
+      <ChatGuardBanner
+        guard={guard}
+        conversationId={conversationId}
+        listingId={conversation?.listingId ?? null}
+        escrowId={conversation?.escrowId ?? null}
+      />
+
+      <MeetupCheckInCard
+        messages={messages}
+        loading={isLoading}
+        currentUserId={user.id}
+        sendStatus={sendMeetupStatus}
+        onSent={onMeetupSent}
+      />
+
+      <SuccessToast message={toast} visible={!!toast} />
+
       {/* Composer */}
       <div className="px-3 pt-2 pb-3 flex-shrink-0">
         <div className="flex items-end gap-2 p-1.5 pl-2 rounded-[24px] bg-white border border-[#EADFCF] shadow-[0_6px_18px_-12px_rgba(74,52,25,0.35)]">
@@ -157,14 +212,14 @@ export default function ChatInterface({
             placeholder="Type a message…"
             rows={1}
             disabled={sendMessage.isPending}
-            className="flex-1 px-3 py-2.5 text-[15px] resize-none outline-none bg-transparent text-[#182026] placeholder:text-[#5A6570] disabled:opacity-50 max-h-[120px]"
+            className="flex-1 min-h-[44px] px-3 py-2.5 text-[15px] resize-none outline-none bg-transparent text-[#182026] placeholder:text-[#5A6570] disabled:opacity-50 max-h-[120px]"
           />
           <motion.button
             whileTap={{ scale: 0.9 }}
             onClick={handleSend}
             disabled={!text.trim() || sendMessage.isPending}
             aria-label="Send message"
-            className="h-10 w-10 rounded-full bg-[#0F6B73] text-white flex items-center justify-center disabled:opacity-40 transition-opacity shrink-0"
+            className="h-11 w-11 rounded-full bg-[#0F6B73] text-white flex items-center justify-center disabled:opacity-40 transition-opacity shrink-0"
           >
             {sendMessage.isPending ? (
               <span className="text-[11px] font-bold">…</span>

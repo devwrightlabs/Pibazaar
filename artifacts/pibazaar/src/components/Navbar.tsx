@@ -102,7 +102,7 @@ export default function Navbar() {
           ) : isAuthenticated && currentUser ? (
             <button
               onClick={() => setDrawerOpen(true)}
-              className="flex items-center gap-2"
+              className="flex items-center justify-center gap-2 min-w-[44px] min-h-[44px]"
               aria-label="Open profile menu"
             >
               <div className="w-9 h-9 rounded-full bg-[#0F6B73] flex items-center justify-center overflow-hidden ring-2 ring-white shadow-sm">

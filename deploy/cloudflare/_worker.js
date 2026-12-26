@@ -39,7 +39,7 @@ export const CSP_HEADER = [
   "form-action 'self'",
 ].join('; ')
 
-export const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(), payment=(), usb=()'
+export const PERMISSIONS_POLICY = 'camera=(), microphone=(), geolocation=(self), payment=(), usb=()'
 
 export const SECURITY_HEADERS = {
   'content-security-policy': CSP_HEADER,
