@@ -12,6 +12,7 @@ import {
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import '@/styles/map-controls.css'
+import { moveLeafletControlsOutside } from '@/lib/leafletControls'
 import type { Map as LeafletMap } from 'leaflet'
 import type { Listing } from '@/lib/api/types'
 import { useUIStore } from '@/store/useUIStore'
@@ -96,6 +97,15 @@ export default function MapBase({ radius, height, listings: listingsProp }: MapB
   )
 
   const mapRef = useRef<LeafletMap | null>(null)
+  const mapShellRef = useRef<HTMLDivElement>(null)
+
+  // Once the map exists, move its controls out of the focusable map container
+  // so they are not interactive controls nested inside it. Keyboard panning
+  // stays enabled.
+  const setMapRef = useCallback((map: LeafletMap | null) => {
+    mapRef.current = map
+    if (map) moveLeafletControlsOutside(map.getContainer(), mapShellRef.current)
+  }, [])
   const [locating, setLocating] = useState(false)
   const [visibleListings, setVisibleListings] = useState<Listing[]>([])
   const effectiveRadius = radius ?? storeRadius
@@ -163,16 +173,17 @@ export default function MapBase({ radius, height, listings: listingsProp }: MapB
 
   return (
     <div
-      className="relative w-full"
+      ref={mapShellRef}
+      className="relative w-full bn-map-shell"
       style={{ height: height ?? '55vh', minHeight: height ? undefined : '340px', minWidth: '320px' }}
     >
       <MapContainer
         center={effectiveCenter}
         zoom={mapZoom}
         className="w-full h-full rounded-2xl"
+        aria-label="Map of nearby listings. Use the arrow keys to pan."
         zoomControl={false}
-        keyboard={false}
-        ref={mapRef}
+        ref={setMapRef}
         style={{ background: 'var(--color-card-bg)' }}
       >
         {/* ── Layer toggle ───────────────────────────────────────────── */}
@@ -212,6 +223,9 @@ export default function MapBase({ radius, height, listings: listingsProp }: MapB
               key={listing.id}
               position={[listing.locationLat, listing.locationLng]}
               icon={GOLD_ICON}
+              // Inside the focusable map, so not a separate tab stop (avoids
+              // nested interactive elements). Tapping still works.
+              keyboard={false}
             />
           )
         })}

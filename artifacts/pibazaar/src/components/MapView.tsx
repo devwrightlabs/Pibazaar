@@ -10,6 +10,7 @@ import { useListings } from '@/lib/api/hooks'
 import { formatPi } from '@/lib/formatPi'
 import 'leaflet/dist/leaflet.css'
 import '@/styles/map-controls.css'
+import { moveLeafletControlsOutside } from '@/lib/leafletControls'
 import { SuccessToast } from '@/components/mobile/PhonePrimitives'
 
 const DEFAULT_CENTER: [number, number] = [25.0343, -77.3963]
@@ -25,6 +26,7 @@ interface MapViewInnerProps {
 
 function MapViewInner({ center, zoom, listings, radius, onError }: MapViewInnerProps) {
   const mapRef = useRef<HTMLDivElement>(null)
+  const mapShellRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<import('leaflet').Map | null>(null)
   const markersLayerRef = useRef<import('leaflet').LayerGroup | null>(null)
 
@@ -46,11 +48,12 @@ function MapViewInner({ center, zoom, listings, radius, onError }: MapViewInnerP
           center,
           zoom,
           zoomControl: true,
-          // Keep the map container out of the tab order so its zoom and
-          // attribution links are not interactive controls nested inside
-          // another interactive element. Drag, pinch, and the zoom buttons still work.
-          keyboard: false,
+          // Keyboard navigation stays on so arrow keys pan the focused map.
         })
+
+        // The map container is focusable, so keep its zoom and attribution
+        // links from being interactive controls nested inside it.
+        moveLeafletControlsOutside(map.getContainer(), mapShellRef.current)
 
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
           attribution: '© OpenStreetMap contributors',
@@ -77,7 +80,9 @@ function MapViewInner({ center, zoom, listings, radius, onError }: MapViewInnerP
 
         listings.forEach((listing) => {
           if (listing.locationLat == null || listing.locationLng == null) return
-          const marker = L.marker([listing.locationLat, listing.locationLng], { icon: goldIcon })
+          // Markers sit inside the focusable map, so they are not separate tab stops
+          // (that would nest interactive elements). Tapping a marker still opens it.
+          const marker = L.marker([listing.locationLat, listing.locationLng], { icon: goldIcon, keyboard: false })
           const popupContent = document.createElement('div')
           popupContent.style.cssText = 'min-width:180px;font-family:DM Sans,sans-serif;background:#16213E;padding:8px;border-radius:8px;'
           if (listing.images[0]) {
@@ -121,9 +126,17 @@ function MapViewInner({ center, zoom, listings, radius, onError }: MapViewInnerP
 
   return (
     <div
-      ref={mapRef}
-      style={{ width: '100%', height: '100%', minHeight: '400px', borderRadius: '12px' }}
-    />
+      ref={mapShellRef}
+      className="bn-map-shell"
+      style={{ position: 'relative', width: '100%', height: '100%', minHeight: '400px', borderRadius: '12px' }}
+    >
+      <div
+        ref={mapRef}
+        role="application"
+        aria-label="Map of nearby listings. Use the arrow keys to pan."
+        style={{ width: '100%', height: '100%', minHeight: '400px', borderRadius: '12px' }}
+      />
+    </div>
   )
 }
 
