@@ -3,9 +3,9 @@
  * Gives Pro Storefront sellers a real, shareable public shop page.
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'wouter'
-import { BadgeCheck, Check, ImageOff, Share2, Sparkles, Store } from 'lucide-react'
+import { BadgeCheck, Check, ImageOff, Search, Share2, Sparkles, Store, X } from 'lucide-react'
 import { listingsApi, usersApi } from '@/lib/api/client'
 import type { Listing, PublicUser } from '@/lib/api/types'
 import { PhoneScreen, EmptyStateCard, ErrorStateCard, SkeletonList, VerifiedPioneerPill } from '@/components/mobile/PhonePrimitives'
@@ -19,6 +19,16 @@ import {
   shopShareUrl,
   type ShopSellerHeader,
 } from '@/lib/sellerShop'
+import {
+  SHOP_SEARCH_MAX,
+  SHOP_SORT_OPTIONS,
+  filterAndSortSellerListings,
+  findNewSinceLastVisit,
+  isShopSort,
+  readShopSeen,
+  writeShopSeen,
+  type ShopSort,
+} from '@/lib/shopBrowse'
 
 type LoadState =
   | { status: 'loading' }
@@ -119,7 +129,7 @@ export function ShareShopButton({
   )
 }
 
-function ShopListingTile({ listing }: { listing: Listing }) {
+function ShopListingTile({ listing, isNew = false }: { listing: Listing; isNew?: boolean }) {
   const image = listing.images?.[0]
   return (
     <Link
@@ -134,6 +144,11 @@ function ShopListingTile({ listing }: { listing: Listing }) {
           <div className="flex h-full w-full items-center justify-center text-[#8A8178]">
             <ImageOff className="h-6 w-6" aria-hidden="true" />
           </div>
+        )}
+        {isNew && (
+          <span className="absolute right-2 top-2 rounded-full bg-[#1D6F42] px-2 py-0.5 text-[12px] font-bold text-white" data-testid="shop-new-badge">
+            New
+          </span>
         )}
         {listing.isBoosted && (
           <span className="absolute left-2 top-2 rounded-full bg-[#C8643B] px-2 py-0.5 text-[12px] font-bold text-white">
@@ -154,6 +169,10 @@ export default function SellerShopPage() {
   const sellerId = decodeURIComponent(params.sellerId ?? '')
   const [state, setState] = useState<LoadState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
+  const [query, setQuery] = useState('')
+  const [sort, setSort] = useState<ShopSort>('recent')
+  const [newIds, setNewIds] = useState<string[]>([])
+  const seenRecordedFor = useRef<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -169,6 +188,16 @@ export default function SellerShopPage() {
       cancelled = true
     }
   }, [sellerId, attempt])
+
+  // Standout: mark listings added since this visitor's previous visit to this shop.
+  useEffect(() => {
+    if (state.status !== 'ready' || !state.sellerFound) return
+    if (seenRecordedFor.current === sellerId) return
+    seenRecordedFor.current = sellerId
+    const ids = state.listings.map((l) => l.id)
+    setNewIds(findNewSinceLastVisit(state.listings, readShopSeen(sellerId)))
+    writeShopSeen(sellerId, ids)
+  }, [state, sellerId])
 
   if (state.status === 'loading') {
     return (
@@ -210,6 +239,8 @@ export default function SellerShopPage() {
 
   const { listings, seller } = state
   const pro = sellerHasProStorefront(listings)
+  const visibleListings = filterAndSortSellerListings(listings, query, sort)
+  const newSet = new Set(newIds)
 
   return (
     <PhoneScreen title="Seller Shop" backHref="/marketplace">
@@ -261,7 +292,7 @@ export default function SellerShopPage() {
         <div className="flex items-center justify-between px-0.5">
           <h2 id="shop-listings-heading" className="inline-flex items-center gap-1.5 text-[15px] font-bold text-[#182026]">
             <Store className="h-4 w-4 text-[#0F6B73]" aria-hidden="true" />
-            Active listings ({listings.length})
+            Active listings ({query.trim() ? visibleListings.length + ' of ' + listings.length : listings.length})
           </h2>
           {pro && (
             <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#0F6B73]">
@@ -270,16 +301,78 @@ export default function SellerShopPage() {
             </span>
           )}
         </div>
+        {listings.length > 0 && (
+          <div className="space-y-2" data-testid="shop-browse-controls">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8A8178]" aria-hidden="true" />
+              <input
+                type="search"
+                value={query}
+                maxLength={SHOP_SEARCH_MAX}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={'Search this shop'}
+                aria-label="Search this seller's listings"
+                data-testid="shop-search"
+                className="min-h-[44px] w-full min-w-0 rounded-xl border border-[#E2D7C5] bg-white pl-9 pr-12 text-[14px] text-[#182026]"
+              />
+              {query && (
+                <button
+                  type="button"
+                  onClick={() => setQuery('')}
+                  aria-label="Clear shop search"
+                  className="absolute right-0 top-0 inline-flex h-full min-h-[44px] min-w-[44px] items-center justify-center text-[#5F6A73]"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
+            </div>
+            <label htmlFor="shop-sort" className="sr-only">Sort this shop</label>
+            <select
+              id="shop-sort"
+              value={sort}
+              onChange={(e) => {
+                if (isShopSort(e.target.value)) setSort(e.target.value)
+              }}
+              data-testid="shop-sort"
+              className="min-h-[44px] w-full min-w-0 rounded-xl border border-[#E2D7C5] bg-white px-3 text-[14px] font-semibold text-[#182026]"
+            >
+              {SHOP_SORT_OPTIONS.map((o) => (
+                <option key={o.key} value={o.key}>{o.label}</option>
+              ))}
+            </select>
+            {newIds.length > 0 && (
+              <p className="text-[12px] font-semibold text-[#1D6F42]" role="status" data-testid="shop-new-since">
+                {newIds.length} new listing{newIds.length === 1 ? '' : 's'} since your last visit.
+              </p>
+            )}
+          </div>
+        )}
+
         {listings.length === 0 ? (
           <EmptyStateCard
             icon={<Store className="h-7 w-7" aria-hidden="true" />}
             title="No active listings right now"
             description={'@' + seller.username + ' has nothing listed at the moment. Check back soon or browse similar items.'}
           />
+        ) : visibleListings.length === 0 ? (
+          <div data-testid="shop-no-matches">
+            <EmptyStateCard
+              icon={<Search className="h-7 w-7" aria-hidden="true" />}
+              title="No listings match your search"
+              description={'Nothing in this shop matches "' + query.trim() + '". Try a shorter word or clear the search.'}
+            />
+            <button
+              type="button"
+              onClick={() => setQuery('')}
+              className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border border-[#E2D7C5] bg-white px-4 text-[14px] font-bold text-[#0F6B73]"
+            >
+              Clear search
+            </button>
+          </div>
         ) : (
           <div className="grid grid-cols-2 gap-3">
-            {listings.map((listing) => (
-              <ShopListingTile key={listing.id} listing={listing} />
+            {visibleListings.map((listing) => (
+              <ShopListingTile key={listing.id} listing={listing} isNew={newSet.has(listing.id)} />
             ))}
           </div>
         )}

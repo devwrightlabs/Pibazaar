@@ -393,7 +393,6 @@ export default function SupportPage() {
           id={`support-panel-${tab}`}
           role="tabpanel"
           aria-labelledby={`support-tab-${tab}`}
-          tabIndex={0}
         >
         {loading ? (
           <SkeletonList rows={3} />

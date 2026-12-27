@@ -101,7 +101,7 @@ export default function LoginPage() {
             ].map(({ Icon, label }) => (
               <div key={label} className="flex flex-col items-center gap-1 rounded-xl bg-[#FBF7F1] border border-[#EADFCF] py-2 px-1 text-center">
                 <Icon className="w-4 h-4 text-[#0F6B73]" />
-                <span className="text-[11px] font-semibold leading-[14px] text-[#182026]">{label}</span>
+                <span className="text-[12px] font-semibold leading-[15px] text-[#182026]">{label}</span>
               </div>
             ))}
           </div>
