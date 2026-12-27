@@ -484,7 +484,7 @@ import type {
 
 export const supportApi = {
   listItems: (params?: { kind?: SupportItemKind; scope?: 'public' | 'mine'; visibility?: SupportItemVisibility }) =>
-    request<{ items: SupportItem[] }>('/support/items', {
+    request<{ items: SupportItem[]; boardAvailable?: boolean }>('/support/items', {
       query: params,
       auth: params?.scope === 'mine' || params?.visibility === 'private',
     }),

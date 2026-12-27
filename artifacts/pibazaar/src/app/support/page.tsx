@@ -47,6 +47,7 @@ export default function SupportPage() {
   const [items, setItems] = useState<SupportItem[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [boardAvailable, setBoardAvailable] = useState(true)
   const [toast, setToast] = useState<string | null>(null)
 
   // New submission drawer
@@ -79,6 +80,7 @@ export default function SupportPage() {
     }
     setLoading(true)
     setError(null)
+    setBoardAvailable(true)
     try {
       const res = await supportApi.listItems(
         tab === 'ticket'
@@ -86,6 +88,7 @@ export default function SupportPage() {
           : { kind: tab, scope: 'public' },
       )
       setItems(res.items ?? [])
+      setBoardAvailable(res.boardAvailable !== false)
     } catch {
       setError("Couldn't load support items. Check your connection. Your tickets are safe.")
     } finally {
@@ -410,6 +413,16 @@ export default function SupportPage() {
             description={error}
             onRetry={loadItems}
           />
+        ) : !boardAvailable && tab !== 'ticket' ? (
+          <div data-testid="support-board-unavailable">
+            <EmptyStateCard
+              icon={<Lightbulb className="w-7 h-7" />}
+              title="The public support board isn't open yet"
+              description="Bug reports and feature requests can't be shown or posted on this site right now. Check back soon, or keep browsing the marketplace."
+              ctaLabel="Browse the marketplace"
+              ctaHref="/marketplace"
+            />
+          </div>
         ) : items.length === 0 ? (
           <EmptyStateCard
             icon={

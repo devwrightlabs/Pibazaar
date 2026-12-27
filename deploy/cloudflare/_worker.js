@@ -3222,6 +3222,12 @@ async function handleListSupportItems(env, url, user, fetchImpl) {
   // visibility=eq.public. Private scopes ("mine") stay service-role only and
   // fail closed (503) without SUPABASE_SERVICE_ROLE_KEY.
   const hasServiceRole = Boolean(String(env?.SUPABASE_SERVICE_ROLE_KEY || '').trim())
+  // No database configured at all (same condition /api/healthz reports as
+  // "not_configured"): the public board has nothing stored, so answer with an
+  // empty board instead of a 503 error. Private scopes still fail closed below.
+  if (!wantsPrivate && !supabaseReadConfigured(env)) {
+    return json({ items: [], boardAvailable: false })
+  }
   if (wantsPrivate && !hasServiceRole) return json({ error: 'Database unavailable' }, 503)
   const publicAnonRead = !wantsPrivate && !hasServiceRole
   const res = await sbFetch(env, 'support_items?' + params.join('&'), { privileged: !publicAnonRead }, fetchImpl)
@@ -3244,6 +3250,7 @@ async function handleListSupportItems(env, url, user, fetchImpl) {
 
   return json({
     items: rows.map((r) => serializeSupportItem(r, upvotedIds.has(r.id))),
+    boardAvailable: true,
   })
 }
 
