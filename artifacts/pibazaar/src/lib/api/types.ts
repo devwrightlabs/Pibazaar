@@ -279,7 +279,7 @@ export interface ListingQuery {
   sellerId?: string
   minPrice?: number
   maxPrice?: number
-  sort?: 'recent' | 'price_asc' | 'price_desc'
+  sort?: 'recent' | 'price_asc' | 'price_desc' | 'title'
   limit?: number
   offset?: number
 }
