@@ -16,6 +16,54 @@ import {
   type ShowcaseQuery,
 } from "../lib/showcase";
 
+// Full list of categories used by a shop's active listings, independent of the
+// current search, category filter, sort, or page.
+async function shopCategoryList(
+  sellerId: string | undefined,
+  showcase: boolean,
+  pioneerCount: number,
+): Promise<string[] | undefined> {
+  if (!sellerId) return undefined;
+  const showcaseCats = () => {
+    if (sellerId !== SHOWCASE_SELLER_ID) return [];
+    const page = queryShowcase({ limit: 10000, offset: 0 } as ShowcaseQuery) as {
+      listings: Array<{ category?: string | null }>;
+    };
+    return [
+      ...new Set(
+        page.listings
+          .map((row) => row.category)
+          .filter((c): c is string => typeof c === "string" && c.length > 0),
+      ),
+    ].sort();
+  };
+  if (showcase) return showcaseCats();
+  try {
+    const rows = await db
+      .selectDistinct({ category: listings.category })
+      .from(listings)
+      .where(
+        and(
+          eq(listings.status, "active"),
+          isNull(listings.deletedAt),
+          eq(listings.sellerId, sellerId),
+          pioneerCount === 0
+            ? eq(listings.sellerId, SHOWCASE_SELLER_ID)
+            : ne(listings.sellerId, SHOWCASE_SELLER_ID),
+        ),
+      );
+    return [
+      ...new Set(
+        rows
+          .map((row) => row.category)
+          .filter((c): c is string => typeof c === "string" && c.length > 0),
+      ),
+    ].sort();
+  } catch {
+    return undefined;
+  }
+}
+
 const router: IRouter = Router();
 
 // ─── Search / browse (public, active listings only) ───────────────────────────
@@ -37,6 +85,21 @@ router.get(
       typeof req.query.country === "string" ? req.query.country : undefined;
     const sellerId =
       typeof req.query.sellerId === "string" ? req.query.sellerId : undefined;
+    // Shop requests (sellerId) also get the shop's full active category list.
+    const send = async (payload: Record<string, unknown>) => {
+      if (sellerId && Array.isArray(payload.listings)) {
+        const categories = await shopCategoryList(
+          sellerId,
+          payload.showcase === true,
+          pioneerCount,
+        );
+        if (categories) {
+          res.json({ ...payload, categories });
+          return;
+        }
+      }
+      res.json(payload);
+    };
     const minPrice = req.query.minPrice ? Number(req.query.minPrice) : undefined;
     const maxPrice = req.query.maxPrice ? Number(req.query.maxPrice) : undefined;
     const sort = typeof req.query.sort === "string" ? req.query.sort : "recent";
@@ -61,7 +124,7 @@ router.get(
       pioneerCount = await countPioneerListings();
     } catch (err) {
       if (isMissingRelation(err)) {
-        res.json(queryShowcase(showcaseQuery));
+        await send(queryShowcase(showcaseQuery));
         return;
       }
       throw err;
@@ -74,10 +137,10 @@ router.get(
         await ensureShowcaseSeed();
       } catch (err) {
         if (!isMissingRelation(err)) {
-          res.json(queryShowcase(showcaseQuery));
+          await send(queryShowcase(showcaseQuery));
           return;
         }
-        res.json(queryShowcase(showcaseQuery));
+        await send(queryShowcase(showcaseQuery));
         return;
       }
     }
@@ -135,18 +198,18 @@ router.get(
       total = Number(value ?? 0);
     } catch (err) {
       if (isMissingRelation(err) || pioneerCount === 0) {
-        res.json(queryShowcase(showcaseQuery));
+        await send(queryShowcase(showcaseQuery));
         return;
       }
       throw err;
     }
 
     if (pioneerCount === 0 && rows.length === 0) {
-      res.json(queryShowcase(showcaseQuery));
+      await send(queryShowcase(showcaseQuery));
       return;
     }
 
-    res.json({
+    await send({
       listings: rows.map((row) => ({
         ...serializeListing(row),
         showcase: row.sellerId === SHOWCASE_SELLER_ID,

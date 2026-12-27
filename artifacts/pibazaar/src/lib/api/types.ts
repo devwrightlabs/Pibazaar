@@ -292,6 +292,8 @@ export interface ListingsPage {
   /** True when the API is serving read-only preview sample listings. */
   showcase?: boolean
   showcaseFallback?: boolean
+  /** Present on shop requests (sellerId): every category used by that shop's active listings. */
+  categories?: string[]
 }
 
 export interface CreateEscrowBody {

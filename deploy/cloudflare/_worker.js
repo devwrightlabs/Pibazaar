@@ -1061,6 +1061,44 @@ async function handlePiAuth(request, env, fetchImpl) {
   )
 }
 
+// Full list of categories used by a shop's active listings, independent of the
+// current search, category filter, sort, or page, so the shop's category picker
+// can offer every category even when only the first page is loaded.
+async function shopCategoryList(env, sellerId, fetchImpl, showcase) {
+  if (!sellerId) return undefined
+  const showcaseCats = () =>
+    sellerId !== SHOWCASE_SELLER_ID
+      ? []
+      : [...new Set(SHOWCASE_ITEMS.map(toShowcaseListing).map((row) => row.category).filter((c) => typeof c === 'string' && c))].sort()
+  if (showcase || !supabaseReadConfigured(env)) return showcaseCats()
+  if (!UUID_RE.test(sellerId)) return []
+  const cats = new Set()
+  const step = 1000
+  for (let off = 0; off < 20000; off += step) {
+    const q = 'listings?select=category&deleted_at=is.null&or=(status.eq.active,and(status.is.null,is_active.eq.true))&seller_id=eq.' + encodeURIComponent(sellerId) + '&order=category.asc&limit=' + step + '&offset=' + off
+    const r = await sbFetch(env, q, {}, fetchImpl).catch(() => ({ ok: false }))
+    if (!r.ok || !Array.isArray(r.data)) return undefined
+    for (const row of r.data) if (typeof row.category === 'string' && row.category.trim()) cats.add(row.category)
+    if (r.data.length < step) break
+  }
+  return [...cats].sort()
+}
+
+async function withShopCategories(response, env, url, fetchImpl) {
+  const sellerId = url.searchParams.get('sellerId')
+  if (!sellerId || !response || response.status !== 200) return response
+  let body
+  try {
+    body = await response.clone().json()
+  } catch {
+    return response
+  }
+  if (!body || !Array.isArray(body.listings)) return response
+  const categories = await shopCategoryList(env, sellerId, fetchImpl, body.showcase === true)
+  if (!categories) return response
+  return json({ ...body, categories }, 200)
+}
+
 async function handleListListings(env, url, fetchImpl) {
   const sp = url.searchParams
   const q = (sp.get('q') || sp.get('search') || '').trim()
@@ -4052,7 +4090,7 @@ export async function handleApi(request, env, url, fetchImpl = fetch) {
 
   // Public listings browse & detail
   if (path === '/listings' && (method === 'GET' || method === 'HEAD')) {
-    return handleListListings(env, url, fetchImpl)
+    return withShopCategories(await handleListListings(env, url, fetchImpl), env, url, fetchImpl)
   }
   let m = path.match(/^\/listings\/([^/]+)\/share-card$/)
   if (m && (method === 'GET' || method === 'HEAD')) {
