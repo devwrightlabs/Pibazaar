@@ -46,6 +46,10 @@ function MapViewInner({ center, zoom, listings, radius, onError }: MapViewInnerP
           center,
           zoom,
           zoomControl: true,
+          // Keep the map container out of the tab order so its zoom and
+          // attribution links are not interactive controls nested inside
+          // another interactive element. Drag, pinch, and the zoom buttons still work.
+          keyboard: false,
         })
 
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
