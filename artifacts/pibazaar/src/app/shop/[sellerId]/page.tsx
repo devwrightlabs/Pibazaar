@@ -22,6 +22,7 @@ import {
 import {
   SHOP_SEARCH_MAX,
   SHOP_SORT_OPTIONS,
+  sortSellerListings,
   filterAndSortSellerListings,
   findNewSinceLastVisit,
   isShopSort,
@@ -34,13 +35,28 @@ type LoadState =
   | { status: 'loading' }
   | { status: 'invalid' }
   | { status: 'error' }
-  | { status: 'ready'; listings: Listing[]; seller: ShopSellerHeader; sellerFound: boolean }
+  | {
+      status: 'ready'
+      listings: Listing[]
+      seller: ShopSellerHeader
+      sellerFound: boolean
+      /** Total active listings this seller has, from the server count. */
+      total: number
+      /** Raw rows fetched so far (before client-side filtering). */
+      fetched: number
+    }
+
+const SHOP_PAGE_SIZE = 100
 
 async function loadShop(sellerId: string): Promise<LoadState> {
   let listings: Listing[] = []
+  let total = 0
+  let fetched = 0
   try {
-    const res = await listingsApi.list({ sellerId, limit: 100, sort: 'recent' })
+    const res = await listingsApi.list({ sellerId, limit: SHOP_PAGE_SIZE, sort: 'recent' })
     listings = selectActiveSellerListings(res.listings, sellerId)
+    fetched = res.listings?.length ?? 0
+    total = Math.max(Number(res.total) || 0, listings.length)
   } catch {
     return { status: 'error' }
   }
@@ -66,7 +82,13 @@ async function loadShop(sellerId: string): Promise<LoadState> {
     listings,
     seller: buildShopSellerHeader(sellerId, profile, detailSeller, listings),
     sellerFound: Boolean(profile || detailSeller || listings.length > 0),
+    total,
+    fetched,
   }
+}
+
+function serverSort(sort: ShopSort): 'recent' | 'price_asc' | 'price_desc' {
+  return sort === 'price_asc' || sort === 'price_desc' ? sort : 'recent'
 }
 
 export function ShareShopButton({
@@ -173,6 +195,16 @@ export default function SellerShopPage() {
   const [sort, setSort] = useState<ShopSort>('recent')
   const [newIds, setNewIds] = useState<string[]>([])
   const seenRecordedFor = useRef<string | null>(null)
+  const [debouncedQuery, setDebouncedQuery] = useState('')
+  const [serverMatches, setServerMatches] = useState<{ query: string; listings: Listing[]; total: number; fetched: number } | null>(null)
+  const [serverSearchState, setServerSearchState] = useState<'idle' | 'loading' | 'error'>('idle')
+  const [loadingMore, setLoadingMore] = useState(false)
+  const [loadMoreError, setLoadMoreError] = useState(false)
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebouncedQuery(query.trim()), 300)
+    return () => window.clearTimeout(t)
+  }, [query])
 
   useEffect(() => {
     let cancelled = false
@@ -198,6 +230,76 @@ export default function SellerShopPage() {
     setNewIds(findNewSinceLastVisit(state.listings, readShopSeen(sellerId)))
     writeShopSeen(sellerId, ids)
   }, [state, sellerId])
+
+  const shopTotal = state.status === 'ready' ? state.total : 0
+  const shopFetched = state.status === 'ready' ? state.fetched : 0
+  const isLargeShop = shopTotal > shopFetched
+
+  // Shops with more than one page: search on the server so matches beyond the first 100 are found.
+  useEffect(() => {
+    if (!isLargeShop || !debouncedQuery) {
+      setServerMatches(null)
+      setServerSearchState('idle')
+      return
+    }
+    let cancelled = false
+    setServerSearchState('loading')
+    listingsApi
+      .list({ sellerId, q: debouncedQuery, limit: SHOP_PAGE_SIZE, offset: 0, sort: serverSort(sort) })
+      .then((res) => {
+        if (cancelled) return
+        const rows = selectActiveSellerListings(res.listings, sellerId)
+        setServerMatches({ query: debouncedQuery, listings: rows, total: Math.max(Number(res.total) || 0, rows.length), fetched: res.listings?.length ?? 0 })
+        setServerSearchState('idle')
+      })
+      .catch(() => {
+        if (!cancelled) setServerSearchState('error')
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [isLargeShop, debouncedQuery, sellerId, sort])
+
+  async function loadMore() {
+    if (state.status !== 'ready' || loadingMore) return
+    setLoadingMore(true)
+    setLoadMoreError(false)
+    try {
+      const useServer = isLargeShop && Boolean(debouncedQuery) && serverMatches !== null
+      const offset = useServer ? serverMatches!.fetched : state.fetched
+      const res = await listingsApi.list({
+        sellerId,
+        q: useServer ? debouncedQuery : undefined,
+        limit: SHOP_PAGE_SIZE,
+        offset,
+        sort: serverSort(sort),
+      })
+      const rows = selectActiveSellerListings(res.listings, sellerId)
+      const rawCount = res.listings?.length ?? 0
+      if (useServer) {
+        setServerMatches((prev) => {
+          if (!prev) return prev
+          const seen = new Set(prev.listings.map((l) => l.id))
+          return { ...prev, listings: [...prev.listings, ...rows.filter((l) => !seen.has(l.id))], fetched: prev.fetched + rawCount }
+        })
+      } else {
+        setState((prev) => {
+          if (prev.status !== 'ready') return prev
+          const seen = new Set(prev.listings.map((l) => l.id))
+          return { ...prev, listings: [...prev.listings, ...rows.filter((l) => !seen.has(l.id))], fetched: prev.fetched + rawCount }
+        })
+      }
+      if (rawCount === 0) {
+        // Nothing more to fetch; stop offering Load more.
+        if (useServer) setServerMatches((prev) => (prev ? { ...prev, total: prev.fetched } : prev))
+        else setState((prev) => (prev.status === 'ready' ? { ...prev, total: prev.fetched } : prev))
+      }
+    } catch {
+      setLoadMoreError(true)
+    } finally {
+      setLoadingMore(false)
+    }
+  }
 
   if (state.status === 'loading') {
     return (
@@ -239,7 +341,14 @@ export default function SellerShopPage() {
 
   const { listings, seller } = state
   const pro = sellerHasProStorefront(listings)
-  const visibleListings = filterAndSortSellerListings(listings, query, sort)
+  const usingServerSearch = isLargeShop && Boolean(debouncedQuery) && serverMatches !== null && serverMatches.query === debouncedQuery
+  const visibleListings = usingServerSearch
+    ? sortSellerListings(serverMatches!.listings, sort)
+    : filterAndSortSellerListings(listings, query, sort)
+  const hasMore = usingServerSearch
+    ? serverMatches!.fetched < serverMatches!.total
+    : !debouncedQuery && state.fetched < state.total
+  const shownTotal = isLargeShop ? state.total : listings.length
   const newSet = new Set(newIds)
 
   return (
@@ -292,7 +401,7 @@ export default function SellerShopPage() {
         <div className="flex items-center justify-between px-0.5">
           <h2 id="shop-listings-heading" className="inline-flex items-center gap-1.5 text-[15px] font-bold text-[#182026]">
             <Store className="h-4 w-4 text-[#0F6B73]" aria-hidden="true" />
-            Active listings ({query.trim() ? visibleListings.length + ' of ' + listings.length : listings.length})
+            Active listings ({query.trim() ? visibleListings.length + ' of ' + shownTotal : shownTotal})
           </h2>
           {pro && (
             <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#0F6B73]">
@@ -375,6 +484,37 @@ export default function SellerShopPage() {
               <ShopListingTile key={listing.id} listing={listing} isNew={newSet.has(listing.id)} />
             ))}
           </div>
+        )}
+        {isLargeShop && serverSearchState === 'loading' && (
+          <p className="text-[12px] font-semibold text-[#5F6A73]" role="status" data-testid="shop-search-loading">
+            Searching all {state.total} listings in this shop…
+          </p>
+        )}
+        {isLargeShop && serverSearchState === 'error' && (
+          <p className="rounded-xl border border-[#F1C9BE] bg-[#FFF4F0] p-3 text-[12px] font-semibold text-[#8A3A22]" role="alert">
+            Couldn't search the whole shop. Showing matches from the listings loaded so far.
+          </p>
+        )}
+        {hasMore && visibleListings.length > 0 && (
+          <button
+            type="button"
+            onClick={() => void loadMore()}
+            disabled={loadingMore}
+            data-testid="shop-load-more"
+            className="inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border border-[#E2D7C5] bg-white px-4 text-[14px] font-bold text-[#0F6B73] disabled:opacity-60"
+          >
+            {loadingMore ? 'Loading more…' : 'Load more listings'}
+          </button>
+        )}
+        {loadMoreError && (
+          <p className="text-[12px] font-semibold text-[#8A3A22]" role="alert">
+            Couldn't load more listings. Check your connection and tap Load more listings again.
+          </p>
+        )}
+        {isLargeShop && !query.trim() && (
+          <p className="text-center text-[12px] text-[#5F6A73]" data-testid="shop-page-count">
+            Showing {listings.length} of {state.total} listings.
+          </p>
         )}
         {listings.length === 0 && (
           <Link

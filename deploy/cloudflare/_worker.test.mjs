@@ -3144,3 +3144,35 @@ test('PegPay hardening: live pi_u2a / pipeg add-on purchase fails closed 503 QUO
     resetPegPayPublicRateCache()
   }
 })
+
+test('Support Hub: public list is an empty board (not 503) when no database is configured; private stays closed', async () => {
+  const env = baseEnv({ SUPABASE_URL: undefined, SUPABASE_ANON_KEY: undefined, SUPABASE_SERVICE_ROLE_KEY: undefined })
+  let called = 0
+  const mockFetch = async () => {
+    called++
+    return jsonResp([])
+  }
+  const pub = await handleRequest(new Request('https://bazaarnet.app/api/support/items?kind=feature'), env, mockFetch)
+  assert.equal(pub.status, 200)
+  const data = await pub.json()
+  assert.deepEqual(data.items, [])
+  assert.equal(data.boardAvailable, false)
+  assert.equal(called, 0)
+
+  const anonMine = await handleRequest(new Request('https://bazaarnet.app/api/support/items?scope=mine&visibility=private'), env, mockFetch)
+  assert.equal(anonMine.status, 401)
+})
+
+test('Support Hub: configured database reports boardAvailable true, and DB errors still return 503', async () => {
+  const okFetch = async (url) => (String(url).includes('/rest/v1/support_items?') ? jsonResp([]) : jsonResp([]))
+  const ok = await handleRequest(new Request('https://bazaarnet.app/api/support/items'), baseEnv(), okFetch)
+  assert.equal(ok.status, 200)
+  assert.equal((await ok.json()).boardAvailable, true)
+
+  const failFetch = async (url) =>
+    String(url).includes('/rest/v1/support_items?')
+      ? new Response(JSON.stringify({ message: 'boom' }), { status: 500, headers: { 'content-type': 'application/json' } })
+      : jsonResp([])
+  const bad = await handleRequest(new Request('https://bazaarnet.app/api/support/items'), baseEnv(), failFetch)
+  assert.equal(bad.status, 503)
+})
