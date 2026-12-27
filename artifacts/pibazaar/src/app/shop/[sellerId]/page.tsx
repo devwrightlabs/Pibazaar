@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'wouter'
 import { BadgeCheck, Check, ImageOff, Search, Share2, Sparkles, Store, X } from 'lucide-react'
 import { listingsApi, usersApi } from '@/lib/api/client'
-import type { Listing, PublicUser } from '@/lib/api/types'
+import type { Listing, ListingsPage, PublicUser } from '@/lib/api/types'
 import { PhoneScreen, EmptyStateCard, ErrorStateCard, SkeletonList, VerifiedPioneerPill } from '@/components/mobile/PhonePrimitives'
 import { formatPi } from '@/lib/formatPi'
 import { MARKETPLACE_CATEGORIES } from '@/lib/categories'
@@ -45,19 +45,27 @@ type LoadState =
       total: number
       /** Raw rows fetched so far (before client-side filtering). */
       fetched: number
+      /** Every category used by this shop's active listings, from the server. */
+      categories: string[]
     }
 
 const SHOP_PAGE_SIZE = 100
+
+function serverCategories(res: ListingsPage): string[] {
+  return Array.isArray(res.categories) ? res.categories.filter((c) => typeof c === 'string' && c.trim() !== '') : []
+}
 
 async function loadShop(sellerId: string): Promise<LoadState> {
   let listings: Listing[] = []
   let total = 0
   let fetched = 0
+  let categories: string[] = []
   try {
     const res = await listingsApi.list({ sellerId, limit: SHOP_PAGE_SIZE, sort: 'recent' })
     listings = selectActiveSellerListings(res.listings, sellerId)
     fetched = res.listings?.length ?? 0
     total = Math.max(Number(res.total) || 0, listings.length)
+    categories = serverCategories(res)
   } catch {
     return { status: 'error' }
   }
@@ -85,6 +93,7 @@ async function loadShop(sellerId: string): Promise<LoadState> {
     sellerFound: Boolean(profile || detailSeller || listings.length > 0),
     total,
     fetched,
+    categories,
   }
 }
 
@@ -248,6 +257,11 @@ export default function SellerShopPage() {
   // whole shop, not just the loaded page).
   const serverBrowse = isLargeShop && (Boolean(debouncedQuery) || category !== ALL_CATEGORIES || sort === 'title')
   const browseKey = [debouncedQuery, category, sort].join('\u0000')
+  // Read after an awaited Load more so a response for an older view is dropped.
+  const browseKeyRef = useRef(browseKey)
+  browseKeyRef.current = browseKey
+  const sellerIdRef = useRef(sellerId)
+  sellerIdRef.current = sellerId
 
   useEffect(() => {
     if (!serverBrowse) {
@@ -282,6 +296,9 @@ export default function SellerShopPage() {
 
   async function loadMore() {
     if (state.status !== 'ready' || loadingMore) return
+    const requestKey = browseKey
+    const requestSeller = sellerId
+    const stillCurrent = () => browseKeyRef.current === requestKey && sellerIdRef.current === requestSeller
     setLoadingMore(true)
     setLoadMoreError(false)
     try {
@@ -295,8 +312,19 @@ export default function SellerShopPage() {
         offset,
         sort: serverSort(sort),
       })
+      // The category, search, or sort changed while this page was loading:
+      // it belongs to the previous view, so do not append it.
+      if (!stillCurrent()) return
       const rows = inCategory(selectActiveSellerListings(res.listings, sellerId), useServer ? category : ALL_CATEGORIES)
       const rawCount = res.listings?.length ?? 0
+      const pageCategories = serverCategories(res)
+      if (pageCategories.length > 0) {
+        setState((prev) => {
+          if (prev.status !== 'ready') return prev
+          const merged = Array.from(new Set([...prev.categories, ...pageCategories]))
+          return merged.length === prev.categories.length ? prev : { ...prev, categories: merged }
+        })
+      }
       if (useServer) {
         setServerMatches((prev) => {
           if (!prev) return prev
@@ -316,7 +344,7 @@ export default function SellerShopPage() {
         else setState((prev) => (prev.status === 'ready' ? { ...prev, total: prev.fetched } : prev))
       }
     } catch {
-      setLoadMoreError(true)
+      if (stillCurrent()) setLoadMoreError(true)
     } finally {
       setLoadingMore(false)
     }
@@ -371,7 +399,7 @@ export default function SellerShopPage() {
   const hasMore = usingServerSearch
     ? serverMatches!.fetched < serverMatches!.total
     : state.fetched < state.total
-  const categoryOptions = Array.from(new Set<string>([...MARKETPLACE_CATEGORIES, ...listings.map((l) => l.category).filter(Boolean), category]))
+  const categoryOptions = Array.from(new Set<string>([...MARKETPLACE_CATEGORIES, ...state.categories, ...listings.map((l) => l.category).filter(Boolean), category]))
   const filtering = Boolean(query.trim()) || category !== ALL_CATEGORIES
   const shownTotal = isLargeShop ? state.total : listings.length
   const newSet = new Set(newIds)
