@@ -73,12 +73,15 @@ function BrowseContent() {
   const { data, isLoading, isFetching, isError, error, refetch } = useListings(query)
   const listings = data?.listings ?? []
   const filtered = Boolean(debouncedQuery) || category !== 'All' || Boolean(condition)
+  const activeFilterCount =
+    (debouncedQuery ? 1 : 0) + (category !== 'All' ? 1 : 0) + (condition ? 1 : 0)
 
   const clearAll = () => {
     setSearchInput('')
     setDebouncedQuery('')
     setCategory('All')
     setCondition('')
+    setSort('recent')
   }
 
   return (
@@ -157,9 +160,33 @@ function BrowseContent() {
         </div>
       </div>
 
-      {/* Sort — dedicated row below the condition chips */}
-      <div className="px-4 flex items-center justify-end mb-4">
-        <label className="relative inline-flex items-center shrink-0" data-testid="browse-sort">
+      {/* Active filter count + 1-tap reset, beside sort. Wraps on narrow phones. */}
+      <div className="px-4 flex flex-wrap items-center justify-between gap-2 mb-4" data-testid="browse-filter-bar">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          {activeFilterCount > 0 && (
+            <>
+              <span
+                data-testid="browse-active-filter-count"
+                role="status"
+                aria-live="polite"
+                className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-3 rounded-full bg-[#0F6B73] text-white text-[13px] font-bold whitespace-nowrap"
+              >
+                {activeFilterCount} {activeFilterCount === 1 ? 'filter' : 'filters'}
+              </span>
+              <button
+                type="button"
+                onClick={clearAll}
+                data-testid="browse-reset-filters"
+                aria-label="Reset filters"
+                className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-3 rounded-full bg-white border border-[#EADFCF] shadow-sm text-[13px] font-bold text-[#9A4A26] active:scale-[0.97] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F6B73]"
+              >
+                <X className="w-4 h-4" aria-hidden="true" />
+                Reset filters
+              </button>
+            </>
+          )}
+        </div>
+        <label className="relative inline-flex items-center shrink-0 ml-auto" data-testid="browse-sort">
           <ArrowUpDown className="w-3.5 h-3.5 text-[#0F6B73] absolute left-3 pointer-events-none" />
           <select
             value={sort}
