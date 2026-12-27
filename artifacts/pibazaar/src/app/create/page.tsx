@@ -18,6 +18,7 @@ import type {
   ListingStatus,
 } from '@/lib/api/types'
 import { formatPi } from '@/lib/formatPi'
+import { ListingQualityCoach } from '@/components/seller/ListingQualityCoach'
 
 const CATEGORIES = [
   'Electronics',
@@ -421,6 +422,18 @@ export default function CreateListingPage() {
               className="h-5 w-5 accent-[var(--color-gold)]"
             />
           </label>
+
+          <ListingQualityCoach
+            draft={{
+              title: draft.title,
+              description: draft.description,
+              priceInPi: draft.priceInPi,
+              category: draft.category,
+              condition: draft.condition,
+              images: draft.images,
+              city: draft.city,
+            }}
+          />
 
           {/* Publish */}
           <Button
