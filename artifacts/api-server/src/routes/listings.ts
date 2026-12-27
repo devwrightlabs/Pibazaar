@@ -113,7 +113,9 @@ router.get(
         ? [asc(listings.priceInPi)]
         : sort === "price_desc"
           ? [desc(listings.priceInPi)]
-          : [desc(listings.isBoosted), desc(listings.createdAt)];
+          : sort === "title"
+            ? [asc(listings.title), asc(listings.id)]
+            : [desc(listings.isBoosted), desc(listings.createdAt)];
 
     let rows;
     let total = 0;

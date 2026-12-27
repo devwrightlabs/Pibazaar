@@ -10,6 +10,7 @@ import { listingsApi, usersApi } from '@/lib/api/client'
 import type { Listing, PublicUser } from '@/lib/api/types'
 import { PhoneScreen, EmptyStateCard, ErrorStateCard, SkeletonList, VerifiedPioneerPill } from '@/components/mobile/PhonePrimitives'
 import { formatPi } from '@/lib/formatPi'
+import { MARKETPLACE_CATEGORIES } from '@/lib/categories'
 import {
   buildShopSellerHeader,
   isValidSellerId,
@@ -87,8 +88,14 @@ async function loadShop(sellerId: string): Promise<LoadState> {
   }
 }
 
-function serverSort(sort: ShopSort): 'recent' | 'price_asc' | 'price_desc' {
-  return sort === 'price_asc' || sort === 'price_desc' ? sort : 'recent'
+function serverSort(sort: ShopSort): 'recent' | 'price_asc' | 'price_desc' | 'title' {
+  return sort
+}
+
+const ALL_CATEGORIES = 'All'
+
+function inCategory(listings: Listing[], category: string): Listing[] {
+  return category === ALL_CATEGORIES ? listings : listings.filter((l) => l.category === category)
 }
 
 export function ShareShopButton({
@@ -196,7 +203,8 @@ export default function SellerShopPage() {
   const [newIds, setNewIds] = useState<string[]>([])
   const seenRecordedFor = useRef<string | null>(null)
   const [debouncedQuery, setDebouncedQuery] = useState('')
-  const [serverMatches, setServerMatches] = useState<{ query: string; listings: Listing[]; total: number; fetched: number } | null>(null)
+  const [category, setCategory] = useState<string>(ALL_CATEGORIES)
+  const [serverMatches, setServerMatches] = useState<{ key: string; listings: Listing[]; total: number; fetched: number } | null>(null)
   const [serverSearchState, setServerSearchState] = useState<'idle' | 'loading' | 'error'>('idle')
   const [loadingMore, setLoadingMore] = useState(false)
   const [loadMoreError, setLoadMoreError] = useState(false)
@@ -235,9 +243,14 @@ export default function SellerShopPage() {
   const shopFetched = state.status === 'ready' ? state.fetched : 0
   const isLargeShop = shopTotal > shopFetched
 
-  // Shops with more than one page: search on the server so matches beyond the first 100 are found.
+  // Large shops browse on the server whenever the view depends on listings beyond
+  // the first page: a search, a category filter, or A to Z (which must order the
+  // whole shop, not just the loaded page).
+  const serverBrowse = isLargeShop && (Boolean(debouncedQuery) || category !== ALL_CATEGORIES || sort === 'title')
+  const browseKey = [debouncedQuery, category, sort].join('\u0000')
+
   useEffect(() => {
-    if (!isLargeShop || !debouncedQuery) {
+    if (!serverBrowse) {
       setServerMatches(null)
       setServerSearchState('idle')
       return
@@ -245,11 +258,18 @@ export default function SellerShopPage() {
     let cancelled = false
     setServerSearchState('loading')
     listingsApi
-      .list({ sellerId, q: debouncedQuery, limit: SHOP_PAGE_SIZE, offset: 0, sort: serverSort(sort) })
+      .list({
+        sellerId,
+        q: debouncedQuery || undefined,
+        category: category !== ALL_CATEGORIES ? category : undefined,
+        limit: SHOP_PAGE_SIZE,
+        offset: 0,
+        sort: serverSort(sort),
+      })
       .then((res) => {
         if (cancelled) return
-        const rows = selectActiveSellerListings(res.listings, sellerId)
-        setServerMatches({ query: debouncedQuery, listings: rows, total: Math.max(Number(res.total) || 0, rows.length), fetched: res.listings?.length ?? 0 })
+        const rows = inCategory(selectActiveSellerListings(res.listings, sellerId), category)
+        setServerMatches({ key: browseKey, listings: rows, total: Math.max(Number(res.total) || 0, rows.length), fetched: res.listings?.length ?? 0 })
         setServerSearchState('idle')
       })
       .catch(() => {
@@ -258,23 +278,24 @@ export default function SellerShopPage() {
     return () => {
       cancelled = true
     }
-  }, [isLargeShop, debouncedQuery, sellerId, sort])
+  }, [serverBrowse, browseKey, debouncedQuery, category, sort, sellerId])
 
   async function loadMore() {
     if (state.status !== 'ready' || loadingMore) return
     setLoadingMore(true)
     setLoadMoreError(false)
     try {
-      const useServer = isLargeShop && Boolean(debouncedQuery) && serverMatches !== null
+      const useServer = serverBrowse && serverMatches !== null && serverMatches.key === browseKey
       const offset = useServer ? serverMatches!.fetched : state.fetched
       const res = await listingsApi.list({
         sellerId,
-        q: useServer ? debouncedQuery : undefined,
+        q: useServer ? debouncedQuery || undefined : undefined,
+        category: useServer && category !== ALL_CATEGORIES ? category : undefined,
         limit: SHOP_PAGE_SIZE,
         offset,
         sort: serverSort(sort),
       })
-      const rows = selectActiveSellerListings(res.listings, sellerId)
+      const rows = inCategory(selectActiveSellerListings(res.listings, sellerId), useServer ? category : ALL_CATEGORIES)
       const rawCount = res.listings?.length ?? 0
       if (useServer) {
         setServerMatches((prev) => {
@@ -341,13 +362,17 @@ export default function SellerShopPage() {
 
   const { listings, seller } = state
   const pro = sellerHasProStorefront(listings)
-  const usingServerSearch = isLargeShop && Boolean(debouncedQuery) && serverMatches !== null && serverMatches.query === debouncedQuery
+  const usingServerSearch = serverBrowse && serverMatches !== null && serverMatches.key === browseKey
   const visibleListings = usingServerSearch
     ? sortSellerListings(serverMatches!.listings, sort)
-    : filterAndSortSellerListings(listings, query, sort)
+    : inCategory(filterAndSortSellerListings(listings, query, sort), category)
+  // Keep offering the next page even when nothing loaded so far matches, so a
+  // match further down a large shop can still be reached.
   const hasMore = usingServerSearch
     ? serverMatches!.fetched < serverMatches!.total
-    : !debouncedQuery && state.fetched < state.total
+    : state.fetched < state.total
+  const categoryOptions = Array.from(new Set<string>([...MARKETPLACE_CATEGORIES, ...listings.map((l) => l.category).filter(Boolean), category]))
+  const filtering = Boolean(query.trim()) || category !== ALL_CATEGORIES
   const shownTotal = isLargeShop ? state.total : listings.length
   const newSet = new Set(newIds)
 
@@ -401,7 +426,7 @@ export default function SellerShopPage() {
         <div className="flex items-center justify-between px-0.5">
           <h2 id="shop-listings-heading" className="inline-flex items-center gap-1.5 text-[15px] font-bold text-[#182026]">
             <Store className="h-4 w-4 text-[#0F6B73]" aria-hidden="true" />
-            Active listings ({query.trim() ? visibleListings.length + ' of ' + shownTotal : shownTotal})
+            Active listings ({filtering ? visibleListings.length + ' of ' + shownTotal : shownTotal})
           </h2>
           {pro && (
             <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[#0F6B73]">
@@ -435,6 +460,18 @@ export default function SellerShopPage() {
                 </button>
               )}
             </div>
+            <label htmlFor="shop-category" className="sr-only">Filter this shop by category</label>
+            <select
+              id="shop-category"
+              value={category}
+              onChange={(e) => setCategory(e.target.value)}
+              data-testid="shop-category"
+              className="min-h-[44px] w-full min-w-0 rounded-xl border border-[#E2D7C5] bg-white px-3 text-[14px] font-semibold text-[#182026]"
+            >
+              {categoryOptions.map((c) => (
+                <option key={c} value={c}>{c === ALL_CATEGORIES ? 'All categories' : c}</option>
+              ))}
+            </select>
             <label htmlFor="shop-sort" className="sr-only">Sort this shop</label>
             <select
               id="shop-sort"
@@ -467,15 +504,24 @@ export default function SellerShopPage() {
           <div data-testid="shop-no-matches">
             <EmptyStateCard
               icon={<Search className="h-7 w-7" aria-hidden="true" />}
-              title="No listings match your search"
-              description={'Nothing in this shop matches "' + query.trim() + '". Try a shorter word or clear the search.'}
+              title={query.trim() ? 'No listings match your search' : 'No listings in this category'}
+              description={
+                (hasMore
+                  ? 'Nothing loaded so far matches. Load more listings to keep looking'
+                  : query.trim()
+                    ? 'Nothing in this shop matches "' + query.trim() + '". Try a shorter word or clear the search'
+                    : 'Nothing in this shop is listed under ' + category) + (hasMore ? ', or change the search or category.' : '.')
+              }
             />
             <button
               type="button"
-              onClick={() => setQuery('')}
+              onClick={() => {
+                setQuery('')
+                setCategory(ALL_CATEGORIES)
+              }}
               className="mt-3 inline-flex min-h-[44px] w-full items-center justify-center rounded-xl border border-[#E2D7C5] bg-white px-4 text-[14px] font-bold text-[#0F6B73]"
             >
-              Clear search
+              {query.trim() ? 'Clear search' : 'Show all categories'}
             </button>
           </div>
         ) : (
@@ -487,7 +533,7 @@ export default function SellerShopPage() {
         )}
         {isLargeShop && serverSearchState === 'loading' && (
           <p className="text-[12px] font-semibold text-[#5F6A73]" role="status" data-testid="shop-search-loading">
-            Searching all {state.total} listings in this shop…
+            {debouncedQuery ? 'Searching' : 'Loading'} all {state.total} listings in this shop…
           </p>
         )}
         {isLargeShop && serverSearchState === 'error' && (
@@ -495,7 +541,7 @@ export default function SellerShopPage() {
             Couldn't search the whole shop. Showing matches from the listings loaded so far.
           </p>
         )}
-        {hasMore && visibleListings.length > 0 && (
+        {hasMore && (
           <button
             type="button"
             onClick={() => void loadMore()}
@@ -511,7 +557,7 @@ export default function SellerShopPage() {
             Couldn't load more listings. Check your connection and tap Load more listings again.
           </p>
         )}
-        {isLargeShop && !query.trim() && (
+        {isLargeShop && !filtering && (
           <p className="text-center text-[12px] text-[#5F6A73]" data-testid="shop-page-count">
             Showing {listings.length} of {state.total} listings.
           </p>

@@ -694,6 +694,7 @@ function queryShowcase(url, limit, offset) {
   if (Number.isFinite(maxN)) rows = rows.filter((row) => row.priceInPi <= maxN)
   if (sort === 'price_asc') rows.sort((a, b) => a.priceInPi - b.priceInPi)
   else if (sort === 'price_desc') rows.sort((a, b) => b.priceInPi - a.priceInPi)
+  else if (sort === 'title') rows.sort((a, b) => String(a.title || '').localeCompare(String(b.title || ''), undefined, { sensitivity: 'base' }) || String(a.id).localeCompare(String(b.id)))
 
   return json({
     listings: rows.slice(offset, offset + limit),
@@ -1098,6 +1099,7 @@ async function handleListListings(env, url, fetchImpl) {
   if (Number.isFinite(maxN)) params.append('price_in_pi', 'lte.' + maxN)
   if (sort === 'price_asc') params.set('order', 'price_in_pi.asc.nullslast,created_at.desc')
   else if (sort === 'price_desc') params.set('order', 'price_in_pi.desc.nullslast,created_at.desc')
+  else if (sort === 'title') params.set('order', 'title.asc.nullslast,id.asc')
   else params.set('order', 'is_boosted.desc.nullslast,created_at.desc')
   params.set('limit', String(limit))
   params.set('offset', String(offset))
