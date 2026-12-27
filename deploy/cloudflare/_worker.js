@@ -4629,6 +4629,7 @@ const SPA_PARAM_ROUTES = [
   /^\/messages\/[^/]+$/,
   /^\/orders\/[^/]+$/,
   /^\/products\/[^/]+$/,
+  /^\/shop\/[^/]+$/,
   /^\/transactions\/escrow\/[^/]+$/,
 ]
 
