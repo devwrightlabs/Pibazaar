@@ -171,6 +171,7 @@ export default function MapBase({ radius, height, listings: listingsProp }: MapB
         zoom={mapZoom}
         className="w-full h-full rounded-2xl"
         zoomControl={false}
+        keyboard={false}
         ref={mapRef}
         style={{ background: 'var(--color-card-bg)' }}
       >
