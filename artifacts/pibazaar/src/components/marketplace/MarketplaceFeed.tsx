@@ -86,9 +86,20 @@ function FeedContent({ initialListings = [], headingLevel = 'h3' }: MarketplaceF
             onPriceBand={setPriceBand}
             condition={condition}
             onCondition={setCondition}
-            onClear={clearQuickFilters}
+            onClear={() => {
+              setQ('')
+              setCategory('All')
+              setSort('recent')
+              clearQuickFilters()
+            }}
             matchCount={total}
             loading={loading || loadingMore}
+            activeFilterCount={
+              (searchQuery ? 1 : 0) +
+              (activeCategory !== 'All' ? 1 : 0) +
+              (priceBand !== 'any' ? 1 : 0) +
+              (condition !== null ? 1 : 0)
+            }
           />
         )}
 

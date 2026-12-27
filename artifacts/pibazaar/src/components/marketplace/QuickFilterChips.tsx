@@ -11,6 +11,8 @@ interface QuickFilterChipsProps {
   /** Total matches reported by the listings API for the active filters. */
   matchCount: number
   loading: boolean
+  /** How many filters are currently applied (search, category, price, condition). */
+  activeFilterCount: number
 }
 
 const PRICE_BANDS: Array<{ key: Exclude<PriceBand, 'any'>; label: string; aria: string }> = [
@@ -33,7 +35,7 @@ const chipOff = 'bg-white text-[#182026] border-[#E2D7C5]'
 
 /**
  * QuickFilterChips — one-tap Pi price-range and condition filters with a live
- * match-count pill and a one-tap "Clear filters" action. Horizontally scrollable
+ * match-count pill, an active-filter count badge, and a one-tap "Reset filters" action. Horizontally scrollable
  * so it never causes horizontal page overflow on 390px screens.
  */
 export default function QuickFilterChips({
@@ -44,30 +46,44 @@ export default function QuickFilterChips({
   onClear,
   matchCount,
   loading,
+  activeFilterCount,
 }: QuickFilterChipsProps) {
-  const active = priceBand !== 'any' || condition !== null
+  const active = activeFilterCount > 0
   const countLabel = loading ? 'Updating…' : matchCount + (matchCount === 1 ? ' match' : ' matches')
 
   return (
     <div className="px-4 mt-3 space-y-2" data-testid="quick-filters">
-      <div className="flex items-center justify-between gap-2 min-h-[44px]">
-        <span
-          data-testid="match-count"
-          role="status"
-          aria-live="polite"
-          className="inline-flex items-center h-8 px-3 rounded-full bg-[#F5EDE0] border border-[#E2D7C5] text-[12px] font-bold text-[#182026] whitespace-nowrap"
-        >
-          {countLabel}
-        </span>
+      <div className="flex flex-wrap items-center justify-between gap-2 min-h-[44px]">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
+          <span
+            data-testid="match-count"
+            role="status"
+            aria-live="polite"
+            className="inline-flex items-center min-h-[44px] px-3 rounded-full bg-[#F5EDE0] border border-[#E2D7C5] text-[12px] font-bold text-[#182026] whitespace-nowrap"
+          >
+            {countLabel}
+          </span>
+          {active && (
+            <span
+              data-testid="active-filter-count"
+              role="status"
+              aria-live="polite"
+              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] px-3 rounded-full bg-[#0F6B73] text-white text-[13px] font-bold whitespace-nowrap"
+            >
+              {activeFilterCount} {activeFilterCount === 1 ? 'filter' : 'filters'}
+            </span>
+          )}
+        </div>
         {active && (
           <button
             type="button"
             onClick={onClear}
-            aria-label="Clear filters"
-            className="inline-flex items-center gap-1 h-11 min-h-[44px] px-3 rounded-full text-[13px] font-bold text-[#9A4A26] active:scale-[0.97] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F6B73]"
+            data-testid="reset-filters"
+            aria-label="Reset filters"
+            className="inline-flex items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-3 rounded-full bg-white border border-[#EADFCF] shadow-sm text-[13px] font-bold text-[#9A4A26] active:scale-[0.97] focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0F6B73]"
           >
             <X className="w-4 h-4" aria-hidden="true" />
-            Clear filters
+            Reset filters
           </button>
         )}
       </div>
