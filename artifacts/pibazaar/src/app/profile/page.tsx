@@ -21,6 +21,8 @@ import StarRating from '@/components/ui/StarRating'
 import { ApiError } from '@/lib/api/client'
 import type { Listing } from '@/lib/api/types'
 import { formatPi } from '@/lib/formatPi'
+import { shopPath } from '@/lib/sellerShop'
+import { ShareShopButton } from '@/app/shop/[sellerId]/page'
 
 function StatusBadge({ label }: { label: string }) {
   return (
@@ -241,9 +243,23 @@ export default function ProfilePage() {
                 </div>
 
                 <div className="flex flex-wrap justify-center sm:justify-start gap-3 mt-4">
-                  <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                  <Button variant="outline" size="sm" onClick={() => setEditing(true)} className="min-h-[44px]">
                     Edit profile
                   </Button>
+                  <Link
+                    href={shopPath(user.id)}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-md border border-border bg-card px-3 text-sm font-semibold text-foreground"
+                    data-testid="profile-view-shop"
+                  >
+                    View public shop
+                  </Link>
+                  <ShareShopButton
+                    sellerId={user.id}
+                    username={user.username}
+                    listingCount={listings.filter((l) => l.status === 'active').length}
+                    label="Share shop"
+                    className="w-full sm:w-auto"
+                  />
                   {!user.piUid && (
                     <Button size="sm" onClick={() => void handleLinkPi()} loading={linking} disabled={linking} className="gap-1.5">
                       Link Pi account

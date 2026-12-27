@@ -15,6 +15,7 @@ import {
   Zap,
   ChevronLeft,
   ChevronRight,
+  Store,
 } from 'lucide-react'
 import { useListing, useStartConversation } from '@/lib/api/hooks'
 import { ApiError, marketplaceFeaturesApi } from '@/lib/api/client'
@@ -26,6 +27,7 @@ import {
 } from '@/components/mobile/PhonePrimitives'
 import { ShareListingButton } from '@/components/placeholders/ShareListingButton'
 import { formatPi } from '@/lib/formatPi'
+import { shopPath } from '@/lib/sellerShop'
 import EscrowProtectionSheet, { EscrowProtectionPill } from '@/components/marketplace/EscrowProtectionSheet'
 import { applyIndexingState } from '@/components/RouteTitle'
 
@@ -425,6 +427,16 @@ export default function ProductDetailPage() {
           />
           {typeof seller?.totalSales === 'number' && seller.totalSales > 0 && (
             <p className="text-[12px] text-[#5F6A73]">{seller.totalSales} completed sales</p>
+          )}
+          {(seller?.id || listing.sellerId) && (
+            <Link
+              href={shopPath(seller?.id || listing.sellerId)}
+              className="inline-flex min-h-[44px] items-center gap-1.5 text-[13px] font-bold text-[#0F6B73] underline-offset-2 hover:underline"
+              data-testid="view-seller-shop"
+            >
+              <Store className="h-4 w-4" aria-hidden="true" />
+              View seller shop
+            </Link>
           )}
         </div>
         {!isOwner && !sample && (

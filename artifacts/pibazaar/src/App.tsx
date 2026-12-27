@@ -34,6 +34,7 @@ import OrderDetailPage from "@/app/orders/[orderId]/page";
 import PrivacyPage from "@/app/privacy/page";
 import ProductDetailPage from "@/app/products/[id]/page";
 import ProfilePage from "@/app/profile/page";
+import SellerShopPage from '@/app/shop/[sellerId]/page'
 import TermsPage from "@/app/terms/page";
 import SettingsPage from "@/app/settings/page";
 import ShippingPage from "@/app/shipping/page";
@@ -88,6 +89,7 @@ function AppRoutes() {
         <Route path="/products/:id" component={ProductDetailPage} />
         <Route path="/privacy" component={PrivacyPage} />
         <Route path="/profile" component={ProfilePage} />
+        <Route path="/shop/:sellerId" component={SellerShopPage} />
         <Route path="/settings" component={SettingsPage} />
         <Route path="/terms" component={TermsPage} />
         <Route path="/support" component={SupportPage} />
