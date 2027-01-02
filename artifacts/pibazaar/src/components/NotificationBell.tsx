@@ -242,7 +242,7 @@ export default function NotificationBell() {
           >
             <a
               href="/notifications"
-              className="text-xs font-medium transition-opacity hover:opacity-80"
+              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-4 text-xs font-medium transition-opacity hover:opacity-80"
               style={{ color: 'var(--color-gold, #F0C040)' }}
               onClick={() => setOpen(false)}
             >

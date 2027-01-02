@@ -97,7 +97,7 @@ function BrowseContent() {
           {isAuthenticated && (
             <Link
               href="/saved-searches"
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-full bg-white border border-[#EADFCF] shadow-sm text-[12px] font-bold text-[#0F6B73] active:scale-95 transition"
+              className="inline-flex items-center gap-1.5 h-11 min-h-[44px] px-3 rounded-full bg-white border border-[#EADFCF] shadow-sm text-[12px] font-bold text-[#0F6B73] active:scale-95 transition"
             >
               <Bookmark className="w-3.5 h-3.5" />
               Saved
@@ -121,9 +121,11 @@ function BrowseContent() {
               type="button"
               onClick={() => setSearchInput('')}
               aria-label="Clear search"
-              className="shrink-0 w-7 h-7 rounded-full bg-[#F3EBDD] text-[#5F6A73] flex items-center justify-center active:scale-90 transition"
+              className="shrink-0 w-11 h-11 min-w-[44px] min-h-[44px] -my-2 -mr-2 rounded-full flex items-center justify-center active:scale-90 transition"
             >
-              <X className="w-3.5 h-3.5" />
+              <span className="w-7 h-7 rounded-full bg-[#F3EBDD] text-[#5F6A73] flex items-center justify-center">
+                <X className="w-3.5 h-3.5" />
+              </span>
             </button>
           )}
         </div>

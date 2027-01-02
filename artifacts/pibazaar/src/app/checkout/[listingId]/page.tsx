@@ -3,6 +3,7 @@ import { useParams, useLocation } from 'wouter'
 import { ShieldCheck, Lock } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { useListing, useCreateEscrow } from '@/lib/api/hooks'
+import { ApiError } from '@/lib/api/client'
 import { pegpayApi, type PegPayStatusResponse } from '@/lib/api/client'
 import { useAuth } from '@/components/providers/PiAuthProvider'
 import {
@@ -60,13 +61,31 @@ export default function CheckoutPage() {
     )
   }
 
-  if (error) {
+  // A missing listing (404) or malformed id (400) is "unavailable", not a connection problem.
+  const listingMissing =
+    (error instanceof ApiError && (error.status === 404 || error.status === 400)) || (!error && !listing)
+
+  if (error && !listingMissing) {
     return (
       <PhoneScreen title="Checkout" backHref="/marketplace">
         <ErrorStateCard
           title="Couldn't load checkout"
           description="Check your connection. You haven't been charged."
           onRetry={() => void refetch()}
+        />
+      </PhoneScreen>
+    )
+  }
+
+  if (listingMissing) {
+    return (
+      <PhoneScreen title="Checkout" backHref="/marketplace">
+        <EmptyStateCard
+          icon={<ShieldCheck className="w-7 h-7" />}
+          title="Item unavailable"
+          description="This listing is no longer available for purchase."
+          ctaLabel="Browse marketplace"
+          ctaHref="/marketplace"
         />
       </PhoneScreen>
     )

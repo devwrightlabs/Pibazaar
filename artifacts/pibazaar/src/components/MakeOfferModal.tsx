@@ -93,7 +93,7 @@ export default function MakeOfferModal({ listing, isOpen, onClose, onSuccess }: 
         {/* Close button */}
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full text-lg font-bold transition-opacity hover:opacity-70"
+          className="absolute top-4 right-4 w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full text-lg font-bold transition-opacity hover:opacity-70"
           style={{ color: 'var(--color-subtext)', backgroundColor: 'var(--color-secondary-bg)' }}
           aria-label="Close"
         >

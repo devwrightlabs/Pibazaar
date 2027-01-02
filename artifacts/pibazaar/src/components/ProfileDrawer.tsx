@@ -159,7 +159,7 @@ export default function ProfileDrawer({ open, onClose }: ProfileDrawerProps) {
         {/* Close button */}
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 w-8 h-8 flex items-center justify-center rounded-full transition-colors"
+          className="absolute top-4 right-4 w-11 h-11 min-w-[44px] min-h-[44px] flex items-center justify-center rounded-full transition-colors"
           style={{ backgroundColor: 'var(--color-control-bg)' }}
           aria-label="Close profile drawer"
         >

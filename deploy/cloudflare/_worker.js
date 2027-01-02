@@ -653,6 +653,24 @@ function showcaseSeller() {
   }
 }
 
+function showcasePublicUser() {
+  const seller = showcaseSeller()
+  return {
+    id: seller.id,
+    username: seller.username,
+    avatarUrl: seller.avatarUrl,
+    bio: seller.bio,
+    trustScore: seller.trustScore,
+    reviewCount: 0,
+    totalSales: seller.totalSales,
+    isVerified: false,
+    isKycVerified: false,
+    verifiedPioneer: false,
+    createdAt: seller.createdAt,
+    showcase: true,
+  }
+}
+
 function supabaseReadConfigured(env) {
   return Boolean(env && env.SUPABASE_URL && sbKey(env, false))
 }
@@ -2110,13 +2128,65 @@ async function handlePersonalizedDiscovery(env, caller, fetchImpl) {
 
 // ─── Feature 6: Shareable Listing Card (Pi Fireside & Social) ────────────────
 
+function showcaseShareCardResponse(url, id) {
+  const item = SHOWCASE_ITEMS.find((row) => row.id === String(id).toLowerCase())
+  if (!item) return null
+  return json({ shareCard: buildShareCard(url, toShowcaseListing(item), showcaseSeller().username, false), showcase: true })
+}
+
+function buildShareCard(url, listing, sellerUsername, isVerifiedSeller) {
+  const priceFormatted = formatPiDisplay(listing.priceInPi) + ' Pi'
+  const canonicalUrl = url.origin + '/products/' + encodeURIComponent(listing.id)
+  const badgeTag = isVerifiedSeller ? ' [Verified Pioneer]' : ''
+  const firesideText = [
+    listing.title + ' — ' + priceFormatted,
+    'Category: ' + listing.category + ' | Seller: @' + sellerUsername + badgeTag,
+    canonicalUrl,
+    '#BazaarNet #PiNetwork #PiFireside',
+  ].join('\n')
+  const ogDescription = (listing.description || listing.title).slice(0, 160)
+  return {
+    listingId: listing.id,
+    title: listing.title,
+    priceInPi: listing.priceInPi,
+    priceFormatted,
+    sellerUsername,
+    isVerifiedSeller,
+    category: listing.category,
+    canonicalUrl,
+    firesideText,
+    ogMeta: {
+      title: listing.title + ' (' + priceFormatted + ') — BazaarNet',
+      description: ogDescription,
+      image: listing.images[0] || null,
+      url: canonicalUrl,
+      type: 'product',
+    },
+  }
+}
+
 async function handleListingShareCard(env, url, id, fetchImpl) {
   if (!UUID_RE.test(id)) return json({ error: 'Listing not found' }, 404)
+  if (isShowcaseListingId(id) && !supabaseReadConfigured(env)) {
+    const sample = showcaseShareCardResponse(url, id)
+    if (sample) return sample
+  }
   const r = await sbFetch(env, 'listings?select=*&id=eq.' + encodeURIComponent(id) + '&deleted_at=is.null&limit=1', {}, fetchImpl)
-  if (!r.ok || !Array.isArray(r.data)) return json({ error: 'Database unavailable' }, 503)
+  if (!r.ok || !Array.isArray(r.data)) {
+    const sample = isShowcaseListingId(id) ? showcaseShareCardResponse(url, id) : null
+    return sample || json({ error: 'Database unavailable' }, 503)
+  }
   const row = r.data[0]
+  if (!row && isShowcaseListingId(id)) {
+    const sample = showcaseShareCardResponse(url, id)
+    if (sample) return sample
+  }
   if (!row || row.status === 'removed' || row.status === 'deleted' || row.status === 'draft') {
     return json({ error: 'Listing not found' }, 404)
+  }
+  if (isShowcaseRow(row)) {
+    const sample = showcaseShareCardResponse(url, id)
+    if (sample) return sample
   }
 
   let sellerUsername = 'Pioneer'
@@ -2135,37 +2205,7 @@ async function handleListingShareCard(env, url, id, fetchImpl) {
   }
 
   const listing = serializeListing(row)
-  const priceFormatted = formatPiDisplay(listing.priceInPi) + ' Pi'
-  const canonicalUrl = url.origin + '/products/' + encodeURIComponent(listing.id)
-  const badgeTag = isVerifiedSeller ? ' [Verified Pioneer]' : ''
-  const firesideText = [
-    listing.title + ' — ' + priceFormatted,
-    'Category: ' + listing.category + ' | Seller: @' + sellerUsername + badgeTag,
-    canonicalUrl,
-    '#BazaarNet #PiNetwork #PiFireside',
-  ].join('\n')
-
-  const ogDescription = (listing.description || listing.title).slice(0, 160)
-  return json({
-    shareCard: {
-      listingId: listing.id,
-      title: listing.title,
-      priceInPi: listing.priceInPi,
-      priceFormatted,
-      sellerUsername,
-      isVerifiedSeller,
-      category: listing.category,
-      canonicalUrl,
-      firesideText,
-      ogMeta: {
-        title: listing.title + ' (' + priceFormatted + ') — BazaarNet',
-        description: ogDescription,
-        image: listing.images[0] || null,
-        url: canonicalUrl,
-        type: 'product',
-      },
-    },
-  })
+  return json({ shareCard: buildShareCard(url, listing, sellerUsername, isVerifiedSeller) })
 }
 
 // ─── Feature 7: Seller Analytics Dashboard ───────────────────────────────────
@@ -4136,8 +4176,11 @@ export async function handleApi(request, env, url, fetchImpl = fetch) {
       })
     }
     const r = await sbFetch(env, 'users?select=*&id=eq.' + encodeURIComponent(id) + '&limit=1', {}, fetchImpl)
-    if (!r.ok || !r.data?.[0]) return json({ error: 'User not found' }, 404)
-    return json({ user: serializePublicUser(r.data[0]) })
+    if (r.ok && r.data?.[0]) return json({ user: serializePublicUser(r.data[0]) })
+    // Read-only Community Showcase seller lives in memory, not in the users table.
+    if (id.toLowerCase() === SHOWCASE_SELLER_ID) return json({ user: showcasePublicUser(), showcase: true })
+    if (!r.ok) return json({ error: 'Database unavailable' }, 503)
+    return json({ error: 'User not found' }, 404)
   }
 
   // Public shipping carriers

@@ -81,7 +81,7 @@ export default function LeftSidebar({ open, onClose }: LeftSidebarProps) {
               </p>
               <button
                 onClick={onClose}
-                className="h-8 w-8 rounded-full"
+                className="h-11 w-11 min-h-[44px] min-w-[44px] rounded-full"
                 style={{ backgroundColor: 'var(--color-control-bg)', color: 'var(--color-text)' }}
                 aria-label="Close sidebar"
               >

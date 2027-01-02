@@ -221,7 +221,7 @@ export default function MapBase({ radius, height, listings: listingsProp }: MapB
       <button
         onClick={handleLocateMe}
         disabled={locating}
-        className="absolute bottom-4 right-4 z-[1000] w-10 h-10 rounded-full flex items-center justify-center shadow-lg transition-all active:scale-90 disabled:opacity-50"
+        className="absolute bottom-4 right-4 z-[1000] w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center shadow-lg transition-all active:scale-90 disabled:opacity-50"
         style={{
           backgroundColor: 'var(--color-card-bg)',
           border: '1px solid var(--color-border)',

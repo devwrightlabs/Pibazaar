@@ -290,7 +290,7 @@ export default function ProductDetailPage() {
               type="button"
               onClick={() => step(-1)}
               aria-label="Previous photo"
-              className="absolute left-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/85 text-[#182026] flex items-center justify-center shadow-sm backdrop-blur active:scale-90 transition"
+              className="absolute left-2 top-1/2 -translate-y-1/2 w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/85 text-[#182026] flex items-center justify-center shadow-sm backdrop-blur active:scale-90 transition"
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
@@ -298,7 +298,7 @@ export default function ProductDetailPage() {
               type="button"
               onClick={() => step(1)}
               aria-label="Next photo"
-              className="absolute right-2 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-white/85 text-[#182026] flex items-center justify-center shadow-sm backdrop-blur active:scale-90 transition"
+              className="absolute right-2 top-1/2 -translate-y-1/2 w-11 h-11 min-w-[44px] min-h-[44px] rounded-full bg-white/85 text-[#182026] flex items-center justify-center shadow-sm backdrop-blur active:scale-90 transition"
             >
               <ChevronRight className="w-5 h-5" />
             </button>
@@ -445,7 +445,7 @@ export default function ProductDetailPage() {
             type="button"
             onClick={handleMessageSeller}
             disabled={startConversation.isPending}
-            className="shrink-0 h-10 px-3.5 rounded-xl bg-[#F5EDE0] text-[#0F6B73] text-[13px] font-bold disabled:opacity-60"
+            className="shrink-0 h-11 min-h-[44px] px-3.5 rounded-xl bg-[#F5EDE0] text-[#0F6B73] text-[13px] font-bold disabled:opacity-60"
           >
             Message
           </motion.button>
