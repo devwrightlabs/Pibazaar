@@ -31,6 +31,8 @@ interface MappedListingListProps {
   onHighlight: (listingId: string, active: boolean) => void
   headingLevel?: 2 | 3
   compact?: boolean
+  /** Overrides the "Listings on the map (N)" heading, e.g. when centered on a location. */
+  headingText?: string
 }
 
 export default function MappedListingList({
@@ -39,6 +41,7 @@ export default function MappedListingList({
   headingLevel = 2,
   compact = false,
   collapsible = true,
+  headingText,
 }: MappedListingListProps) {
   const headingId = useId()
   const listId = useId()
@@ -83,7 +86,7 @@ export default function MappedListingList({
         className="text-lg font-semibold mb-3"
         style={{ fontFamily: 'Sora, sans-serif', color: 'var(--color-text)' }}
       >
-        Listings on the map ({listings.length})
+        {headingText ?? 'Listings on the map (' + listings.length + ')'}
       </Heading>
       {canCollapse && (
         <button

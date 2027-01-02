@@ -68,13 +68,14 @@ export default function FavoriteButton({
       onClick={(e) => {
         e.preventDefault()
         e.stopPropagation()
-        if (!isPending) toggle(listingId)
+        if (isPending) return
+        toggle(listingId)
       }}
       aria-label={isFavorited ? 'Remove from saved' : 'Save listing'}
       aria-pressed={isFavorited}
-      disabled={isPending}
+      aria-disabled={isPending || undefined}
       className={cn(
-        'rounded-full transition-all active:scale-90 disabled:opacity-50',
+        'rounded-full transition-all active:scale-90 aria-disabled:opacity-50',
         sizeClasses,
         isFavorited
           ? 'text-red-500'

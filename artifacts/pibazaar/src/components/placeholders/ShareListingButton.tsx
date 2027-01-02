@@ -21,7 +21,7 @@ interface SharePayload {
 }
 
 const SAMPLE_SHARE_LABEL = 'Sample listing — not for sale'
-const shareCards = createShareCardCache((listingId) => marketplaceFeaturesApi.getListingShareCard(listingId))
+const shareCards = createShareCardCache((listingId, signal) => marketplaceFeaturesApi.getListingShareCard(listingId, signal))
 
 export function invalidateShareCard(listingId: string) {
   shareCards.invalidate(listingId)
@@ -103,6 +103,7 @@ export function ShareListingButton({ listingId, isSample = false, priceInPi, sta
     const checked = () => {
       if (active && shareCards.needsRefresh(listingId, snapshot)) onStaleRef.current?.()
     }
+    const unsubscribe = shareCards.subscribe(listingId)
     void shareCards.prefetch(listingId, snapshot).then(checked)
 
     const revalidate = () => {
@@ -120,6 +121,7 @@ export function ShareListingButton({ listingId, isSample = false, priceInPi, sta
     window.addEventListener('focus', refreshIfExpired)
     return () => {
       active = false
+      unsubscribe()
       document.removeEventListener('visibilitychange', revalidate)
       window.removeEventListener('focus', refreshIfExpired)
     };

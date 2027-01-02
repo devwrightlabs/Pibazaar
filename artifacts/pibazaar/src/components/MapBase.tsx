@@ -14,6 +14,7 @@ import 'leaflet/dist/leaflet.css'
 import '@/styles/map-controls.css'
 import { moveLeafletControlsOutside } from '@/lib/leafletControls'
 import MapMarkerPanel from './MapMarkerPanel'
+import { useMapPanelTabBridge } from '@/lib/mapPanelFocus'
 import MappedListingList, { highlightMapMarker } from './MappedListingList'
 import type { Map as LeafletMap } from 'leaflet'
 import type { Listing } from '@/lib/api/types'
@@ -37,12 +38,12 @@ const GOLD_ICON = L.divIcon({
 
 const TILES = {
   street: {
-    url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-    attribution: '© OpenStreetMap contributors',
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   },
   night: {
-    url: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-    attribution: '© OpenStreetMap contributors',
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
   },
   satellite: {
     url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
@@ -118,6 +119,7 @@ export default function MapBase({ radius, height, listings: listingsProp, showLi
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const closePanel = useCallback(() => setSelectedId(null), [])
   const selected = visibleListings.find((listing) => listing.id === selectedId)
+  useMapPanelTabBridge(mapShellRef, Boolean(selected))
   const effectiveRadius = radius ?? storeRadius
 
   /* ── Read gold color from CSS variable for Leaflet SVG compatibility ── */
@@ -210,7 +212,7 @@ export default function MapBase({ radius, height, listings: listingsProp, showLi
           </LayersControl.BaseLayer>
 
           <LayersControl.BaseLayer name="Night View" checked={isDark}>
-            <TileLayer url={TILES.night.url} attribution={TILES.night.attribution} />
+            <TileLayer url={TILES.night.url} attribution={TILES.night.attribution} className="bn-night-tiles" />
           </LayersControl.BaseLayer>
 
           <LayersControl.BaseLayer name="Satellite">

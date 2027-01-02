@@ -45,3 +45,16 @@ jobs:
           NODE_ENV: production
           PORT: '5173'
           BASE_PATH: /
+
+      - name: Install Chrome for browser tests
+        run: |
+          if ! command -v google-chrome >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y google-chrome-stable
+          fi
+          google-chrome --version
+
+      # Browser tests serve the build above from a local static server and stub
+      # every API call, so they need no live deployment or database.
+      - name: Browser tests (map, product refresh, sharing)
+        run: node --test deploy/cloudflare/_mapKeyboard.browser.test.mjs deploy/cloudflare/_mapListingList.browser.test.mjs deploy/cloudflare/_followups3.browser.test.mjs deploy/cloudflare/_homepageMapQa.browser.test.mjs

@@ -160,7 +160,7 @@ export default function ProductCard({ item, layout = 'grid', index = 0, headingL
   if (layout === 'swipe') {
     return (
       <motion.div {...entry} className="pb-card relative overflow-hidden flex flex-col">
-        <button onClick={handleOpen} className="relative w-full overflow-hidden aspect-[4/5] text-left">
+        <button onClick={handleOpen} className="relative w-full overflow-hidden aspect-[4/5] text-left" aria-label={`View ${item.title}`}>
           {hasImage ? (
             <img src={imageUrl} alt={item.title} className="w-full h-full object-cover" loading="lazy" onError={() => setImgError(true)} />
           ) : (
@@ -223,14 +223,14 @@ export default function ProductCard({ item, layout = 'grid', index = 0, headingL
         tabIndex={-1}
         className="pb-card relative overflow-hidden flex flex-row"
       >
-        <button onClick={handleOpen} className="relative w-[120px] shrink-0 overflow-hidden self-stretch">
+        <button onClick={handleOpen} className="relative w-[120px] shrink-0 overflow-hidden self-stretch" aria-label={`View ${item.title}`}>
           <div className="w-[120px] h-full min-h-[128px]">
             {hasImage ? (
               <img src={imageUrl} alt={item.title} className="w-full h-full object-cover" loading="lazy" onError={() => setImgError(true)} />
             ) : (
               <MediaFallback title={item.title} />
             )}
-            <div className="absolute top-2 left-2 flex flex-col gap-1 z-10">
+            <div className="absolute bottom-2 left-2 flex flex-col gap-1 z-10">
               {sample && <SamplePill />}
               {item.isBoosted && <BoostPill />}
             </div>

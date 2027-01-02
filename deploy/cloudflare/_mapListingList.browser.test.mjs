@@ -5,9 +5,12 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import fs from 'node:fs'
+import { startBrowserTestServer } from './_browserTestServer.mjs'
 
 const require = createRequire(import.meta.url)
-const BASE = process.env.MAP_TEST_BASE_URL
+// MAP_TEST_BASE_URL is optional: without it the test serves the local build itself.
+let BASE = process.env.MAP_TEST_BASE_URL
+let localServer = null
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || 'playwright-core')
 
 const INTERACTIVE =
@@ -184,7 +187,11 @@ async function checkList(page, label, scopeSelector = null) {
   return { label, rows: rows.length, minHeight: Math.min(...rows.map((r) => r.height)), minWidth: Math.min(...rows.map((r) => r.width)), tabsToFirst: first }
 }
 
-test('mapped listings are visible and reachable with keyboard Tab', { skip: !BASE && 'set MAP_TEST_BASE_URL' }, async () => {
+test('mapped listings are visible and reachable with keyboard Tab', async () => {
+  if (!BASE) {
+    localServer = await startBrowserTestServer()
+    BASE = localServer.base
+  }
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] })
   const report = []
   const out = process.env.MAP_TEST_OUT
@@ -227,6 +234,7 @@ test('mapped listings are visible and reachable with keyboard Tab', { skip: !BAS
     }
   } finally {
     await browser.close()
+    if (localServer) await localServer.close()
     if (out && fs.existsSync(out)) fs.writeFileSync(out + '/map-playwright-results.json', JSON.stringify(report, null, 2))
     console.log(JSON.stringify(report, null, 2))
   }

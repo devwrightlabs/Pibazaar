@@ -367,8 +367,8 @@ export const marketplaceFeaturesApi = {
     }),
 
   // Feature 6: Shareable listing card
-  getListingShareCard: (listingId: string) =>
-    request<{ shareCard: ListingShareCard }>(`/listings/${listingId}/share-card`, { cache: 'no-store' }),
+  getListingShareCard: (listingId: string, signal?: AbortSignal) =>
+    request<{ shareCard: ListingShareCard }>(`/listings/${listingId}/share-card`, { cache: 'no-store', signal }),
 
   // Feature 7: Seller analytics
   getSellerAnalytics: () =>
