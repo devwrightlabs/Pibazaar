@@ -198,7 +198,7 @@ export default function ProductDetailPage() {
       title={listing.category || 'Listing'}
       titleAs="p"
       backHref="/marketplace"
-      rightSlot={<ShareListingButton listingId={listing.id} />}
+      rightSlot={<ShareListingButton listingId={listing.id} isSample={sample} />}
       bottomBar={
         !sample && !isOwner ? (
           <div className="flex items-center gap-3">

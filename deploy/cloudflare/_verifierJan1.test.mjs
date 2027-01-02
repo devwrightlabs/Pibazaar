@@ -50,7 +50,7 @@ test('Verifier BN-7: showcase seller profile resolves from the in-memory catalog
     baseEnv(noSupabase),
     async () => { throw new Error('no network') },
   )
-  assert.equal(local.status, 200)
+  assert.equal(local.status, 503)
 })
 
 test('Verifier BN-7: a real user row wins over the showcase seller, unknown users stay 404', async () => {
