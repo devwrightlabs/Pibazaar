@@ -1,4 +1,4 @@
-import { useId } from 'react'
+import { useId, useState } from 'react'
 import { Link } from 'wouter'
 import type { Map as LeafletMap, Marker as LeafletMarker } from 'leaflet'
 import type { Listing } from '@/lib/api/types'
@@ -23,7 +23,10 @@ export function highlightMapMarker(
   }
 }
 
+const INITIAL_VISIBLE = 5
+
 interface MappedListingListProps {
+  collapsible?: boolean
   listings: Listing[]
   onHighlight: (listingId: string, active: boolean) => void
   headingLevel?: 2 | 3
@@ -35,8 +38,13 @@ export default function MappedListingList({
   onHighlight,
   headingLevel = 2,
   compact = false,
+  collapsible = true,
 }: MappedListingListProps) {
   const headingId = useId()
+  const listId = useId()
+  const [expanded, setExpanded] = useState(false)
+  const canCollapse = collapsible && listings.length > INITIAL_VISIBLE
+  const shown = canCollapse && !expanded ? listings.slice(0, INITIAL_VISIBLE) : listings
   const Heading = headingLevel === 3 ? 'h3' : 'h2'
 
   return (
@@ -61,13 +69,26 @@ export default function MappedListingList({
       >
         Listings on the map ({listings.length})
       </Heading>
+      {canCollapse && (
+        <button
+          type="button"
+          data-testid="mapped-listings-toggle"
+          aria-expanded={expanded}
+          aria-controls={listId}
+          onClick={() => setExpanded((value) => !value)}
+          className="mb-3 flex w-full min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border px-3 py-2 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[#0F6B73] focus-visible:ring-offset-2"
+          style={{ borderColor: 'var(--color-border)', color: 'var(--color-text)', backgroundColor: 'var(--color-card-bg)' }}
+        >
+          {expanded ? 'Show fewer' : 'Show all ' + listings.length + ' listings'}
+        </button>
+      )}
       {listings.length === 0 ? (
         <p className="text-sm" style={{ color: 'var(--color-subtext)' }}>
           No listings with a map location to show.
         </p>
       ) : (
-        <ul className="grid grid-cols-1 md:grid-cols-2 gap-2 list-none p-0 m-0">
-          {listings.map((listing) => {
+        <ul id={listId} className="grid grid-cols-1 md:grid-cols-2 gap-2 list-none p-0 m-0">
+          {shown.map((listing) => {
             const place = [listing.city, listing.country].filter(Boolean).join(', ')
             const sample = listing.showcase || listing.isSample || listing.is_sample
             return (

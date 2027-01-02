@@ -144,6 +144,7 @@ function MapViewInner({ center, zoom, listings, radius, onError }: MapViewInnerP
         />
       </div>
       <MappedListingList
+        collapsible
         listings={listings.filter((listing) => listing.locationLat != null && listing.locationLng != null)}
         onHighlight={(id, active) =>
           highlightMapMarker(mapInstanceRef.current, markersByIdRef.current.get(id), active)

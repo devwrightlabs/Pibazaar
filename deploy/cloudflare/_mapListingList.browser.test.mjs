@@ -94,6 +94,19 @@ async function checkList(page, label, scopeSelector = null) {
   assert.equal(await heading.isVisible(), true, label + ': visible heading')
   assert.equal(await heading.evaluate((e) => e.tagName), scopeSelector ? 'H3' : 'H2')
 
+  const toggle = list.getByTestId('mapped-listings-toggle')
+  assert.equal(await list.locator('a').count(), 5, label + ': initially shows five rows')
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+  await page.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+  })
+  await list.locator('a').first().focus()
+  await page.keyboard.press('Shift+Tab')
+  assert.equal(await toggle.evaluate((e) => e === document.activeElement), true, label + ': Shift+Tab reaches toggle')
+  await page.keyboard.press('Enter')
+  assert.equal(await toggle.getAttribute('aria-expanded'), 'true')
+  assert.equal((await toggle.innerText()).trim(), 'Show fewer')
+
   const rows = await list.locator('a').evaluateAll((els) => els.map((a) => {
     const r = a.getBoundingClientRect()
     return {

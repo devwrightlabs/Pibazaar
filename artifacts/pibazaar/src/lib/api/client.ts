@@ -80,6 +80,7 @@ interface RequestOptions {
   query?: Record<string, string | number | boolean | undefined | null>
   auth?: boolean
   signal?: AbortSignal
+  cache?: RequestCache
 }
 
 function buildUrl(path: string, query?: RequestOptions['query']): string {
@@ -98,7 +99,7 @@ function buildUrl(path: string, query?: RequestOptions['query']): string {
 }
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  const { method = 'GET', body, query, auth = false, signal } = options
+  const { method = 'GET', body, query, auth = false, signal, cache } = options
   const headers: Record<string, string> = {}
 
   if (body !== undefined) headers['Content-Type'] = 'application/json'
@@ -110,6 +111,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     method,
     headers,
     credentials: 'include',
+    ...(cache ? { cache } : {}),
     body: body !== undefined ? JSON.stringify(body) : undefined,
     signal,
   })
@@ -366,7 +368,7 @@ export const marketplaceFeaturesApi = {
 
   // Feature 6: Shareable listing card
   getListingShareCard: (listingId: string) =>
-    request<{ shareCard: ListingShareCard }>(`/listings/${listingId}/share-card`),
+    request<{ shareCard: ListingShareCard }>(`/listings/${listingId}/share-card`, { cache: 'no-store' }),
 
   // Feature 7: Seller analytics
   getSellerAnalytics: () =>
