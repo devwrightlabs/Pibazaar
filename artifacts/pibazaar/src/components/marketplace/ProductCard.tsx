@@ -159,7 +159,7 @@ export default function ProductCard({ item, layout = 'grid', index = 0, headingL
   // ----- SWIPE layout -----
   if (layout === 'swipe') {
     return (
-      <motion.div {...entry} className="pb-card overflow-hidden flex flex-col">
+      <motion.div {...entry} className="pb-card relative overflow-hidden flex flex-col">
         <button onClick={handleOpen} className="relative w-full overflow-hidden aspect-[4/5] text-left">
           {hasImage ? (
             <img src={imageUrl} alt={item.title} className="w-full h-full object-cover" loading="lazy" onError={() => setImgError(true)} />
@@ -171,13 +171,17 @@ export default function ProductCard({ item, layout = 'grid', index = 0, headingL
             {item.isBoosted && <BoostPill />}
             {item.isProSeller && <ProPill />}
           </div>
-          <div className="absolute top-3 right-3 z-20">
-            <FavoriteButton listingId={item.id} size="md" />
-          </div>
           <div className="absolute bottom-3 left-3 flex gap-2 flex-wrap z-10">
             {conditionLabel && <ConditionPill label={conditionLabel} />}
           </div>
         </button>
+        <div className="absolute top-3 right-3 z-20">
+          <FavoriteButton
+            listingId={item.id}
+            size="md"
+            className="flex w-11 h-11 min-w-[44px] min-h-[44px] items-center justify-center"
+          />
+        </div>
 
         <div className="p-4 flex flex-col gap-2 flex-1">
           <PriceBlock pi={item.priceInPi} size="lg" />
@@ -217,7 +221,7 @@ export default function ProductCard({ item, layout = 'grid', index = 0, headingL
         whileTap={{ scale: 0.985 }}
         // Framer Motion adds tabindex=0 to whileTap elements; the inner buttons are the tab stops.
         tabIndex={-1}
-        className="pb-card overflow-hidden flex flex-row"
+        className="pb-card relative overflow-hidden flex flex-row"
       >
         <button onClick={handleOpen} className="relative w-[120px] shrink-0 overflow-hidden self-stretch">
           <div className="w-[120px] h-full min-h-[128px]">
@@ -230,11 +234,15 @@ export default function ProductCard({ item, layout = 'grid', index = 0, headingL
               {sample && <SamplePill />}
               {item.isBoosted && <BoostPill />}
             </div>
-            <div className="absolute top-2 right-2 z-20">
-              <FavoriteButton listingId={item.id} size="sm" />
-            </div>
           </div>
         </button>
+        <div className="pointer-events-none absolute top-2 left-0 z-20 flex w-[120px] justify-end pr-2">
+          <FavoriteButton
+            listingId={item.id}
+            size="sm"
+            className="pointer-events-auto flex w-11 h-11 min-w-[44px] min-h-[44px] items-center justify-center"
+          />
+        </div>
 
         <div className="flex flex-col justify-between gap-1.5 p-3 flex-1 min-w-0">
           <PriceBlock pi={item.priceInPi} />
@@ -282,7 +290,7 @@ export default function ProductCard({ item, layout = 'grid', index = 0, headingL
       // Framer Motion adds tabindex=0 to whileTap elements; the inner buttons are the tab stops.
       tabIndex={-1}
       whileHover={{ y: -2 }}
-      className="pb-card overflow-hidden flex flex-col group"
+      className="pb-card relative overflow-hidden flex flex-col group"
     >
       <button onClick={handleOpen} className="relative w-full aspect-[4/3] overflow-hidden text-left bg-[#F5EDE0]" aria-label={`View ${item.title}`}>
         {hasImage ? (
@@ -303,14 +311,18 @@ export default function ProductCard({ item, layout = 'grid', index = 0, headingL
           {item.isBoosted && <BoostPill />}
         </div>
 
-        <div className="absolute top-2 right-2 z-20">
-          <FavoriteButton listingId={item.id} size="sm" />
-        </div>
 
         <div className="absolute bottom-2 left-2 right-2 flex items-center gap-1 z-10">
           {conditionLabel && <ConditionPill label={conditionLabel} />}
         </div>
       </button>
+      <div className="absolute top-2 right-2 z-20">
+        <FavoriteButton
+          listingId={item.id}
+          size="sm"
+          className="flex w-11 h-11 min-w-[44px] min-h-[44px] items-center justify-center"
+        />
+      </div>
 
       <button onClick={handleOpen} className="px-3 pt-2.5 pb-3 flex flex-col gap-1 flex-1 text-left min-w-0">
         <PriceBlock pi={item.priceInPi} />

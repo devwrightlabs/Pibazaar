@@ -207,7 +207,8 @@ export default function HomePage() {
                       onClick={() => setDiscoveryView(key)}
                       className="relative inline-flex items-center gap-1.5 rounded-xl px-4 text-[14px] font-bold transition-colors active:scale-95"
                       style={{
-                        minHeight: 40,
+                        minHeight: 44,
+                        minWidth: 44,
                         color: active ? '#0F6B73' : '#5F6A73',
                         backgroundColor: active ? '#FFFFFF' : 'transparent',
                         boxShadow: active ? '0 1px 3px rgba(74,52,25,0.12)' : 'none',
@@ -276,7 +277,7 @@ export default function HomePage() {
               </label>
               <button
                 onClick={() => setLocationModalOpen(true)}
-                className="text-xs font-semibold"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center text-xs font-semibold"
                 style={{ color: 'var(--color-gold)' }}
               >
                 Full Screen
@@ -396,7 +397,7 @@ function MapWidget({ isAuthenticated, onLogin, onExpand, height, radius }: MapWi
         </span>
         <button
           onClick={onExpand}
-          className="flex items-center gap-1 text-xs font-semibold transition-colors"
+          className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1 text-xs font-semibold transition-colors"
           style={{ color: 'var(--color-gold)' }}
         >
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
