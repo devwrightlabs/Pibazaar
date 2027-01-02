@@ -405,9 +405,9 @@ function MapWidget({ isAuthenticated, onLogin, onExpand, height, radius }: MapWi
           Expand
         </button>
       </div>
-      <div className="rounded-2xl overflow-hidden" style={{ height }}>
+      <div className="rounded-2xl">
         <ErrorBoundary>
-          <MapWrapper height={height} radius={radius} />
+          <MapWrapper height={height} radius={radius} showListingList />
         </ErrorBoundary>
       </div>
     </div>

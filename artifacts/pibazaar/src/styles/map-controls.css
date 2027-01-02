@@ -18,3 +18,12 @@
   min-height: 44px;
   padding: 0 6px;
 }
+
+/* The keyboard-accessible list highlights the corresponding map marker. */
+.leaflet-marker-icon.bn-map-marker-focused > div {
+  width: 32px !important;
+  height: 32px !important;
+  background: #0F6B73 !important;
+  border: 3px solid #FFFFFF !important;
+  box-shadow: 0 0 0 3px #182026, 0 2px 10px rgba(0, 0, 0, 0.5) !important;
+}

@@ -11,6 +11,7 @@ import { formatPi } from '@/lib/formatPi'
 import 'leaflet/dist/leaflet.css'
 import '@/styles/map-controls.css'
 import { moveLeafletControlsOutside } from '@/lib/leafletControls'
+import MappedListingList, { highlightMapMarker } from './MappedListingList'
 import { SuccessToast } from '@/components/mobile/PhonePrimitives'
 
 const DEFAULT_CENTER: [number, number] = [25.0343, -77.3963]
@@ -29,6 +30,7 @@ function MapViewInner({ center, zoom, listings, radius, onError }: MapViewInnerP
   const mapShellRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<import('leaflet').Map | null>(null)
   const markersLayerRef = useRef<import('leaflet').LayerGroup | null>(null)
+  const markersByIdRef = useRef(new Map<string, import('leaflet').Marker>())
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -61,6 +63,7 @@ function MapViewInner({ center, zoom, listings, radius, onError }: MapViewInnerP
 
         const markersLayer = L.layerGroup().addTo(map)
         markersLayerRef.current = markersLayer
+        markersByIdRef.current = new Map()
         mapInstanceRef.current = map
 
         L.circle(center, {
@@ -106,6 +109,8 @@ function MapViewInner({ center, zoom, listings, radius, onError }: MapViewInnerP
           popupContent.appendChild(location)
           marker.bindPopup(popupContent, { maxWidth: 220 })
           markersLayer.addLayer(marker)
+          marker.getElement()?.setAttribute('data-map-marker', listing.id)
+          markersByIdRef.current.set(listing.id, marker)
         })
       } catch (err) {
         console.error('Map init error:', err)
@@ -125,18 +130,26 @@ function MapViewInner({ center, zoom, listings, radius, onError }: MapViewInnerP
   }, [center, zoom, listings, radius])
 
   return (
-    <div
-      ref={mapShellRef}
-      className="bn-map-shell"
-      style={{ position: 'relative', width: '100%', height: '100%', minHeight: '400px', borderRadius: '12px' }}
-    >
+    <>
       <div
-        ref={mapRef}
-        role="application"
-        aria-label="Map of nearby listings. Use the arrow keys to pan."
-        style={{ width: '100%', height: '100%', minHeight: '400px', borderRadius: '12px' }}
+        ref={mapShellRef}
+        className="bn-map-shell"
+        style={{ position: 'relative', width: '100%', height: '60vh', minHeight: '400px', borderRadius: '12px' }}
+      >
+        <div
+          ref={mapRef}
+          role="application"
+          aria-label="Map of nearby listings. Use the arrow keys to pan."
+          style={{ width: '100%', height: '100%', minHeight: '400px', borderRadius: '12px' }}
+        />
+      </div>
+      <MappedListingList
+        listings={listings.filter((listing) => listing.locationLat != null && listing.locationLng != null)}
+        onHighlight={(id, active) =>
+          highlightMapMarker(mapInstanceRef.current, markersByIdRef.current.get(id), active)
+        }
       />
-    </div>
+    </>
   )
 }
 
@@ -282,7 +295,7 @@ export default function MapView() {
           </div>
         }
       >
-        <div style={{ height: '60vh', minHeight: '400px' }}>
+        <div>
           <MapViewInner
             center={center}
             zoom={DEFAULT_ZOOM}
