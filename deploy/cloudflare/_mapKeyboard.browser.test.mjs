@@ -126,15 +126,18 @@ test('arrow keys pan the maps and controls are not nested in the focusable map',
       // MapView on /map
       {
         const { ctx, page } = await openPage(browser, viewport)
-        await page.goto(BASE + '/map', { waitUntil: 'networkidle' })
+        await page.goto(BASE + '/map', { waitUntil: 'domcontentloaded' })
+        await page.locator('.leaflet-container .leaflet-marker-icon').first().waitFor({ state: 'attached' })
         report.push(await checkMap(page, 'MapView /map ' + viewport.width + 'x' + viewport.height))
         await ctx.close()
       }
       // MapBase on the home page map view
       {
         const { ctx, page } = await openPage(browser, viewport, { signedIn: true })
-        await page.goto(BASE + '/', { waitUntil: 'networkidle' })
-        await page.getByRole('button', { name: 'Choose a location' }).click()
+        await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' })
+        const locationButton = page.getByRole('button', { name: 'Choose a location' })
+        await locationButton.waitFor({ state: 'visible' })
+        await locationButton.click()
         report.push(await checkMap(page, 'MapBase location modal ' + viewport.width + 'x' + viewport.height))
         await page.keyboard.press('Escape')
         await page.getByRole('tab', { name: /^Map$/ }).click()

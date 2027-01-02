@@ -2167,6 +2167,7 @@ function buildShareCard(url, listing, sellerUsername, isVerifiedSeller) {
     listingId: listing.id,
     title: listing.title,
     priceInPi: listing.priceInPi,
+    status: listing.status,
     priceFormatted,
     sellerUsername,
     isVerifiedSeller,
@@ -4152,7 +4153,10 @@ export async function handleApi(request, env, url, fetchImpl = fetch) {
   }
   let m = path.match(/^\/listings\/([^/]+)\/share-card$/)
   if (m && (method === 'GET' || method === 'HEAD')) {
-    return handleListingShareCard(env, url, decodeURIComponent(m[1]), fetchImpl)
+    const response = await handleListingShareCard(env, url, decodeURIComponent(m[1]), fetchImpl)
+    const headers = new Headers(response.headers)
+    headers.set('cache-control', 'no-store')
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers })
   }
   m = path.match(/^\/listings\/([^/]+)\/view$/)
   if (m && method === 'POST') {

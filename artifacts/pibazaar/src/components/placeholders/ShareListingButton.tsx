@@ -1,12 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { createShareCardCache, type ShareListingSnapshot } from '@/lib/shareCardCache'
 import { Share2, Check } from 'lucide-react'
 import { marketplaceFeaturesApi } from '@/lib/api/client'
-import type { ListingShareCard } from '@/lib/api/types'
 import { SuccessToast } from '@/components/mobile/PhonePrimitives'
 
 interface ShareListingButtonProps {
   listingId: string
   isSample?: boolean
+  priceInPi?: number
+  status?: string
+  title?: string
+  onStale?: () => void
 }
 
 interface SharePayload {
@@ -17,55 +21,20 @@ interface SharePayload {
 }
 
 const SAMPLE_SHARE_LABEL = 'Sample listing — not for sale'
-const SHARE_CACHE_MS = 5 * 60 * 1000
+const shareCards = createShareCardCache((listingId) => marketplaceFeaturesApi.getListingShareCard(listingId))
 
-const shareCache = new Map<string, { card: ListingShareCard; storedAt: number }>()
-const shareRequests = new Map<string, Promise<void>>()
-
-function cachedCard(listingId: string): ListingShareCard | null {
-  const entry = shareCache.get(listingId)
-  if (!entry) return null
-  if (Date.now() - entry.storedAt > SHARE_CACHE_MS) {
-    shareCache.delete(listingId)
-    return null
-  }
-  return entry.card
-}
-
-function prefetchShareCard(listingId: string): Promise<void> {
-  if (cachedCard(listingId)) return Promise.resolve()
-  const pending = shareRequests.get(listingId)
-  if (pending) return pending
-  const task = Promise.resolve()
-    .then(() => marketplaceFeaturesApi.getListingShareCard(listingId))
-    .then((result) => {
-      const card = result?.shareCard
-      if (card?.canonicalUrl) {
-        if (shareCache.size >= 50) {
-          const oldest = shareCache.keys().next().value
-          if (oldest !== undefined) shareCache.delete(oldest)
-        }
-        shareCache.set(listingId, { card, storedAt: Date.now() })
-      }
-    })
-    .catch(() => {
-      // Share card unavailable: the tap still shares the listing link itself.
-    })
-    .finally(() => {
-      shareRequests.delete(listingId)
-    })
-  shareRequests.set(listingId, task)
-  return task
+export function invalidateShareCard(listingId: string) {
+  shareCards.invalidate(listingId)
 }
 
 function withSampleLabel(value: string): string {
   return value.includes(SAMPLE_SHARE_LABEL) ? value : SAMPLE_SHARE_LABEL + '\n' + value
 }
 
-function sharePayload(listingId: string, isSample: boolean): SharePayload {
+function sharePayload(listingId: string, isSample: boolean, snapshot?: ShareListingSnapshot): SharePayload {
   const origin = typeof window !== 'undefined' ? window.location.origin : 'https://bazaarnet-app.pages.dev'
   const url = origin + '/products/' + encodeURIComponent(listingId)
-  const card = cachedCard(listingId)
+  const card = shareCards.get(listingId, snapshot)
   let payload: SharePayload = { title: 'BazaarNet listing', text: url, url, sample: isSample }
   if (card?.canonicalUrl) {
     payload = {
@@ -109,7 +78,13 @@ async function copyText(text: string): Promise<boolean> {
   }
 }
 
-export function ShareListingButton({ listingId, isSample = false }: ShareListingButtonProps) {
+export function ShareListingButton({ listingId, isSample = false, priceInPi, status, title, onStale }: ShareListingButtonProps) {
+  const snapshot = useMemo<ShareListingSnapshot | undefined>(
+    () => priceInPi !== undefined && status !== undefined && title !== undefined ? { priceInPi, status, title } : undefined,
+    [priceInPi, status, title],
+  )
+  const onStaleRef = useRef(onStale)
+  onStaleRef.current = onStale
   const [copied, setCopied] = useState(false)
   const [loading, setLoading] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
@@ -117,11 +92,41 @@ export function ShareListingButton({ listingId, isSample = false }: ShareListing
   const [copiedSample, setCopiedSample] = useState<string | null>(null)
   const sharingRef = useRef(false)
 
-  // Fetch when the product page loads so the tap can open the native share
-  // sheet before the browser's user activation expires.
+  // Fetch when the product page loads or its listing changes, so the tap can
+  // open the native share sheet before the browser's user activation expires.
   useEffect(() => {
-    void prefetchShareCard(listingId)
-  }, [listingId])
+    let active = true
+    setManualUrl(null)
+    setCopiedSample(null)
+    setCopied(false)
+
+    const checked = () => {
+      if (active && shareCards.needsRefresh(listingId, snapshot)) onStaleRef.current?.()
+    }
+    void shareCards.prefetch(listingId, snapshot).then(checked)
+
+    const revalidate = () => {
+      if (document.visibilityState === 'visible') {
+        void shareCards.refresh(listingId, snapshot).then(checked)
+      }
+    }
+    const refreshIfExpired = () => {
+      if (document.visibilityState !== 'visible') return
+      if (!shareCards.get(listingId, snapshot) && !shareCards.mismatches(listingId, snapshot)) {
+        void shareCards.prefetch(listingId, snapshot).then(checked)
+      }
+    }
+    document.addEventListener('visibilitychange', revalidate)
+    window.addEventListener('focus', refreshIfExpired)
+    return () => {
+      active = false
+      document.removeEventListener('visibilitychange', revalidate)
+      window.removeEventListener('focus', refreshIfExpired)
+    };
+  }, [listingId, snapshot])
+
+
+
 
   useEffect(() => {
     if (!copiedSample) return
@@ -151,7 +156,7 @@ export function ShareListingButton({ listingId, isSample = false }: ShareListing
     if (sharingRef.current) return
     setManualUrl(null)
     setCopiedSample(null)
-    const payload = sharePayload(listingId, isSample)
+    const payload = sharePayload(listingId, isSample, snapshot)
 
     let native: Promise<void> | null = null
     try {
@@ -164,7 +169,11 @@ export function ShareListingButton({ listingId, isSample = false }: ShareListing
     }
 
     // Prepare the next tap if this one happened before the card was ready.
-    if (!cachedCard(listingId)) void prefetchShareCard(listingId)
+    if (!shareCards.get(listingId, snapshot) && !shareCards.mismatches(listingId, snapshot)) {
+      void shareCards.prefetch(listingId, snapshot, true).then(() => {
+        if (shareCards.needsRefresh(listingId, snapshot)) onStaleRef.current?.()
+      })
+    }
 
     sharingRef.current = true
     setLoading(true)

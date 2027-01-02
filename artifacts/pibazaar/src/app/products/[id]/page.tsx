@@ -25,7 +25,7 @@ import {
   ErrorStateCard,
   VerifiedPioneerPill,
 } from '@/components/mobile/PhonePrimitives'
-import { ShareListingButton } from '@/components/placeholders/ShareListingButton'
+import { ShareListingButton, invalidateShareCard } from '@/components/placeholders/ShareListingButton'
 import { formatPi } from '@/lib/formatPi'
 import { shopPath } from '@/lib/sellerShop'
 import EscrowProtectionSheet, { EscrowProtectionPill } from '@/components/marketplace/EscrowProtectionSheet'
@@ -119,6 +119,14 @@ export default function ProductDetailPage() {
     }
   }, [isLoading, notFound, error, listing])
 
+  // A removed listing must not remain in the prefetched share-card cache.
+  useEffect(() => {
+    if (id && notFound) {
+      invalidateShareCard(id)
+      invalidateShareCard(id.toLowerCase())
+    }
+  }, [id, notFound])
+
   // Wave 7: a missing listing is a not-found view — noindex it and drop the canonical.
   // Runs after RouteTitle's effect (child effects run first), and re-applies the
   // indexable state if the listing later resolves.
@@ -150,7 +158,8 @@ export default function ProductDetailPage() {
     )
   }
 
-  if (!listing) {
+  // React Query keeps the previous data when a refetch returns 404.
+  if (!listing || isMissing) {
     return (
       <PhoneScreen title="Listing" titleAs="p" backHref="/browse">
         <section
@@ -198,7 +207,16 @@ export default function ProductDetailPage() {
       title={listing.category || 'Listing'}
       titleAs="p"
       backHref="/marketplace"
-      rightSlot={<ShareListingButton listingId={listing.id} isSample={sample} />}
+      rightSlot={
+        <ShareListingButton
+          listingId={listing.id}
+          isSample={sample}
+          priceInPi={listing.priceInPi}
+          status={listing.status}
+          title={listing.title}
+          onStale={() => void refetch()}
+        />
+      }
       bottomBar={
         !sample && !isOwner ? (
           <div className="flex items-center gap-3">
