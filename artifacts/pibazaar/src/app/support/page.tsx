@@ -59,6 +59,7 @@ export default function SupportPage() {
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const submitRef = useRef<HTMLButtonElement>(null)
+  const formErrorRef = useRef<HTMLParagraphElement>(null)
 
   // Expanded item detail & comments
   const [expandedId, setExpandedId] = useState<string | null>(null)
@@ -119,6 +120,14 @@ export default function SupportPage() {
     })
     const overlap = submit.getBoundingClientRect().bottom + 12 - limit
     if (overlap > 0) window.scrollBy({ top: Math.ceil(overlap), behavior: 'instant' })
+  }, [showForm, formKind, formError])
+
+  useLayoutEffect(() => {
+    if (!showForm || !formError) return
+    const alert = formErrorRef.current
+    if (!alert) return
+    alert.focus({ preventScroll: true })
+    alert.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
   }, [showForm, formKind, formError])
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -383,7 +392,7 @@ export default function SupportPage() {
             )}
 
             {formError && (
-              <p role="alert" className="text-[13px] font-medium text-[#C62828]">
+              <p ref={formErrorRef} role="alert" tabIndex={-1} className="text-[13px] font-medium text-[#C62828] outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-[#0F6B73]" style={{ scrollMarginTop: 'calc(72px + env(safe-area-inset-top))', scrollMarginBottom: 'calc(110px + env(safe-area-inset-bottom))' }}>
                 {formError}
               </p>
             )}
