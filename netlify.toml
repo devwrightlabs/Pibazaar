@@ -1,0 +1,4 @@
+# Legacy Netlify project (pi-bazaar). Production is Cloudflare Pages.
+# Skip every Netlify build so the unused integration stops posting failing previews.
+[build]
+  ignore = "exit 0"

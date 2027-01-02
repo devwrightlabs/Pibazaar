@@ -65,7 +65,11 @@ export default function CheckoutPage() {
   const listingMissing =
     (error instanceof ApiError && (error.status === 404 || error.status === 400)) || (!error && !listing)
 
-  if (error && !listingMissing) {
+  // A failed refresh keeps the previously loaded listing in the query cache.
+  // Show it as stale and keep payment disabled until a refetch succeeds.
+  const staleListing = Boolean(error && !listingMissing && listing)
+
+  if (error && !listingMissing && !listing) {
     return (
       <PhoneScreen title="Checkout" backHref="/marketplace">
         <ErrorStateCard
@@ -126,7 +130,7 @@ export default function CheckoutPage() {
   const feeText = `${formatPi(feeUnits / 10_000)} Pi`
 
   async function handlePegpaySettle() {
-    if (!listing) return
+    if (!listing || staleListing) return
     setPegpayPending(true)
     try {
       const started = await pegpayApi.initiate(listing.id)
@@ -153,7 +157,7 @@ export default function CheckoutPage() {
   }
 
   async function handleConfirmOrder() {
-    if (!listing) return
+    if (!listing || staleListing) return
     if (!user) {
       setLocation('/login')
       return
@@ -185,7 +189,8 @@ export default function CheckoutPage() {
             whileTap={{ scale: 0.97 }}
             type="button"
             onClick={handleConfirmOrder}
-            disabled={createEscrow.isPending || pegpayPending}
+            disabled={createEscrow.isPending || pegpayPending || staleListing}
+            aria-describedby={staleListing ? 'checkout-stale-notice' : undefined}
             className="pb-cta w-full !min-h-[52px]"
           >
             <Lock className="w-4 h-4" />
@@ -203,6 +208,25 @@ export default function CheckoutPage() {
         </div>
       }
     >
+      {staleListing && (
+        <div
+          role="status"
+          aria-live="polite"
+          id="checkout-stale-notice"
+          data-testid="checkout-stale-notice"
+          className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-[#E2D7C5] bg-[#F5EDE0] px-3 py-2 text-[13px] text-[#182026]"
+        >
+          <span>Couldn't refresh this listing. Checkout is paused until it reloads.</span>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="inline-flex shrink-0 items-center justify-center min-h-[44px] min-w-[44px] rounded-lg border border-[#0F6B73] bg-white px-3 font-semibold text-[#0F6B73]"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {/* Itemized summary card */}
       <section className="pb-card p-4 space-y-4">
         <div className="flex items-center gap-3">

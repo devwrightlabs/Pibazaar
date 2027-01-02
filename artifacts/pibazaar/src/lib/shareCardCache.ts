@@ -1,6 +1,8 @@
 import type { ListingShareCard } from './api/types'
 
 export const SHARE_CACHE_MS = 60 * 1000
+/** Background share-card refreshes are aborted after this long; the previous card stays. */
+export const SHARE_REFRESH_TIMEOUT_MS = 6000
 
 export interface ShareListingSnapshot {
   priceInPi: number | string
@@ -8,7 +10,7 @@ export interface ShareListingSnapshot {
   title: string
 }
 
-type Loader = (listingId: string) => Promise<{ shareCard?: ListingShareCard } | null | undefined>
+type Loader = (listingId: string, signal?: AbortSignal) => Promise<{ shareCard?: ListingShareCard } | null | undefined>
 interface Entry {
   card: ListingShareCard
   storedAt: number
@@ -33,7 +35,11 @@ export function cardMatchesListing(card: ListingShareCard, snapshot?: ShareListi
   )
 }
 
-export function createShareCardCache(load: Loader, now: () => number = Date.now) {
+export function createShareCardCache(
+  load: Loader,
+  now: () => number = Date.now,
+  refreshTimeoutMs: number = SHARE_REFRESH_TIMEOUT_MS,
+) {
   const cache = new Map<string, Entry>()
   const requests = new Map<string, Pending>()
   const unavailable = new Set<string>()
@@ -65,14 +71,32 @@ export function createShareCardCache(load: Loader, now: () => number = Date.now)
     requests.delete(id)
   }
 
+  /** After a refresh times out, keep the previous card usable for another cache window. */
+  function keepAfterTimeout(id: string) {
+    const kept = cache.get(id)
+    if (kept) kept.storedAt = now()
+  }
+
   function loadCard(id: string, snapshot?: ShareListingSnapshot, background = false): Promise<void> {
     const revision = revisionOf(snapshot)
     const entry: Pending = { task: Promise.resolve(), revision, background }
+    // A background refresh that never answers must not pin the pending slot;
+    // abort it and keep serving the previously loaded card.
+    const controller = background && refreshTimeoutMs > 0 ? new AbortController() : null
+    const timeout = controller
+      ? setTimeout(() => controller.abort(), refreshTimeoutMs)
+      : null
     entry.task = Promise.resolve()
-      .then(() => load(id))
+      .then(() => load(id, controller?.signal))
       .then((result) => {
+        if (timeout !== null) clearTimeout(timeout)
         // Ignore a response that started before the listing was invalidated.
         if (requests.get(id) !== entry) return
+        // A refresh that timed out keeps the old card even if a late answer arrives.
+        if (controller?.signal.aborted) {
+          keepAfterTimeout(id)
+          return
+        }
         const card = result?.shareCard
         const status = card?.status as string | undefined
         if (status === 'removed' || status === 'deleted') {
@@ -90,7 +114,12 @@ export function createShareCardCache(load: Loader, now: () => number = Date.now)
         }
       })
       .catch((err: unknown) => {
+        if (timeout !== null) clearTimeout(timeout)
         if (requests.get(id) !== entry) return
+        if (controller?.signal.aborted) {
+          keepAfterTimeout(id)
+          return
+        }
         const status = err && typeof err === 'object' && 'status' in err ? (err as { status: unknown }).status : null
         if (status === 404 || status === 410) {
           cache.delete(id)

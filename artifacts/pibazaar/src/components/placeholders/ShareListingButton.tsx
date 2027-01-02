@@ -21,7 +21,7 @@ interface SharePayload {
 }
 
 const SAMPLE_SHARE_LABEL = 'Sample listing — not for sale'
-const shareCards = createShareCardCache((listingId) => marketplaceFeaturesApi.getListingShareCard(listingId))
+const shareCards = createShareCardCache((listingId, signal) => marketplaceFeaturesApi.getListingShareCard(listingId, signal))
 
 export function invalidateShareCard(listingId: string) {
   shareCards.invalidate(listingId)

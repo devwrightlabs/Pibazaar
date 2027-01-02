@@ -10,9 +10,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
+import { startBrowserTestServer } from './_browserTestServer.mjs'
 
 const require = createRequire(import.meta.url)
-const BASE = process.env.MAP_TEST_BASE_URL
+// MAP_TEST_BASE_URL is optional: without it the test serves the local build itself.
+let BASE = process.env.MAP_TEST_BASE_URL
+let localServer = null
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || 'playwright-core')
 
 const INTERACTIVE =
@@ -118,7 +121,11 @@ async function checkMap(page, label) {
   return { label, markers: info.markers, results }
 }
 
-test('arrow keys pan the maps and controls are not nested in the focusable map', { skip: !BASE && 'set MAP_TEST_BASE_URL' }, async () => {
+test('arrow keys pan the maps and controls are not nested in the focusable map', async () => {
+  if (!BASE) {
+    localServer = await startBrowserTestServer()
+    BASE = localServer.base
+  }
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome' })
   const report = []
   try {
@@ -147,6 +154,7 @@ test('arrow keys pan the maps and controls are not nested in the focusable map',
     }
   } finally {
     await browser.close()
+    if (localServer) await localServer.close()
   }
   console.log(JSON.stringify(report, null, 2))
 })

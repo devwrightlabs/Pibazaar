@@ -61,6 +61,9 @@ export default function SupportPage() {
   const [failedSubmits, setFailedSubmits] = useState(0)
   const submitRef = useRef<HTMLButtonElement>(null)
   const formErrorRef = useRef<HTMLParagraphElement>(null)
+  // Set when the user edits the form after pressing Submit, so a late error
+  // does not pull focus away from what they are typing.
+  const editedSinceSubmitRef = useRef(false)
 
   // Expanded item detail & comments
   const [expandedId, setExpandedId] = useState<string | null>(null)
@@ -127,12 +130,14 @@ export default function SupportPage() {
     if (!showForm || !formError) return
     const alert = formErrorRef.current
     if (!alert) return
+    if (editedSinceSubmitRef.current) return
     alert.focus({ preventScroll: true })
     alert.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
   }, [showForm, formKind, formError, failedSubmits])
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
+    editedSinceSubmitRef.current = false
     setFormError(null)
     const failSubmit = (message: string) => {
       setFormError(message)
@@ -362,7 +367,10 @@ export default function SupportPage() {
               <input
                 type="text"
                 value={formTitle}
-                onChange={(e) => setFormTitle(e.target.value)}
+                onChange={(e) => {
+                  editedSinceSubmitRef.current = true
+                  setFormTitle(e.target.value)
+                }}
                 placeholder={
                   formKind === 'ticket'
                     ? 'e.g. Question about escrow order #104'
@@ -382,7 +390,10 @@ export default function SupportPage() {
               <textarea
                 rows={3}
                 value={formDesc}
-                onChange={(e) => setFormDesc(e.target.value)}
+                onChange={(e) => {
+                  editedSinceSubmitRef.current = true
+                  setFormDesc(e.target.value)
+                }}
                 placeholder="Share what happened or what you'd like to see..."
                 maxLength={4000}
                 className="w-full p-3 rounded-xl bg-white border border-[#E2D7C5] text-[14px] text-[#182026] placeholder:text-[#5A6570]"

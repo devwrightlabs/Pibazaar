@@ -4,9 +4,13 @@ import test, { before, after } from 'node:test'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
+import { startBrowserTestServer } from './_browserTestServer.mjs'
+import { handleRequest } from './_worker.js'
 
 const require = createRequire(import.meta.url)
-const BASE = process.env.MAP_TEST_BASE_URL
+// MAP_TEST_BASE_URL is optional: without it the test serves the local build and stubs the API.
+let BASE = process.env.MAP_TEST_BASE_URL
+let localServer = null
 const OUT = process.env.MAP_TEST_OUT
 const { chromium } = require(process.env.PLAYWRIGHT_CORE_PATH || 'playwright-core')
 const LIVE = '99999999-9999-4999-8999-999999999998'
@@ -49,22 +53,65 @@ const visible = (page) => page.evaluate(() => {
   document.dispatchEvent(new Event('visibilitychange'))
 })
 
+// Offline fixtures: the worker's read-only showcase responses, with no database.
+const fixtureEnv = {
+  SUPABASE_URL: 'https://example.supabase.co',
+  SUPABASE_ANON_KEY: 'anon-key',
+  SESSION_SECRET: 'test-session-secret-with-at-least-32-chars-0123456789',
+  ASSETS: { fetch: async () => new Response('<html></html>', { headers: { 'content-type': 'text/html' } }) },
+}
+async function workerJson(path) {
+  const response = await handleRequest(new Request('https://bazaarnet-app.pages.dev' + path), fixtureEnv, async () =>
+    new Response('[]', { headers: { 'content-type': 'application/json', 'content-range': '*/0' } }))
+  assert.equal(response.status, 200, path)
+  return response.json()
+}
+let showcaseList
+
+/** Tap clusters (and spiderfied clusters) until the given marker is individually visible. */
+async function expandClustersUntilVisible(page, id) {
+  const marker = page.locator('[data-map-marker="' + id + '"]')
+  for (let i = 0; i < 6; i++) {
+    if (await marker.isVisible()) return
+    const cluster = page.locator('.bn-map-cluster').first()
+    if ((await cluster.count()) === 0) break
+    await cluster.click()
+    await page.waitForTimeout(400)
+  }
+  await marker.waitFor({ state: 'visible' })
+}
+
 let browser
 before(async () => {
-  if (BASE) browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] })
-  if (BASE) {
-    const liveResponse = await fetch(BASE + '/api/listings/' + LIVE)
-    assert.equal(liveResponse.status, 200)
-    detail = await liveResponse.json()
-    card = await (await fetch(BASE + '/api/listings/' + LIVE + '/share-card')).json()
+  if (!BASE) {
+    localServer = await startBrowserTestServer()
+    BASE = localServer.base
   }
+  browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || '/usr/bin/google-chrome', args: ['--no-sandbox'] })
+  showcaseList = await workerJson('/api/listings?limit=100')
+  // A purchasable (non-sample) listing built from the showcase detail shape.
+  detail = await workerJson('/api/listings/' + SAMPLE)
+  detail.listing = { ...detail.listing, id: LIVE, title: 'Original wooden lamp', priceInPi: 3.5, isSample: false, is_sample: false, showcase: false }
+  detail.seller = { ...detail.seller, id: '55555555-5555-4555-8555-555555555555', username: 'lamp_seller' }
+  delete detail.showcase
+  delete detail.showcaseFallback
+  card = await workerJson('/api/listings/' + SAMPLE + '/share-card')
+  const url = 'https://bazaarnet-app.pages.dev/products/' + LIVE
+  card.shareCard = {
+    ...card.shareCard, listingId: LIVE, title: detail.listing.title, priceInPi: 3.5, status: 'active',
+    canonicalUrl: url, firesideText: detail.listing.title + ' — 3.5 Pi\n' + url, showcase: false,
+  }
+  delete card.showcase
 })
-after(async () => { if (browser) await browser.close() })
+after(async () => {
+  if (browser) await browser.close()
+  if (localServer) await localServer.close()
+})
 let detail, card
 
 for (const viewport of VIEWPORTS) {
 const vp = viewport.width + 'x' + viewport.height
-test(vp + ': map, product retry, and sharing follow-ups', { skip: !BASE && 'set MAP_TEST_BASE_URL', concurrency: true }, async (t) => {
+test(vp + ': map, product retry, and sharing follow-ups', { concurrency: true }, async (t) => {
     async function open(viewport, { signedIn = false, touch = true, copy = false } = {}) {
       const ctx = await browser.newContext({
         viewport, isMobile: touch, hasTouch: touch, reducedMotion: 'reduce',
@@ -104,6 +151,18 @@ test(vp + ': map, product retry, and sharing follow-ups', { skip: !BASE && 'set 
         if (!['GET', 'HEAD', 'OPTIONS'].includes(q.method()) || !q.url().startsWith(BASE)) return rt.abort()
         return rt.continue()
       })
+      // Default API stubs; scenario routes registered later take precedence.
+      await ctx.route((u) => u.pathname.startsWith('/api/'), (rt) => rt.fulfill({ status: 404, json: { error: 'Not stubbed' } }))
+      await ctx.route((u) => u.pathname === '/api/listings', (rt) => rt.fulfill({ json: showcaseList }))
+      await ctx.route((u) => u.pathname === '/api/listings/' + LIVE, (rt) => rt.fulfill({ json: detail }))
+      await ctx.route((u) => u.pathname === '/api/listings/' + LIVE + '/share-card', (rt) =>
+        rt.fulfill({ json: card, headers: { 'cache-control': 'no-store' } }))
+      for (const item of showcaseList.listings) {
+        await ctx.route((u) => u.pathname === '/api/listings/' + item.id, async (rt) =>
+          rt.fulfill({ json: await workerJson('/api/listings/' + item.id) }))
+        await ctx.route((u) => u.pathname === '/api/listings/' + item.id + '/share-card', async (rt) =>
+          rt.fulfill({ json: await workerJson('/api/listings/' + item.id + '/share-card'), headers: { 'cache-control': 'no-store' } }))
+      }
       if (signedIn) {
         await ctx.route('**/api/auth/me', (rt) => rt.fulfill({ json: {
           user: { id: '55555555-5555-4555-8555-555555555555', piUid: 'browser-test', username: 'browser_test', walletAddress: null },
@@ -135,7 +194,8 @@ test(vp + ': map, product retry, and sharing follow-ups', { skip: !BASE && 'set 
           await poll(async () => (await page.locator('.leaflet-marker-icon.bn-listing-marker').count()) === 8, 'eight showcase markers')
           await page.locator('.bn-map-shell').evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }))
           await page.waitForTimeout(500)
-          for (const marker of await page.locator('.leaflet-marker-icon').all()) await size(marker, 'marker')
+          // Nearby markers are grouped into clusters; only unclustered markers are shown individually.
+          for (const marker of await page.locator('.leaflet-marker-icon:visible').all()) await size(marker, 'marker')
           await shot(page, 'map-showcase-' + vp)
 
           await size(page.getByRole('button', { name: 'Back', exact: true }), 'Back')
@@ -151,6 +211,7 @@ test(vp + ': map, product retry, and sharing follow-ups', { skip: !BASE && 'set 
           const freeport = listings.find((l) => l.city === 'George Town')
           const marker = page.locator('[data-map-marker="' + freeport.id + '"]')
           await page.locator('.bn-map-shell').evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }))
+          await expandClustersUntilVisible(page, freeport.id)
           // Tap near the transparent edge of the enlarged marker area.
           const edge = await marker.evaluate((e) => {
             const r = e.getBoundingClientRect()
@@ -458,6 +519,251 @@ test(vp + ': map, product retry, and sharing follow-ups', { skip: !BASE && 'set 
           await visible(page)
           await page.getByText('Listing not found', { exact: true }).first().waitFor()
           assert.equal(await page.getByRole('button', { name: 'Share listing' }).count(), 0)
+        })
+
+        await scenario('Buy and checkout stay disabled while stale details show, and recover after refetch', async (page) => {
+          const state = await productFixture(page)
+          await page.goto(BASE + '/products/' + LIVE)
+          const buy = page.getByRole('button', { name: 'Buy with Escrow' })
+          await buy.waitFor()
+          assert.equal(await buy.isDisabled(), false)
+          const notice = page.getByTestId('listing-refresh-notice')
+          for (const mode of ['500', 'network']) {
+            state.mode = mode
+            await refreshProduct(page)
+            await notice.waitFor()
+            await buy.waitFor()
+            assert.equal(await buy.isDisabled(), true, mode + ': Buy disabled while stale')
+            await buy.click({ force: true })
+            await page.waitForTimeout(300)
+            assert.equal(new URL(page.url()).pathname, '/products/' + LIVE, mode + ': Buy does not open checkout')
+            if (mode === '500') await shot(page, 'stale-buy-disabled-' + vp)
+            state.mode = 'ok'
+            await notice.getByRole('button', { name: 'Retry' }).click()
+            await notice.waitFor({ state: 'hidden' })
+            await poll(async () => !(await buy.isDisabled()), mode + ': Buy re-enabled after refetch')
+          }
+
+          // Checkout opened earlier keeps payment disabled while its listing is stale.
+          await page.goto(BASE + '/checkout/' + LIVE)
+          const pay = page.getByRole('button', { name: /^Pay .* into Escrow$/ })
+          await pay.waitFor()
+          assert.equal(await pay.isDisabled(), false)
+          const checkoutNotice = page.getByTestId('checkout-stale-notice')
+          for (const mode of ['500', 'network']) {
+            await navigate(page, '/products/' + LIVE)
+            await page.getByRole('button', { name: 'Share listing' }).waitFor()
+            await page.evaluate(() => { window.__fastRetries = true })
+            state.mode = mode
+            await navigate(page, '/checkout/' + LIVE)
+            await checkoutNotice.waitFor()
+            await pay.waitFor()
+            assert.equal(await pay.isDisabled(), true, mode + ': checkout payment disabled while stale')
+            if (mode === '500') await shot(page, 'stale-checkout-disabled-' + vp)
+            state.mode = 'ok'
+            await checkoutNotice.getByRole('button', { name: 'Retry' }).click()
+            await checkoutNotice.waitFor({ state: 'hidden' })
+            await poll(async () => !(await pay.isDisabled()), mode + ': checkout re-enabled after refetch')
+          }
+        })
+
+        async function checkPanelTab(scope, page, label) {
+          const marker = scope.locator('.leaflet-marker-icon:visible').first()
+          await marker.click({ force: true })
+          const panel = scope.getByTestId('map-marker-panel')
+          await panel.waitFor()
+          const map = scope.locator('.leaflet-container').first()
+          await map.focus()
+          assert.equal(await map.evaluate((e) => document.activeElement === e), true, label + ': map focused')
+          await page.keyboard.press('Tab')
+          assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('aria-label')), 'Close popup', label + ': Tab from map lands on panel Close')
+          await page.keyboard.press('Escape')
+          await panel.waitFor({ state: 'hidden' })
+          assert.equal(await map.evaluate((e) => document.activeElement === e), true, label + ': Escape returns focus to the map')
+          await marker.click({ force: true })
+          await panel.waitFor()
+          await map.focus()
+          await page.keyboard.press('Tab')
+          await panel.getByRole('button', { name: 'Close popup' }).click()
+          await panel.waitFor({ state: 'hidden' })
+          assert.equal(await map.evaluate((e) => document.activeElement === e), true, label + ': Close returns focus to the map')
+          // Shift+Tab from the map is not redirected into the panel.
+          await marker.click({ force: true })
+          await panel.waitFor()
+          await map.focus()
+          await page.keyboard.press('Shift+Tab')
+          assert.equal(await page.evaluate(() => Boolean(document.activeElement?.closest('[data-testid="map-marker-panel"]'))), false, label + ': Shift+Tab leaves the map normally')
+          await page.keyboard.press('Escape').catch(() => {})
+        }
+
+        await scenario('Tab moves from the map straight to the marker details panel', async (page) => {
+          await page.goto(BASE + '/map')
+          await page.locator('.leaflet-marker-icon').first().waitFor({ state: 'attached' })
+          await page.locator('.bn-map-shell').evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }))
+          await checkPanelTab(page, page, '/map')
+          await shot(page, 'map-panel-tab-' + vp)
+        })
+
+        await scenario('home and location-modal maps: Tab moves from the map to the details panel', async (page) => {
+          await page.goto(BASE + '/')
+          await page.getByRole('button', { name: 'Choose a location' }).click()
+          const dialog = page.getByRole('dialog')
+          await dialog.waitFor()
+          await dialog.locator('.leaflet-marker-icon').first().waitFor({ state: 'attached' })
+          await checkPanelTab(dialog, page, 'location modal')
+          if (await dialog.isVisible()) await page.keyboard.press('Escape')
+          await dialog.waitFor({ state: 'hidden' })
+          await page.getByRole('tab', { name: /^Map$/ }).click()
+          await page.locator('.leaflet-marker-icon').first().waitFor({ state: 'attached' })
+          await checkPanelTab(page, page, 'home map')
+        }, { signedIn: true })
+
+        await scenario('a share-card refresh that hangs times out and keeps the old card', async (page) => {
+          const state = await productFixture(page)
+          await page.clock.install()
+          const initialCard = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/listings/' + LIVE + '/share-card')
+          await page.goto(BASE + '/products/' + LIVE)
+          await initialCard
+          await page.getByRole('button', { name: 'Share listing' }).waitFor()
+          await page.waitForTimeout(200)
+          await page.clock.fastForward(61000)
+          let release
+          state.hold = new Promise((r) => { release = r })
+          const aborted = page.waitForEvent('requestfailed', {
+            predicate: (req) => new URL(req.url()).pathname === '/api/listings/' + LIVE + '/share-card',
+            timeout: 20000,
+          })
+          try {
+            const before = state.cardRequests
+            await visible(page)
+            await poll(() => state.cardRequests > before, 'hanging visibility refresh')
+            await page.clock.fastForward(7000)
+            const failure = await aborted
+            assert.match(failure.failure()?.errorText || '', /ABORT/i, 'timed-out refresh request is aborted')
+            const kept = await share(page)
+            assert.ok(kept.data.text.includes(detail.listing.title + ' — ' + detail.listing.priceInPi + ' Pi'), 'old card kept: ' + kept.data.text)
+          } finally {
+            state.hold = null
+            release()
+          }
+        })
+
+        await scenario('map library failure shows a friendly message and a 44px Retry that reloads the map', async (page) => {
+          let blocked = true
+          await page.route((u) => /\/assets\/leaflet[^/]*\.js$/.test(u.pathname), (rt) => (blocked ? rt.abort('failed') : rt.continue()))
+          await page.goto(BASE + '/map')
+          const heading = page.getByRole('heading', { name: 'Map unavailable' })
+          await heading.waitFor()
+          const card = heading.locator('..')
+          const text = await card.innerText()
+          assert.match(text, /We couldn't load the map right now\. Please try again\./)
+          assert.doesNotMatch(text, /dynamically imported module|Failed to fetch|\.js|https?:/)
+          const retry = card.getByRole('button', { name: 'Retry' })
+          await size(retry, 'map library Retry')
+          await shot(page, 'map-library-error-' + vp)
+          blocked = false
+          await retry.click()
+          await page.locator('.leaflet-container').waitFor()
+          await poll(async () => (await page.locator('.leaflet-marker-icon').count()) === 8, 'map restored after Retry')
+        })
+
+        await scenario('overlapping markers cluster, clusters are 44px and keyboard reachable, and expand on tap', async (page) => {
+          await page.goto(BASE + '/map')
+          await poll(async () => (await page.locator('.leaflet-marker-icon').count()) === 8, 'eight showcase markers')
+          await page.locator('.bn-map-shell').evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }))
+          await page.waitForTimeout(500)
+          const clusters = page.locator('.bn-map-cluster')
+          assert.ok((await clusters.count()) > 0, 'overlapping markers form clusters at the default zoom')
+          for (const c of await clusters.all()) {
+            await size(c, 'cluster')
+            assert.equal(await c.evaluate((e) => Boolean(e.closest('.leaflet-container'))), false, 'cluster is outside the focusable map')
+          }
+          // Every listing is reachable: visible single markers plus clustered members.
+          const counts = await clusters.evaluateAll((els) => els.map((e) => Number(e.getAttribute('data-map-cluster'))))
+          const singles = await page.locator('.leaflet-marker-icon:visible').count()
+          assert.equal(singles + counts.reduce((a, b) => a + b, 0), 8, 'clusters plus single markers cover all 8 listings')
+          await nested(page)
+          await shot(page, 'map-clusters-' + vp)
+
+          // Keyboard: Tab reaches a cluster and Enter expands it.
+          const first = clusters.first()
+          await first.focus()
+          assert.equal(await first.evaluate((e) => document.activeElement === e), true, 'cluster is keyboard focusable')
+          const before = await clusters.count()
+          await page.keyboard.press('Enter')
+          await page.waitForTimeout(600)
+          assert.ok((await page.locator('.leaflet-marker-icon:visible').count()) > singles || (await clusters.count()) !== before, 'Enter expands the focused cluster')
+
+          // Each cluster expands into individually tappable markers.
+          // Enter above may already have expanded the focused cluster; start fresh.
+          await page.goto(BASE + '/map')
+          await poll(async () => (await page.locator('.leaflet-marker-icon').count()) === 8, 'markers after reload')
+          await page.locator('.bn-map-shell').evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }))
+          await page.waitForTimeout(500)
+          const hitAt = (loc) => loc.evaluate((e) => {
+            const r = e.getBoundingClientRect()
+            const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)
+            return Boolean(top && (top === e || e.contains(top)))
+          })
+          for (const c of await clusters.all()) assert.equal(await hitAt(c), true, 'cluster center receives a tap')
+          let expandedMembers = 0
+          for (let guard = 0; guard < 6 && (await clusters.count()) > 0; guard++) {
+            const cluster = clusters.first()
+            const count = Number(await cluster.getAttribute('data-map-cluster'))
+            await cluster.click()
+            await page.waitForTimeout(600)
+            const ids = await page.locator('.leaflet-marker-icon:visible').evaluateAll((els) => els.map((e) => e.getAttribute('data-map-marker')))
+            let tapped = 0
+            for (const id of ids) {
+              const m = page.locator('[data-map-marker="' + id + '"]')
+              if (!(await hitAt(m))) continue
+              await m.click()
+              const panel = page.getByTestId('map-marker-panel')
+              await panel.waitFor()
+              await panel.getByRole('button', { name: 'Close popup' }).click()
+              await panel.waitFor({ state: 'hidden' })
+              tapped++
+            }
+            assert.ok(tapped >= count, 'expanded cluster members can be tapped (' + tapped + ' of ' + count + ')')
+            expandedMembers += count
+            await page.goto(BASE + '/map')
+            await poll(async () => (await page.locator('.leaflet-marker-icon').count()) === 8, 'markers after reload')
+            await page.locator('.bn-map-shell').evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }))
+            await page.waitForTimeout(500)
+          }
+          assert.ok(expandedMembers >= 2, 'clusters were expanded')
+          for (const m of await page.locator('.leaflet-marker-icon:visible').all()) await size(m, 'marker')
+          await shot(page, 'map-clusters-expanded-' + vp)
+        })
+
+        await scenario('list heading matches the markers in view when centered on a location', async (page) => {
+          await page.goto(BASE + '/map')
+          const heading = page.locator('[data-testid="mapped-listings"]').getByRole('heading').first()
+          await heading.waitFor()
+          await poll(async () => (await page.locator('.leaflet-marker-icon').count()) === 8, 'eight showcase markers')
+          await page.waitForTimeout(500)
+          assert.equal((await heading.innerText()).trim(), 'Listings on the map (8)')
+          const inView = () => page.evaluate(() => {
+            const map = document.querySelector('.leaflet-container').getBoundingClientRect()
+            return [...document.querySelectorAll('.leaflet-marker-icon')].filter((e) => {
+              const r = e.getBoundingClientRect()
+              const x = r.x + r.width / 2, y = r.y + r.height / 2
+              return x >= map.x && x <= map.right && y >= map.y && y <= map.bottom
+            }).length
+          })
+          assert.equal(await inView(), 8, 'without a user location every marker is in view')
+
+          // Choose a location in Nassau: the map centers there.
+          await page.getByPlaceholder(/city/i).fill('Nassau')
+          await page.getByRole('button', { name: 'Search City' }).click()
+          await poll(async () => /in view of 8$/.test((await heading.innerText()).trim()), 'heading shows in-view count')
+          await page.waitForTimeout(800)
+          const text = (await heading.innerText()).trim()
+          const n = Number(text.split(' ')[0])
+          assert.equal(n, await inView(), 'heading count equals markers in view: ' + text)
+          assert.ok(n < 8, 'a Nassau-centered view does not contain every Bahamas marker: ' + text)
+          await page.locator('[data-testid="mapped-listings"]').evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }))
+          await shot(page, 'map-in-view-count-' + vp)
         })
 
         await scenario('copy fallback shows only Link copied and preserves clipboard text', async (page) => {

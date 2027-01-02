@@ -378,7 +378,7 @@ test("content security policy allows OpenStreetMap tile images", () => {
     /L\.tileLayer\('([^']+)'/,
   )[1];
   const host = new URL(view.replace("{s}", "a").replace(/[{}]/g, "")).host;
-  assert.equal(host, "a.tile.openstreetmap.org");
+  assert.equal(host, "tile.openstreetmap.org");
   for (const policy of [CSP_HEADER, staticPolicy]) {
     const directives = Object.fromEntries(
       policy

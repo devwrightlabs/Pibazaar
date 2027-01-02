@@ -196,6 +196,8 @@ export default function ProductDetailPage() {
   const locationText = [listing.city, listing.country].filter(Boolean).join(', ')
   const isDigital = listing.productType === 'digital'
   const sample = isSampleListing(listing)
+  // Stale details are showing after a failed refresh: don't start checkout from them.
+  const staleListing = Boolean(error && !isMissing)
 
   const step = (dir: number) => {
     if (images.length < 2) return
@@ -239,8 +241,13 @@ export default function ProductDetailPage() {
             <motion.button
               whileTap={{ scale: 0.97 }}
               type="button"
-              onClick={() => setLocation(`/checkout/${listing.id}`)}
-              className="pb-cta flex-1 min-w-0 !px-3 text-[15px]"
+              onClick={() => {
+                if (staleListing) return
+                setLocation(`/checkout/${listing.id}`)
+              }}
+              disabled={staleListing}
+              aria-describedby={staleListing ? 'listing-refresh-notice' : undefined}
+              className="pb-cta flex-1 min-w-0 !px-3 text-[15px] disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Lock className="w-4 h-4 shrink-0" />
               <span className="truncate">Buy with Escrow</span>
@@ -254,6 +261,7 @@ export default function ProductDetailPage() {
           role="status"
           aria-live="polite"
           data-testid="listing-refresh-notice"
+          id="listing-refresh-notice"
           className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-[#E2D7C5] bg-[#F5EDE0] px-3 py-2 text-[13px] text-[#182026]"
         >
           <span>Couldn't refresh this listing. Showing the last loaded details.</span>
