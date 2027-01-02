@@ -427,6 +427,8 @@ export interface PersonalizedDiscoveryResponse {
 export interface ListingShareCard {
   listingId: string
   title: string
+  description?: string
+  showcase?: boolean
   priceInPi: number
   priceFormatted: string
   sellerUsername: string

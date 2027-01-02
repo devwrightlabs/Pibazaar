@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'wouter'
 import { BadgeCheck, Check, ImageOff, Search, Share2, Sparkles, Store, X } from 'lucide-react'
-import { listingsApi, usersApi } from '@/lib/api/client'
+import { ApiError, listingsApi, usersApi } from '@/lib/api/client'
 import type { Listing, ListingsPage, PublicUser } from '@/lib/api/types'
 import { PhoneScreen, EmptyStateCard, ErrorStateCard, SkeletonList, VerifiedPioneerPill } from '@/components/mobile/PhonePrimitives'
 import { formatPi } from '@/lib/formatPi'
@@ -73,7 +73,9 @@ async function loadShop(sellerId: string): Promise<LoadState> {
   let profile: PublicUser | null = null
   try {
     profile = (await usersApi.get(sellerId)).user ?? null
-  } catch {
+  } catch (err) {
+    // A database outage is retryable; do not present it as a missing seller.
+    if (err instanceof ApiError && err.status === 503) return { status: 'error' }
     profile = null
   }
 

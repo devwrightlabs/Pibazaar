@@ -464,7 +464,7 @@ function sbHeaders(env, privileged = false, extra = {}) {
 }
 
 async function sbFetch(env, path, opts = {}, fetchImpl = fetch) {
-  const { method = 'GET', body, privileged = false, prefer, headers = {} } = opts
+  const { method = 'GET', body, privileged = false, prefer, headers = {}, signal } = opts
   const key = sbKey(env, privileged)
   if (!env.SUPABASE_URL || !key) {
     return { ok: false, status: 503, data: null, total: 0, error: privileged ? 'SUPABASE_SERVICE_ROLE_KEY not configured' : 'Supabase not configured' }
@@ -479,6 +479,7 @@ async function sbFetch(env, path, opts = {}, fetchImpl = fetch) {
     method,
     headers: reqHeaders,
     body: body !== undefined ? JSON.stringify(body) : undefined,
+    ...(signal ? { signal } : {}),
   })
   const text = await res.text()
   let data = null
@@ -2128,10 +2129,27 @@ async function handlePersonalizedDiscovery(env, caller, fetchImpl) {
 
 // ─── Feature 6: Shareable Listing Card (Pi Fireside & Social) ────────────────
 
+const SAMPLE_SHARE_LABEL = 'Sample listing — not for sale'
+
 function showcaseShareCardResponse(url, id) {
   const item = SHOWCASE_ITEMS.find((row) => row.id === String(id).toLowerCase())
   if (!item) return null
-  return json({ shareCard: buildShareCard(url, toShowcaseListing(item), showcaseSeller().username, false), showcase: true })
+  const card = buildShareCard(url, toShowcaseListing(item), showcaseSeller().username, false)
+  const description = SAMPLE_SHARE_LABEL + '. ' + card.ogMeta.description
+  return json({
+    shareCard: {
+      ...card,
+      showcase: true,
+      description,
+      firesideText: SAMPLE_SHARE_LABEL + '\n' + card.firesideText,
+      ogMeta: {
+        ...card.ogMeta,
+        title: SAMPLE_SHARE_LABEL + ' — ' + card.ogMeta.title,
+        description,
+      },
+    },
+    showcase: true,
+  })
 }
 
 function buildShareCard(url, listing, sellerUsername, isVerifiedSeller) {
@@ -4175,11 +4193,30 @@ export async function handleApi(request, env, url, fetchImpl = fetch) {
         summary: uRow ? serializeSellerBadge(uRow) : null,
       })
     }
-    const r = await sbFetch(env, 'users?select=*&id=eq.' + encodeURIComponent(id) + '&limit=1', {}, fetchImpl)
-    if (r.ok && r.data?.[0]) return json({ user: serializePublicUser(r.data[0]) })
+    const controller = new AbortController()
+    let timer
+    let r
+    try {
+      r = await Promise.race([
+        sbFetch(env, 'users?select=*&id=eq.' + encodeURIComponent(id) + '&limit=1', { signal: controller.signal }, fetchImpl),
+        new Promise((_, reject) => {
+          timer = setTimeout(() => {
+            reject(new Error('Database lookup timed out'))
+            controller.abort()
+          }, 5000)
+        }),
+      ])
+    } catch {
+      return json({ error: 'Database unavailable' }, 503)
+    } finally {
+      clearTimeout(timer)
+    }
+    // Only a clean, empty database response may fall back to the showcase seller.
+    if (!r?.ok || !Array.isArray(r.data)) return json({ error: 'Database unavailable' }, 503)
+    if (r.data[0]) return json({ user: serializePublicUser(r.data[0]) })
+    if (r.data.length > 0) return json({ error: 'Database unavailable' }, 503)
     // Read-only Community Showcase seller lives in memory, not in the users table.
     if (id.toLowerCase() === SHOWCASE_SELLER_ID) return json({ user: showcasePublicUser(), showcase: true })
-    if (!r.ok) return json({ error: 'Database unavailable' }, 503)
     return json({ error: 'User not found' }, 404)
   }
 
