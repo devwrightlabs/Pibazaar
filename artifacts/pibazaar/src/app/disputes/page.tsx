@@ -201,7 +201,7 @@ export default function DisputesPage() {
             <button
               type="button"
               onClick={() => setShowForm(false)}
-              className="text-[14px] font-medium text-[#5A6570] px-3 py-2"
+              className="inline-flex items-center justify-center min-h-[44px] min-w-[44px] text-[14px] font-medium text-[#5A6570] px-3 py-2"
             >
               Cancel
             </button>

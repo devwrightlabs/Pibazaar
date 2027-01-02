@@ -70,7 +70,7 @@ function BrowseContent() {
     offset: 0,
   }
 
-  const { data, isLoading, isFetching, isError, error, refetch } = useListings(query)
+  const { data, isLoading, isFetching, isError, refetch } = useListings(query)
   const listings = data?.listings ?? []
   const filtered = Boolean(debouncedQuery) || category !== 'All' || Boolean(condition)
   const activeFilterCount =
@@ -227,7 +227,7 @@ function BrowseContent() {
           ))}
         </div>
       ) : isError ? (
-        <FeedErrorState headingLevel="h2" message={error instanceof Error ? error.message : undefined} onRetry={() => void refetch()} />
+        <FeedErrorState headingLevel="h2" message="We couldn't load listings right now. Please try again." onRetry={() => void refetch()} />
       ) : listings.length === 0 ? (
         <FeedEmptyState headingLevel="h2" filtered={filtered} query={debouncedQuery || undefined} onClear={filtered ? clearAll : undefined} />
       ) : (

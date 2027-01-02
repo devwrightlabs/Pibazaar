@@ -237,6 +237,7 @@ export default function ProductCard({ item, layout = 'grid', index = 0, headingL
         </button>
 
         <div className="flex flex-col justify-between gap-1.5 p-3 flex-1 min-w-0">
+          <PriceBlock pi={item.priceInPi} />
           <div className="flex items-start justify-between gap-2">
             <button onClick={handleOpen} className="text-left flex-1 min-w-0 min-h-[44px] flex items-center">
               <TitleTag className="text-[14px] leading-[19px] font-semibold line-clamp-2 text-[#182026]">{item.title}</TitleTag>
@@ -247,7 +248,6 @@ export default function ProductCard({ item, layout = 'grid', index = 0, headingL
               </span>
             )}
           </div>
-          <PriceBlock pi={item.priceInPi} />
           <SellerLine item={item} />
           <div className="flex gap-2 mt-1">
             <button

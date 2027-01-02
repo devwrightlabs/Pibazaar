@@ -6,7 +6,7 @@
  * isolation, ticket detail & comments, and all 4 UI states.
  */
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react'
 import { Link } from 'wouter'
 import {
   Bug,
@@ -58,6 +58,7 @@ export default function SupportPage() {
   const [formDesc, setFormDesc] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+  const submitRef = useRef<HTMLButtonElement>(null)
 
   // Expanded item detail & comments
   const [expandedId, setExpandedId] = useState<string | null>(null)
@@ -105,6 +106,20 @@ export default function SupportPage() {
     setFormError(null)
     setShowForm(true)
   }
+
+  useLayoutEffect(() => {
+    if (!showForm) return
+    const submit = submitRef.current
+    const nav = document.querySelector<HTMLElement>('nav[aria-label="Primary"]')
+    if (!submit || !nav || nav.getClientRects().length === 0) return
+    // Include the raised Sell button, which extends above the navigation bar.
+    let limit = nav.getBoundingClientRect().top
+    nav.querySelectorAll('a, span').forEach((el) => {
+      if (el.getClientRects().length > 0) limit = Math.min(limit, el.getBoundingClientRect().top)
+    })
+    const overlap = submit.getBoundingClientRect().bottom + 12 - limit
+    if (overlap > 0) window.scrollBy({ top: Math.ceil(overlap), behavior: 'instant' })
+  }, [showForm, formKind, formError])
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -216,6 +231,7 @@ export default function SupportPage() {
       title="Support & Feedback"
       subtitle="Vote on features, report bugs, or open a private ticket"
       backHref="/"
+      bottomClearance={showForm ? 140 : 112}
       rightSlot={
         <button
           type="button"
@@ -269,7 +285,7 @@ export default function SupportPage() {
         {showForm && (
           <form
             onSubmit={handleCreate}
-            className="p-4 rounded-2xl bg-[#F5EDE0] border border-[#E2D7C5] space-y-3"
+            className="p-4 rounded-2xl bg-[#F5EDE0] border border-[#E2D7C5] space-y-2"
           >
             <div className="flex items-center justify-between">
               <h2 className="text-[15px] font-bold font-heading text-[#182026]">
@@ -373,6 +389,7 @@ export default function SupportPage() {
             )}
 
             <button
+              ref={submitRef}
               type="submit"
               disabled={submitting}
               className="w-full h-12 rounded-xl bg-[#0F6B73] text-white font-semibold text-[15px] disabled:opacity-60"
