@@ -278,7 +278,7 @@ export default function SupportPage() {
               <button
                 type="button"
                 onClick={() => setShowForm(false)}
-                className="text-[13px] font-medium text-[#5A6570]"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-2 -my-2 text-[13px] font-medium text-[#5A6570]"
               >
                 Cancel
               </button>
@@ -296,7 +296,7 @@ export default function SupportPage() {
                   key={key}
                   type="button"
                   onClick={() => setFormKind(key)}
-                  className="h-9 rounded-xl text-[12px] font-semibold border transition-colors"
+                  className="h-11 min-h-[44px] rounded-xl text-[12px] font-semibold border transition-colors"
                   style={{
                     backgroundColor: formKind === key ? '#0F6B73' : '#FFFFFF',
                     color: formKind === key ? '#FFFFFF' : '#182026',

@@ -375,7 +375,7 @@ export default function SellerShopPage() {
       <PhoneScreen title="Seller Shop" backHref="/marketplace">
         <EmptyStateCard
           icon={<Store className="h-7 w-7" aria-hidden="true" />}
-          title="Shop not found"
+          title="Seller not found"
           description="This seller shop link is invalid or the seller is no longer on BazaarNet."
         />
         <Link

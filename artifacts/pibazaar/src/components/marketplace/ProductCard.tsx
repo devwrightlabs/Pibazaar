@@ -238,7 +238,7 @@ export default function ProductCard({ item, layout = 'grid', index = 0, headingL
 
         <div className="flex flex-col justify-between gap-1.5 p-3 flex-1 min-w-0">
           <div className="flex items-start justify-between gap-2">
-            <button onClick={handleOpen} className="text-left flex-1 min-w-0">
+            <button onClick={handleOpen} className="text-left flex-1 min-w-0 min-h-[44px] flex items-center">
               <TitleTag className="text-[14px] leading-[19px] font-semibold line-clamp-2 text-[#182026]">{item.title}</TitleTag>
             </button>
             {conditionLabel && (
@@ -252,18 +252,18 @@ export default function ProductCard({ item, layout = 'grid', index = 0, headingL
           <div className="flex gap-2 mt-1">
             <button
               onClick={handleOpen}
-              className="flex-1 h-9 rounded-xl text-xs font-semibold transition-all active:scale-[0.97] bg-[#F5EDE0] text-[#182026]"
+              className="flex-1 h-11 min-h-[44px] rounded-xl text-xs font-semibold transition-all active:scale-[0.97] bg-[#F5EDE0] text-[#182026]"
             >
               View Details
             </button>
             {sample ? (
-              <span className="flex-1 h-9 rounded-xl text-[12px] font-semibold bg-[#F5EDE0] text-[#5F6A73] flex items-center justify-center">
+              <span className="flex-1 h-11 min-h-[44px] rounded-xl text-[12px] font-semibold bg-[#F5EDE0] text-[#5F6A73] flex items-center justify-center">
                 Preview sample
               </span>
             ) : (
               <button
                 onClick={handleBuy}
-                className="flex-1 h-9 rounded-xl text-xs font-bold transition-all active:scale-[0.97] bg-[#0F6B73] text-white"
+                className="flex-1 h-11 min-h-[44px] rounded-xl text-xs font-bold transition-all active:scale-[0.97] bg-[#0F6B73] text-white"
               >
                 Buy with Pi
               </button>

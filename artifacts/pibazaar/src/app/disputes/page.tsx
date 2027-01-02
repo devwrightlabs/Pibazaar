@@ -147,7 +147,7 @@ export default function DisputesPage() {
         <button
           type="button"
           onClick={() => setShowForm((v) => !v)}
-          className="inline-flex items-center gap-1 h-9 px-3.5 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold active:scale-95 transition"
+          className="inline-flex items-center gap-1 h-11 min-h-[44px] px-3.5 rounded-full bg-[#F5EDE0] text-[#182026] text-[13px] font-semibold active:scale-95 transition"
         >
           <Plus className="w-4 h-4 text-[#0F6B73]" />
           Open
