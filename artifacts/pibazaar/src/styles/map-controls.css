@@ -45,3 +45,39 @@
   justify-content: center;
   box-sizing: border-box;
 }
+
+/* Layer switcher toggle: >=44x44 in both desktop and touch modes. */
+.leaflet-control-layers:not(.leaflet-control-layers-expanded) {
+  min-width: 44px;
+  min-height: 44px;
+  box-sizing: border-box;
+}
+.leaflet-control-layers .leaflet-control-layers-toggle,
+.leaflet-touch .leaflet-control-layers .leaflet-control-layers-toggle,
+.leaflet-retina .leaflet-control-layers .leaflet-control-layers-toggle {
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+.leaflet-control-layers label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  min-width: 44px;
+  cursor: pointer;
+}
+
+/* Keep the visible pin while giving every marker a 44x44 tap area. */
+.leaflet-marker-icon.bn-listing-marker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  box-sizing: border-box;
+  cursor: pointer;
+}

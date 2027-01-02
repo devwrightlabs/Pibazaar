@@ -112,7 +112,7 @@ export default function ProductDetailPage() {
       document.title = 'Listing · BazaarNet'
     } else if (notFound) {
       document.title = 'Listing not found · BazaarNet'
-    } else if (error) {
+    } else if (error && !listing) {
       document.title = 'Listing · BazaarNet'
     } else if (listing) {
       document.title = listing.title + ' · BazaarNet'
@@ -145,7 +145,7 @@ export default function ProductDetailPage() {
   }
 
 
-  if (error && !isMissing) {
+  if (error && !isMissing && !listing) {
     return (
       <PhoneScreen title="Listing" titleAs="p" backHref="/marketplace">
         <ErrorStateCard
@@ -249,6 +249,24 @@ export default function ProductDetailPage() {
         ) : undefined
       }
     >
+      {error && !isMissing && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="listing-refresh-notice"
+          className="mb-3 flex items-center justify-between gap-3 rounded-xl border border-[#E2D7C5] bg-[#F5EDE0] px-3 py-2 text-[13px] text-[#182026]"
+        >
+          <span>Couldn't refresh this listing. Showing the last loaded details.</span>
+          <button
+            type="button"
+            onClick={() => void refetch()}
+            className="inline-flex shrink-0 items-center justify-center min-h-[44px] min-w-[44px] rounded-lg border border-[#0F6B73] bg-white px-3 font-semibold text-[#0F6B73]"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {/* Gallery */}
       <div className={`relative w-full ${sample ? 'aspect-[3/1]' : 'aspect-[4/3]'} rounded-[24px] overflow-hidden bg-[#F5EDE0] shadow-[0_12px_32px_-18px_rgba(74,52,25,0.45)]`}>
         <AnimatePresence mode="wait" initial={false}>

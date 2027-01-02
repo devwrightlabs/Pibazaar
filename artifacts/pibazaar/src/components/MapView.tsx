@@ -1,17 +1,18 @@
 
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { Listing } from '@/lib/api/types'
 import ErrorBoundary from './ErrorBoundary'
 import MapFallback from './MapFallback'
 import RadiusSlider from './RadiusSlider'
 import LoadingSkeleton from './LoadingSkeleton'
 import { useListings } from '@/lib/api/hooks'
-import { formatPi } from '@/lib/formatPi'
 import 'leaflet/dist/leaflet.css'
 import '@/styles/map-controls.css'
 import { moveLeafletControlsOutside } from '@/lib/leafletControls'
 import MappedListingList, { highlightMapMarker } from './MappedListingList'
+import MapMarkerPanel from './MapMarkerPanel'
+import { FeedErrorState } from './marketplace/FeedStates'
 import { SuccessToast } from '@/components/mobile/PhonePrimitives'
 
 const DEFAULT_CENTER: [number, number] = [25.0343, -77.3963]
@@ -23,14 +24,19 @@ interface MapViewInnerProps {
   listings: Listing[]
   radius: number
   onError: (err: unknown) => void
+  listingsFailed?: boolean
+  fitListings?: boolean
 }
 
-function MapViewInner({ center, zoom, listings, radius, onError }: MapViewInnerProps) {
+function MapViewInner({ center, zoom, listings, radius, onError, listingsFailed = false, fitListings = false }: MapViewInnerProps) {
   const mapRef = useRef<HTMLDivElement>(null)
   const mapShellRef = useRef<HTMLDivElement>(null)
   const mapInstanceRef = useRef<import('leaflet').Map | null>(null)
   const markersLayerRef = useRef<import('leaflet').LayerGroup | null>(null)
   const markersByIdRef = useRef(new Map<string, import('leaflet').Marker>())
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const closePanel = useCallback(() => setSelectedId(null), [])
+  const selected = listings.find((listing) => listing.id === selectedId && listing.locationLat != null && listing.locationLng != null)
 
   useEffect(() => {
     if (typeof window === 'undefined') return
@@ -62,6 +68,7 @@ function MapViewInner({ center, zoom, listings, radius, onError }: MapViewInnerP
         }).addTo(map)
 
         const markersLayer = L.layerGroup().addTo(map)
+        map.on('click', () => setSelectedId(null))
         markersLayerRef.current = markersLayer
         markersByIdRef.current = new Map()
         mapInstanceRef.current = map
@@ -76,9 +83,9 @@ function MapViewInner({ center, zoom, listings, radius, onError }: MapViewInnerP
 
         const goldIcon = L.divIcon({
           html: `<div style="width:24px;height:24px;background:#F0C040;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid #000;box-shadow:0 2px 8px rgba(0,0,0,0.4)"></div>`,
-          className: '',
-          iconSize: [24, 24],
-          iconAnchor: [12, 24],
+          className: 'bn-listing-marker',
+          iconSize: [44, 44],
+          iconAnchor: [22, 34],
         })
 
         listings.forEach((listing) => {
@@ -86,32 +93,19 @@ function MapViewInner({ center, zoom, listings, radius, onError }: MapViewInnerP
           // Markers sit inside the focusable map, so they are not separate tab stops
           // (that would nest interactive elements). Tapping a marker still opens it.
           const marker = L.marker([listing.locationLat, listing.locationLng], { icon: goldIcon, keyboard: false })
-          const popupContent = document.createElement('div')
-          popupContent.style.cssText = 'min-width:180px;font-family:DM Sans,sans-serif;background:#16213E;padding:8px;border-radius:8px;'
-          if (listing.images[0]) {
-            const img = document.createElement('img')
-            img.src = listing.images[0]
-            img.alt = listing.title
-            img.style.cssText = 'width:100%;height:80px;object-fit:cover;border-radius:6px;margin-bottom:6px;'
-            popupContent.appendChild(img)
-          }
-          const title = document.createElement('div')
-          title.textContent = listing.title
-          title.style.cssText = 'font-weight:600;font-size:13px;margin-bottom:3px;color:#fff;'
-          popupContent.appendChild(title)
-          const price = document.createElement('div')
-          price.textContent = `${formatPi(listing.priceInPi)} Pi`
-          price.style.cssText = 'color:#F0C040;font-weight:700;font-size:15px;'
-          popupContent.appendChild(price)
-          const location = document.createElement('div')
-          location.textContent = [listing.city, listing.country].filter(Boolean).join(', ')
-          location.style.cssText = 'color:#888;font-size:11px;margin-top:2px;'
-          popupContent.appendChild(location)
-          marker.bindPopup(popupContent, { maxWidth: 220 })
+          marker.on('click', () => setSelectedId(listing.id))
           markersLayer.addLayer(marker)
           marker.getElement()?.setAttribute('data-map-marker', listing.id)
           markersByIdRef.current.set(listing.id, marker)
         })
+        if (fitListings) {
+          const points = listings
+            .filter((listing) => listing.locationLat != null && listing.locationLng != null)
+            .map((listing) => L.latLng(listing.locationLat as number, listing.locationLng as number))
+          if (points.length > 0 && points.some((point) => !map.getBounds().contains(point))) {
+            map.fitBounds(L.latLngBounds(points), { padding: [48, 48], maxZoom: DEFAULT_ZOOM, animate: false })
+          }
+        }
       } catch (err) {
         console.error('Map init error:', err)
         onError(err)
@@ -122,12 +116,13 @@ function MapViewInner({ center, zoom, listings, radius, onError }: MapViewInnerP
 
     return () => {
       isMounted = false
+      setSelectedId(null)
       if (mapInstanceRef.current) {
         mapInstanceRef.current.remove()
         mapInstanceRef.current = null
       }
     }
-  }, [center, zoom, listings, radius])
+  }, [center, zoom, listings, radius, fitListings])
 
   return (
     <>
@@ -142,14 +137,17 @@ function MapViewInner({ center, zoom, listings, radius, onError }: MapViewInnerP
           aria-label="Map of nearby listings. Use the arrow keys to pan."
           style={{ width: '100%', height: '100%', minHeight: '400px', borderRadius: '12px' }}
         />
+        {selected && !listingsFailed && <MapMarkerPanel listing={selected} onClose={closePanel} />}
       </div>
-      <MappedListingList
-        collapsible
-        listings={listings.filter((listing) => listing.locationLat != null && listing.locationLng != null)}
-        onHighlight={(id, active) =>
-          highlightMapMarker(mapInstanceRef.current, markersByIdRef.current.get(id), active)
-        }
-      />
+      {!listingsFailed && (
+        <MappedListingList
+          collapsible
+          listings={listings.filter((listing) => listing.locationLat != null && listing.locationLng != null)}
+          onHighlight={(id, active) =>
+            highlightMapMarker(mapInstanceRef.current, markersByIdRef.current.get(id), active)
+          }
+        />
+      )}
     </>
   )
 }
@@ -165,8 +163,8 @@ export default function MapView() {
   const [areaLabel, setAreaLabel] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
 
-  const { data, isLoading: listingsLoading } = useListings({ limit: 100 })
-  const listings = (data?.listings ?? []).filter((l) => l.status === 'active')
+  const { data, isLoading: listingsLoading, isError: listingsError, refetch: refetchListings } = useListings({ limit: 100 })
+  const listings = useMemo(() => (data?.listings ?? []).filter((l) => l.status === 'active'), [data])
 
   useEffect(() => {
     if (typeof window === 'undefined' || !navigator.geolocation) {
@@ -273,6 +271,13 @@ export default function MapView() {
         />
       )}
       <SuccessToast message={toast} visible={!!toast} />
+      {listingsError && (
+        <FeedErrorState
+          headingLevel="h2"
+          message="We couldn't load listings right now. Please try again."
+          onRetry={() => void refetchListings()}
+        />
+      )}
       <ErrorBoundary
         fallback={
           <div
@@ -303,6 +308,8 @@ export default function MapView() {
             listings={listings}
             radius={radius}
             onError={(err) => setMapError(err instanceof Error ? err.message : 'Map failed to initialize')}
+            listingsFailed={listingsError}
+            fitListings={locationDenied && center === DEFAULT_CENTER}
           />
         </div>
       </ErrorBoundary>

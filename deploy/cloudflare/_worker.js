@@ -584,14 +584,14 @@ const SHOWCASE_SAMPLE_MESSAGE = 'Sample listings are preview-only and cannot be 
 const showcasePhoto = (id) => 'https://images.unsplash.com/' + id + '?auto=format&fit=crop&w=900&q=80'
 
 export const SHOWCASE_ITEMS = [
-  { id: '11111111-1111-4111-8111-111111111101', title: 'Everyday smartphone, unlocked', description: 'Community showcase — not a live offer. A clean photo-first example of a local electronics listing on BazaarNet.', priceInPi: 42, category: 'Electronics', condition: 'good', productType: 'physical', images: [showcasePhoto('photo-1511707171634-5f897ff02aa9')], city: 'Nassau', country: 'Bahamas' },
-  { id: '11111111-1111-4111-8111-111111111102', title: 'Studio headphones', description: 'Community showcase — not a live offer. Sample listing so the marketplace is browsable before neighbors publish.', priceInPi: 18.5, category: 'Electronics', condition: 'like_new', productType: 'physical', images: [showcasePhoto('photo-1505740420928-5e560c06d30e')], city: 'Miami', country: 'United States' },
-  { id: '11111111-1111-4111-8111-111111111103', title: 'Weekend sneakers', description: 'Community showcase — not a live offer. Fashion card with a square product photo and a Pi price.', priceInPi: 12, category: 'Fashion', condition: 'good', productType: 'physical', images: [showcasePhoto('photo-1542291026-7eec264c27ff')], city: 'London', country: 'United Kingdom' },
-  { id: '11111111-1111-4111-8111-111111111104', title: 'Mirrorless camera body', description: 'Community showcase — not a live offer. Example of a higher-priced local pickup listing.', priceInPi: 96, category: 'Electronics', condition: 'good', productType: 'physical', images: [showcasePhoto('photo-1516035069371-29a1b244cc32')], city: 'Toronto', country: 'Canada' },
-  { id: '11111111-1111-4111-8111-111111111105', title: 'Potted olive tree', description: 'Community showcase — not a live offer. Home and garden sample for the neighborhood feed.', priceInPi: 7.25, category: 'Home', condition: 'new', productType: 'physical', images: [showcasePhoto('photo-1485955900006-10f4d324d411')], city: 'Lisbon', country: 'Portugal' },
-  { id: '11111111-1111-4111-8111-111111111106', title: 'City bicycle', description: 'Community showcase — not a live offer. Vehicles sample with a location pill.', priceInPi: 55, category: 'Vehicles', condition: 'good', productType: 'physical', images: [showcasePhoto('photo-1485965120184-e220f721d03e')], city: 'Amsterdam', country: 'Netherlands' },
-  { id: '11111111-1111-4111-8111-111111111107', title: 'Ceramic pour-over set', description: 'Community showcase — not a live offer. A small home listing with a warm product photo.', priceInPi: 4.5, category: 'Home', condition: 'new', productType: 'physical', images: [showcasePhoto('photo-1495474472287-4d71bcdd2085')], city: 'Seoul', country: 'South Korea' },
-  { id: '11111111-1111-4111-8111-111111111108', title: 'Paperback novel bundle', description: 'Community showcase — not a live offer. Books sample so an empty area never looks abandoned.', priceInPi: 3, category: 'Books', condition: 'good', productType: 'physical', images: [showcasePhoto('photo-1544947950-fa07a98d237f')], city: 'Accra', country: 'Ghana' },
+  { id: '11111111-1111-4111-8111-111111111101', title: 'Everyday smartphone, unlocked', description: 'Community showcase — not a live offer. A clean photo-first example of a local electronics listing on BazaarNet.', priceInPi: 42, category: 'Electronics', condition: 'good', productType: 'physical', images: [showcasePhoto('photo-1511707171634-5f897ff02aa9')], city: 'Nassau', country: 'Bahamas', locationLat: 25.0443, locationLng: -77.3504 },
+  { id: '11111111-1111-4111-8111-111111111102', title: 'Studio headphones', description: 'Community showcase — not a live offer. Sample listing so the marketplace is browsable before neighbors publish.', priceInPi: 18.5, category: 'Electronics', condition: 'like_new', productType: 'physical', images: [showcasePhoto('photo-1505740420928-5e560c06d30e')], city: 'Freeport', country: 'Bahamas', locationLat: 26.5333, locationLng: -78.7 },
+  { id: '11111111-1111-4111-8111-111111111103', title: 'Weekend sneakers', description: 'Community showcase — not a live offer. Fashion card with a square product photo and a Pi price.', priceInPi: 12, category: 'Fashion', condition: 'good', productType: 'physical', images: [showcasePhoto('photo-1542291026-7eec264c27ff')], city: 'Nassau', country: 'Bahamas', locationLat: 25.0307, locationLng: -77.3941 },
+  { id: '11111111-1111-4111-8111-111111111104', title: 'Mirrorless camera body', description: 'Community showcase — not a live offer. Example of a higher-priced local pickup listing.', priceInPi: 96, category: 'Electronics', condition: 'good', productType: 'physical', images: [showcasePhoto('photo-1516035069371-29a1b244cc32')], city: 'Marsh Harbour', country: 'Bahamas', locationLat: 26.5412, locationLng: -77.0636 },
+  { id: '11111111-1111-4111-8111-111111111105', title: 'Potted olive tree', description: 'Community showcase — not a live offer. Home and garden sample for the neighborhood feed.', priceInPi: 7.25, category: 'Home', condition: 'new', productType: 'physical', images: [showcasePhoto('photo-1485955900006-10f4d324d411')], city: 'George Town', country: 'Bahamas', locationLat: 23.5036, locationLng: -75.7776 },
+  { id: '11111111-1111-4111-8111-111111111106', title: 'City bicycle', description: 'Community showcase — not a live offer. Vehicles sample with a location pill.', priceInPi: 55, category: 'Vehicles', condition: 'good', productType: 'physical', images: [showcasePhoto('photo-1485965120184-e220f721d03e')], city: 'Nassau', country: 'Bahamas', locationLat: 25.079, locationLng: -77.419 },
+  { id: '11111111-1111-4111-8111-111111111107', title: 'Ceramic pour-over set', description: 'Community showcase — not a live offer. A small home listing with a warm product photo.', priceInPi: 4.5, category: 'Home', condition: 'new', productType: 'physical', images: [showcasePhoto('photo-1495474472287-4d71bcdd2085')], city: "Governor's Harbour", country: 'Bahamas', locationLat: 25.1949, locationLng: -76.2447 },
+  { id: '11111111-1111-4111-8111-111111111108', title: 'Paperback novel bundle', description: 'Community showcase — not a live offer. Books sample so an empty area never looks abandoned.', priceInPi: 3, category: 'Books', condition: 'good', productType: 'physical', images: [showcasePhoto('photo-1544947950-fa07a98d237f')], city: 'Freeport', country: 'Bahamas', locationLat: 26.523, locationLng: -78.678 },
 ]
 
 const SHOWCASE_IDS = new Set(SHOWCASE_ITEMS.map((item) => item.id))
@@ -616,8 +616,8 @@ function toShowcaseListing(item) {
     productType: item.productType,
     status: 'active',
     images: item.images,
-    locationLat: null,
-    locationLng: null,
+    locationLat: item.locationLat ?? null,
+    locationLng: item.locationLng ?? null,
     city: item.city,
     country: item.country,
     originCountry: item.country,
@@ -637,7 +637,13 @@ function toShowcaseListing(item) {
 }
 
 function markSampleListing(listing) {
-  return { ...listing, allowOffers: false, isSample: true, is_sample: true, showcase: true }
+  const item = SHOWCASE_ITEMS.find((entry) => entry.id === String(listing.id || '').toLowerCase())
+  // Stored showcase copies without coordinates use the in-memory catalog.
+  // This only changes the response; the database is not modified.
+  const location = item && (listing.locationLat == null || listing.locationLng == null)
+    ? { locationLat: item.locationLat, locationLng: item.locationLng, city: item.city, country: item.country }
+    : {}
+  return { ...listing, ...location, allowOffers: false, isSample: true, is_sample: true, showcase: true }
 }
 
 function showcaseSeller() {
