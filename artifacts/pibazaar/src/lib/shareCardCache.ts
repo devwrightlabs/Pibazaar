@@ -17,6 +17,7 @@ interface Entry {
 interface Pending {
   task: Promise<void>
   revision: string | undefined
+  background: boolean
 }
 
 function revisionOf(snapshot?: ShareListingSnapshot): string | undefined {
@@ -41,6 +42,8 @@ export function createShareCardCache(load: Loader, now: () => number = Date.now)
     const entry = cache.get(id)
     if (!entry) return null
     const age = now() - entry.storedAt
+    // A visibility refresh keeps the previous card usable until it resolves.
+    if (requests.get(id)?.background && age >= 0) return entry
     if (age >= SHARE_CACHE_MS || age < 0) {
       cache.delete(id)
       return null
@@ -62,15 +65,21 @@ export function createShareCardCache(load: Loader, now: () => number = Date.now)
     requests.delete(id)
   }
 
-  function loadCard(id: string, snapshot?: ShareListingSnapshot): Promise<void> {
+  function loadCard(id: string, snapshot?: ShareListingSnapshot, background = false): Promise<void> {
     const revision = revisionOf(snapshot)
-    const entry: Pending = { task: Promise.resolve(), revision }
+    const entry: Pending = { task: Promise.resolve(), revision, background }
     entry.task = Promise.resolve()
       .then(() => load(id))
       .then((result) => {
         // Ignore a response that started before the listing was invalidated.
         if (requests.get(id) !== entry) return
         const card = result?.shareCard
+        const status = card?.status as string | undefined
+        if (status === 'removed' || status === 'deleted') {
+          cache.delete(id)
+          unavailable.add(id)
+          return
+        }
         if (card?.canonicalUrl) {
           unavailable.delete(id)
           if (!cache.has(id) && cache.size >= 50) {
@@ -119,12 +128,12 @@ export function createShareCardCache(load: Loader, now: () => number = Date.now)
     return loadCard(id, snapshot)
   }
 
-  /** Force a background revalidation, discarding the previously stored card. */
+  /** Background revalidation: keep the previous card until the new response arrives. */
   function refresh(id: string, snapshot?: ShareListingSnapshot): Promise<void> {
     const pending = requests.get(id)
     if (pending && pending.revision === revisionOf(snapshot)) return pending.task
-    invalidate(id)
-    return loadCard(id, snapshot)
+    // Replacing the pending entry makes any older response harmless.
+    return loadCard(id, snapshot, true)
   }
 
   function mismatches(id: string, snapshot?: ShareListingSnapshot): boolean {

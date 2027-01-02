@@ -248,11 +248,10 @@ export function ShareListingButton({ listingId, isSample = false, priceInPi, sta
           role="status"
           aria-live="polite"
           data-testid="sample-share-copied"
-          className="fixed left-1/2 -translate-x-1/2 z-50 w-[min(340px,calc(100vw-32px))] p-4 rounded-2xl bg-[#182026] text-white shadow-lg"
+          className="fixed left-1/2 -translate-x-1/2 z-50 w-auto max-w-[calc(100vw-32px)] px-4 py-3 rounded-2xl bg-[#182026] text-white shadow-lg"
           style={{ bottom: 'calc(84px + env(safe-area-inset-bottom))' }}
         >
-          <p className="text-[14px] font-semibold mb-1">Listing copied</p>
-          <p className="text-[13px] whitespace-pre-line break-words">{copiedSample}</p>
+          <p className="text-[14px] font-semibold">Link copied</p>
         </div>
       )}
       <SuccessToast message={toast} visible={Boolean(toast)} />

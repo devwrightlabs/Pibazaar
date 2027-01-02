@@ -13,6 +13,7 @@ import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import '@/styles/map-controls.css'
 import { moveLeafletControlsOutside } from '@/lib/leafletControls'
+import MapMarkerPanel from './MapMarkerPanel'
 import MappedListingList, { highlightMapMarker } from './MappedListingList'
 import type { Map as LeafletMap } from 'leaflet'
 import type { Listing } from '@/lib/api/types'
@@ -27,9 +28,9 @@ import { useListings } from '@/lib/api/hooks'
 
 const GOLD_ICON = L.divIcon({
   html: `<div style="width:24px;height:24px;background:var(--color-accent, var(--color-gold, #F0C040));border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:2px solid var(--color-bg);box-shadow:0 2px 8px var(--color-backdrop)"></div>`,
-  className: '',
-  iconSize: [24, 24],
-  iconAnchor: [12, 24],
+  className: 'bn-listing-marker',
+  iconSize: [44, 44],
+  iconAnchor: [22, 34],
 })
 
 /* ─── Tile URLs ────────────────────────────────────────────────────────── */
@@ -114,6 +115,9 @@ export default function MapBase({ radius, height, listings: listingsProp, showLi
   }, [])
   const [locating, setLocating] = useState(false)
   const [visibleListings, setVisibleListings] = useState<Listing[]>([])
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const closePanel = useCallback(() => setSelectedId(null), [])
+  const selected = visibleListings.find((listing) => listing.id === selectedId)
   const effectiveRadius = radius ?? storeRadius
 
   /* ── Read gold color from CSS variable for Leaflet SVG compatibility ── */
@@ -244,6 +248,7 @@ export default function MapBase({ radius, height, listings: listingsProp, showLi
               // Inside the focusable map, so not a separate tab stop (avoids
               // nested interactive elements). Tapping still works.
               keyboard={false}
+              eventHandlers={{ click: () => setSelectedId(listing.id) }}
             />
           )
         })}
@@ -274,6 +279,7 @@ export default function MapBase({ radius, height, listings: listingsProp, showLi
           </svg>
         )}
       </button>
+        {selected && <MapMarkerPanel listing={selected} onClose={closePanel} />}
     </div>
       {showListingList && (
         <MappedListingList
