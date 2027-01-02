@@ -49,6 +49,8 @@ const MapBase = lazy(() => import('@/components/MapBase'))
 /* ─── Props ────────────────────────────────────────────────────────────── */
 
 interface MapWrapperProps {
+  showListingList?: boolean
+  listHeadingLevel?: 2 | 3
   radius?: number
   /** When provided, fixes the container height (e.g. "400px") */
   height?: string
@@ -56,10 +58,10 @@ interface MapWrapperProps {
 
 /* ─── Wrapper component ────────────────────────────────────────────────── */
 
-export default function MapWrapper({ radius, height }: MapWrapperProps) {
+export default function MapWrapper({ radius, height, showListingList, listHeadingLevel }: MapWrapperProps) {
   return (
     <Suspense fallback={<MapSkeleton height={height} />}>
-      <MapBase radius={radius} height={height} />
+      <MapBase radius={radius} height={height} showListingList={showListingList} listHeadingLevel={listHeadingLevel} />
     </Suspense>
   )
 }

@@ -12,6 +12,8 @@ import {
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import '@/styles/map-controls.css'
+import { moveLeafletControlsOutside } from '@/lib/leafletControls'
+import MappedListingList, { highlightMapMarker } from './MappedListingList'
 import type { Map as LeafletMap } from 'leaflet'
 import type { Listing } from '@/lib/api/types'
 import { useUIStore } from '@/store/useUIStore'
@@ -55,6 +57,10 @@ interface MapBaseProps {
   height?: string
   /** Optional explicit listings; otherwise fetched via useListings */
   listings?: Listing[]
+  /** Hidden for the locked, blurred preview shown to signed-out users. */
+  showListingList?: boolean
+  /** h3 when the map is inside a dialog that already has an h2 title. */
+  listHeadingLevel?: 2 | 3
 }
 
 /* ─── Persistent map events handler ────────────────────────────────────── */
@@ -80,7 +86,7 @@ function MapEventHandler() {
 
 /* ─── Component ────────────────────────────────────────────────────────── */
 
-export default function MapBase({ radius, height, listings: listingsProp }: MapBaseProps) {
+export default function MapBase({ radius, height, listings: listingsProp, showListingList = false, listHeadingLevel = 2 }: MapBaseProps) {
   const mapCenter = useUIStore((s) => s.mapCenter)
   const mapZoom = useUIStore((s) => s.mapZoom)
   const hasHydrated = useUIStore((s) => s._hasHydrated)
@@ -96,6 +102,16 @@ export default function MapBase({ radius, height, listings: listingsProp }: MapB
   )
 
   const mapRef = useRef<LeafletMap | null>(null)
+  const mapShellRef = useRef<HTMLDivElement>(null)
+  const markersByIdRef = useRef(new Map<string, L.Marker>())
+
+  // Once the map exists, move its controls out of the focusable map container
+  // so they are not interactive controls nested inside it. Keyboard panning
+  // stays enabled.
+  const setMapRef = useCallback((map: LeafletMap | null) => {
+    mapRef.current = map
+    if (map) moveLeafletControlsOutside(map.getContainer(), mapShellRef.current)
+  }, [])
   const [locating, setLocating] = useState(false)
   const [visibleListings, setVisibleListings] = useState<Listing[]>([])
   const effectiveRadius = radius ?? storeRadius
@@ -161,18 +177,26 @@ export default function MapBase({ radius, height, listings: listingsProp }: MapB
   const isDark = themeMode === 'dark'
   const effectiveCenter = userLocation ?? mapCenter
 
+  const inModal = showListingList && height === '100%'
+
   return (
+    <>
     <div
-      className="relative w-full"
-      style={{ height: height ?? '55vh', minHeight: height ? undefined : '340px', minWidth: '320px' }}
+      ref={mapShellRef}
+      className="relative w-full bn-map-shell"
+      style={
+        inModal
+          ? { flex: '1 1 58%', minHeight: 0, minWidth: '320px' }
+          : { height: height ?? '55vh', minHeight: height ? undefined : '340px', minWidth: '320px' }
+      }
     >
       <MapContainer
         center={effectiveCenter}
         zoom={mapZoom}
         className="w-full h-full rounded-2xl"
+        aria-label="Map of nearby listings. Use the arrow keys to pan."
         zoomControl={false}
-        keyboard={false}
-        ref={mapRef}
+        ref={setMapRef}
         style={{ background: 'var(--color-card-bg)' }}
       >
         {/* ── Layer toggle ───────────────────────────────────────────── */}
@@ -210,8 +234,16 @@ export default function MapBase({ radius, height, listings: listingsProp }: MapB
           return (
             <Marker
               key={listing.id}
+              ref={(marker) => {
+                if (!marker) return
+                markersByIdRef.current.set(listing.id, marker)
+                marker.getElement()?.setAttribute('data-map-marker', listing.id)
+              }}
               position={[listing.locationLat, listing.locationLng]}
               icon={GOLD_ICON}
+              // Inside the focusable map, so not a separate tab stop (avoids
+              // nested interactive elements). Tapping still works.
+              keyboard={false}
             />
           )
         })}
@@ -241,5 +273,18 @@ export default function MapBase({ radius, height, listings: listingsProp }: MapB
         )}
       </button>
     </div>
+      {showListingList && (
+        <MappedListingList
+          listings={visibleListings}
+          headingLevel={listHeadingLevel}
+          compact={inModal}
+          // Highlight only: panning this map changes its center and can change
+          // which listings fall within the radius.
+          onHighlight={(id, active) =>
+            highlightMapMarker(mapRef.current, markersByIdRef.current.get(id), active, false)
+          }
+        />
+      )}
+    </>
   )
 }
