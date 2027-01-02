@@ -391,3 +391,47 @@ body {
     padding-bottom: 2rem;
   }
 }
+
+/* Homepage radius slider: enlarge the hit areas while keeping the visible control small. */
+.bn-home-radius {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  height: 44px;
+  --bn-radius-fill: calc(22px + (100% - 44px) * var(--bn-radius-progress, 0));
+  background: linear-gradient(
+      to right,
+      #0075ff 0,
+      #0075ff var(--bn-radius-fill),
+      #efefef var(--bn-radius-fill),
+      #efefef 100%
+    )
+    center / 100% 7px no-repeat;
+  border-radius: 4px;
+  cursor: pointer;
+}
+.bn-home-radius::-webkit-slider-runnable-track {
+  height: 44px;
+  background: transparent;
+}
+.bn-home-radius::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 44px;
+  height: 44px;
+  margin-top: 0;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, #0075ff 0 7px, transparent 7.5px);
+}
+.bn-home-radius::-moz-range-track {
+  height: 44px;
+  background: transparent;
+}
+.bn-home-radius::-moz-range-thumb {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, #0075ff 0 7px, transparent 7.5px);
+}

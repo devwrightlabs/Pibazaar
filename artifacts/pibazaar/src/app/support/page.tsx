@@ -58,6 +58,7 @@ export default function SupportPage() {
   const [formDesc, setFormDesc] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+  const [failedSubmits, setFailedSubmits] = useState(0)
   const submitRef = useRef<HTMLButtonElement>(null)
   const formErrorRef = useRef<HTMLParagraphElement>(null)
 
@@ -120,7 +121,7 @@ export default function SupportPage() {
     })
     const overlap = submit.getBoundingClientRect().bottom + 12 - limit
     if (overlap > 0) window.scrollBy({ top: Math.ceil(overlap), behavior: 'instant' })
-  }, [showForm, formKind, formError])
+  }, [showForm, formKind, formError, failedSubmits])
 
   useLayoutEffect(() => {
     if (!showForm || !formError) return
@@ -128,23 +129,27 @@ export default function SupportPage() {
     if (!alert) return
     alert.focus({ preventScroll: true })
     alert.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
-  }, [showForm, formKind, formError])
+  }, [showForm, formKind, formError, failedSubmits])
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault()
     setFormError(null)
+    const failSubmit = (message: string) => {
+      setFormError(message)
+      setFailedSubmits((count) => count + 1)
+    }
     if (!isAuthenticated) {
-      setFormError('Please sign in with Pi first to submit feedback or a private ticket.')
+      failSubmit('Please sign in with Pi first to submit feedback or a private ticket.')
       return
     }
     const title = formTitle.trim()
     const description = formDesc.trim()
     if (title.length < 3) {
-      setFormError('Please enter a title of at least 3 characters.')
+      failSubmit('Please enter a title of at least 3 characters.')
       return
     }
     if (description.length < 5) {
-      setFormError('Please share a few details (at least 5 characters).')
+      failSubmit('Please share a few details (at least 5 characters).')
       return
     }
     setSubmitting(true)
@@ -172,7 +177,7 @@ export default function SupportPage() {
             : 'Feature request posted',
       )
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : 'Could not submit right now. Try again.')
+      failSubmit(err instanceof Error ? err.message : 'Could not submit right now. Try again.')
     } finally {
       setSubmitting(false)
     }
