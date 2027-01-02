@@ -14,6 +14,7 @@ interface PhoneScreenProps {
   children: React.ReactNode
   bottomBar?: React.ReactNode
   bottomBarClassName?: string
+  bottomClearance?: number
 }
 
 /**
@@ -30,6 +31,7 @@ export function PhoneScreen({
   children,
   bottomBar,
   bottomBarClassName,
+  bottomClearance = 112,
 }: PhoneScreenProps) {
   const [, setLocation] = useLocation()
 
@@ -40,7 +42,7 @@ export function PhoneScreen({
         paddingTop: 'max(16px, env(safe-area-inset-top))',
         paddingBottom: bottomBar
           ? 'calc(320px + env(safe-area-inset-bottom))'
-          : 'calc(112px + env(safe-area-inset-bottom))',
+          : 'calc(' + bottomClearance + 'px + env(safe-area-inset-bottom))',
       }}
     >
       <div className="phone-shell">
