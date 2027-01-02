@@ -32,7 +32,13 @@
 .bn-map-shell .leaflet-bottom.leaflet-right {
   max-width: 100%;
 }
+/* Controls are outside .leaflet-container, so restore an opaque attribution
+   background here. These colors stay readable over both Street View and Night View. */
 .bn-map-shell .leaflet-control-attribution {
+  background: #FFFFFF;
+  color: #182026;
+  opacity: 1;
+  filter: none;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -44,6 +50,14 @@
   min-width: 44px;
   justify-content: center;
   box-sizing: border-box;
+}
+
+.bn-map-shell .leaflet-control-attribution a,
+.bn-map-shell .leaflet-control-attribution a:visited,
+.bn-map-shell .leaflet-control-attribution a:hover,
+.bn-map-shell .leaflet-control-attribution a:focus {
+  color: #0B4F55;
+  text-decoration: underline;
 }
 
 /* Layer switcher toggle: >=44x44 in both desktop and touch modes. */
@@ -121,7 +135,8 @@
   stroke-dasharray: 4 3;
 }
 
-/* Night View: locally darkened OpenStreetMap tiles, no extra tile host. */
+/* Night View: locally darkened OpenStreetMap tiles, no extra tile host.
+   Apply only to tile images; attribution and other controls stay unfiltered. */
 .leaflet-layer.bn-night-tiles .leaflet-tile {
   filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.9) saturate(0.6);
 }

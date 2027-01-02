@@ -766,6 +766,79 @@ test(vp + ': map, product retry, and sharing follow-ups', { concurrency: true },
           await shot(page, 'map-in-view-count-' + vp)
         })
 
+        await scenario('expanding a cluster returns focus to the map', async (page) => {
+          for (const method of ['Enter', 'Space', 'click']) {
+            await page.goto(BASE + '/map')
+            const cluster = page.locator('.bn-map-cluster').first()
+            await cluster.waitFor()
+            await page.waitForTimeout(300)
+            const before = await page.locator('.leaflet-marker-icon:visible').count()
+            if (method === 'click') {
+              await cluster.click()
+            } else {
+              await cluster.focus()
+              await page.keyboard.press(method)
+            }
+            await poll(
+              async () => page.evaluate(() => document.activeElement === document.querySelector('.leaflet-container')),
+              method + ': focus returns to the map after cluster expansion',
+            )
+            assert.ok((await page.locator('.leaflet-marker-icon:visible').count()) >= before, method + ': listings are revealed')
+          }
+        })
+
+        await scenario('clusters follow the map while it is being dragged', async (page) => {
+          await page.goto(BASE + '/map')
+          await poll(async () => (await page.locator('.bn-map-cluster').count()) > 0, 'clusters')
+          await page.locator('.bn-map-shell').evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }))
+          await page.waitForTimeout(500)
+
+          const readPositions = () => page.evaluate(() => {
+            const marker = document.querySelector('.leaflet-marker-icon')
+            const cluster = document.querySelector('.bn-map-cluster')
+            const center = (e) => {
+              const r = e.getBoundingClientRect()
+              return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+            }
+            return {
+              marker: center(marker),
+              cluster: center(cluster),
+              clusterStyle: [cluster.style.left, cluster.style.top],
+            }
+          })
+          const start = await page.evaluate(() => {
+            const map = document.querySelector('.leaflet-container')
+            const r = map.getBoundingClientRect()
+            for (let y = Math.max(80, r.top + 60); y < Math.min(innerHeight - 100, r.bottom - 60); y += 20) {
+              for (let x = r.left + 30; x < r.right - 90; x += 20) {
+                const el = document.elementFromPoint(x, y)
+                if (el && map.contains(el) && !el.closest('.leaflet-marker-icon, .leaflet-control')) return { x, y }
+              }
+            }
+            return null
+          })
+          assert.ok(start, 'found an empty part of the map to drag')
+          const before = await readPositions()
+          await page.mouse.move(start.x, start.y)
+          await page.mouse.down()
+          try {
+            await page.mouse.move(start.x + 20, start.y + 10, { steps: 3 })
+            await page.mouse.move(start.x + 45, start.y + 25, { steps: 3 })
+            await page.waitForTimeout(100)
+            const during = await readPositions()
+            const mx = during.marker.x - before.marker.x
+            const my = during.marker.y - before.marker.y
+            assert.ok(Math.hypot(mx, my) > 15, 'map moved while the pointer is still down: ' + JSON.stringify({ before, during }))
+            assert.ok(
+              Math.abs((during.cluster.x - before.cluster.x) - mx) <= 1.5 &&
+              Math.abs((during.cluster.y - before.cluster.y) - my) <= 1.5,
+              'cluster moves with the map during the drag: ' + JSON.stringify({ before, during }),
+            )
+          } finally {
+            await page.mouse.up()
+          }
+        })
+
         await scenario('copy fallback shows only Link copied and preserves clipboard text', async (page) => {
           for (const id of [SAMPLE, LIVE]) {
             const cardResponse = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/listings/' + id + '/share-card')

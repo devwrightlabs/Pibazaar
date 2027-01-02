@@ -122,6 +122,22 @@ function MapViewInner({ center, zoom, listings, radius, onError, listingsFailed 
           setVisibleCount(countMarkersInView(map, markersByIdRef.current))
         }
         refreshClustersRef.current = refresh
+        // Reposition clusters as the map is dragged, not only when the drag ends.
+        const followMove = () => {
+          setClusters(computeClusters(L, map, markersByIdRef.current, spiderRef.current))
+          const current = spiderRef.current
+          if (current) {
+            const legs = current.legs.map((leg) => {
+              const a = map.latLngToContainerPoint(leg.from)
+              const b = map.latLngToContainerPoint(leg.to)
+              return { ...leg, x1: a.x, y1: a.y, x2: b.x, y2: b.y }
+            })
+            const moved = { ...current, legs }
+            spiderRef.current = moved
+            setSpider(moved)
+          }
+        }
+        map.on('move', followMove)
         map.on('zoomend moveend resize', refresh)
         refresh()
         if (fitListings) {
@@ -155,8 +171,16 @@ function MapViewInner({ center, zoom, listings, radius, onError, listingsFailed 
   const expandCluster = (cluster: MarkerCluster) => {
     const map = mapInstanceRef.current
     if (!map) return
+    const origin = document.activeElement
     void import('leaflet').then(({ default: L }) => {
       if (mapInstanceRef.current !== map) return
+      // The cluster button disappears after expansion; keep keyboard focus on the map.
+      const focusMap = () => {
+        const active = document.activeElement
+        if (!active || active === document.body || active === origin || active.classList.contains('bn-map-cluster')) {
+          map.getContainer().focus({ preventScroll: true })
+        }
+      }
       const members = cluster.ids.map((id) => markersByIdRef.current.get(id)).filter((m): m is import('leaflet').Marker => Boolean(m))
       const base = members.map((m) => baseLatLng(m))
       const bounds = L.latLngBounds(base)
@@ -167,7 +191,10 @@ function MapViewInner({ center, zoom, listings, radius, onError, listingsFailed 
         map.fitBounds(bounds, { padding: [56, 56], maxZoom: Math.min(map.getMaxZoom(), Math.max(needed, zoom + 1)), animate: false })
         refreshClustersRef.current()
         const stillGrouped = computeClusters(L, map, markersByIdRef.current, null).some((c) => c.ids.some((id) => cluster.ids.includes(id)))
-        if (!stillGrouped) return
+        if (!stillGrouped) {
+          focusMap()
+          return
+        }
       }
       // Members share (almost) the same spot: fan them out around the cluster.
       if (spiderRef.current) restoreSpider(markersByIdRef.current, spiderRef.current)
@@ -175,6 +202,7 @@ function MapViewInner({ center, zoom, listings, radius, onError, listingsFailed 
       spiderRef.current = next
       setSpider(next)
       refreshClustersRef.current()
+      focusMap()
     })
   }
 
@@ -417,7 +445,15 @@ interface MarkerCluster {
 
 interface SpiderLayout {
   ids: string[]
-  legs: { id: string; x1: number; y1: number; x2: number; y2: number }[]
+  legs: {
+    id: string
+    x1: number
+    y1: number
+    x2: number
+    y2: number
+    from: import('leaflet').LatLng
+    to: import('leaflet').LatLng
+  }[]
 }
 
 type MarkerMap = Map<string, import('leaflet').Marker>
@@ -434,7 +470,11 @@ function rememberBase(marker: import('leaflet').Marker) {
   if (!basePositions.has(marker)) basePositions.set(marker, marker.getLatLng())
 }
 
-/** Group markers whose 44px tap areas overlap at the current zoom. */
+/**
+ * Group markers whose 44px tap areas overlap at the current zoom.
+ * This compares every pair of markers (O(n²)). /map currently loads at most
+ * 100 listings; if /map ever goes above 100 listings, switch to grid clustering.
+ */
 function computeClusters(
   L: LeafletModule,
   map: import('leaflet').Map,
@@ -514,10 +554,14 @@ function spreadSpider(
     const angle = (2 * Math.PI * (index % 8)) / inRing - Math.PI / 2
     const distance = 48 + ring * 46
     const target = L.point(center.x + distance * Math.cos(angle), center.y + distance * Math.sin(angle))
-    marker.setLatLng(map.containerPointToLatLng(target))
+    const targetLatLng = map.containerPointToLatLng(target)
+    marker.setLatLng(targetLatLng)
     const id = marker.getElement()?.getAttribute('data-map-marker') ?? String(index)
     ids.push(id)
-    legs.push({ id, x1: center.x, y1: center.y, x2: target.x, y2: target.y })
+    legs.push({
+      id, x1: center.x, y1: center.y, x2: target.x, y2: target.y,
+      from: L.latLng(cluster.lat, cluster.lng), to: targetLatLng,
+    })
   })
   return { ids, legs }
 }

@@ -239,3 +239,104 @@ test('Tab from a focused map moves straight to the open details panel', () => {
   const panel = read('components/MapMarkerPanel.tsx')
   assert.match(panel, /leaflet-container'\)\?\.focus/)
 })
+
+const sleep20 = () => new Promise((r) => setTimeout(r, 20))
+
+test('repeated share-card timeouts cannot extend a card beyond five minutes after the last successful fetch', async () => {
+  let now = 1000
+  let mode = 'ok'
+  let title = 'Original'
+  const cache = createShareCardCache((_id, signal) => {
+    if (mode === 'ok') return Promise.resolve(card(title))
+    return new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(Object.assign(new Error('aborted'), { name: 'AbortError' })))
+    })
+  }, () => now, 5)
+  const fetched = now
+  await cache.prefetch(ID, snap)
+  mode = 'hang'
+  for (let elapsed = 55_000; elapsed < 300_000; elapsed += 55_000) {
+    now = fetched + elapsed
+    await cache.refresh(ID, snap)
+    assert.equal(cache.get(ID)?.title, 'Original', 'old card retained at ' + elapsed + 'ms')
+  }
+  now = fetched + 300_000 - 1
+  assert.equal(cache.get(ID)?.title, 'Original')
+  now = fetched + 300_000
+  assert.equal(cache.get(ID), null, 'hard cap expires the old card')
+  await cache.refresh(ID, snap)
+  assert.equal(cache.get(ID), null, 'another timeout does not revive it')
+
+  mode = 'ok'
+  title = 'Fresh'
+  await cache.prefetch(ID, snap)
+  assert.equal(cache.get(ID)?.title, 'Fresh')
+  const freshAt = now
+  mode = 'hang'
+  now = freshAt + 55_000
+  await cache.refresh(ID, snap)
+  now = freshAt + 100_000
+  assert.equal(cache.get(ID)?.title, 'Fresh', 'a successful fetch starts a new retention window')
+})
+
+test('a background refresh does not serve a card five minutes old', async () => {
+  let now = 1000
+  let hang = null
+  const cache = createShareCardCache(() => hang ? hang.promise : Promise.resolve(card()), () => now)
+  await cache.prefetch(ID, snap)
+  now += 300_000
+  hang = deferred()
+  const pending = cache.refresh(ID, snap)
+  assert.equal(cache.get(ID), null)
+  hang.resolve(card('New'))
+  await pending
+  assert.equal(cache.get(ID)?.title, 'New')
+})
+
+for (const kind of ['prefetch', 'refresh']) {
+  test('unsubscribing the last consumer aborts an in-flight share-card ' + kind, async () => {
+    const calls = []
+    const cache = createShareCardCache((id, signal) => {
+      const d = deferred()
+      calls.push({ id, signal, d })
+      return d.promise
+    })
+    const first = cache.subscribe(ID)
+    const second = cache.subscribe(ID)
+    const other = cache.subscribe('other')
+    const pending = cache[kind](ID, snap)
+    const otherPending = cache.prefetch('other', snap)
+    await sleep20()
+    assert.equal(calls.length, 2)
+
+    first()
+    first() // A repeated unsubscribe must not remove the remaining subscriber.
+    assert.equal(calls[0].signal.aborted, false, 'another subscriber still needs this fetch')
+    second()
+    assert.equal(calls[0].signal.aborted, true, 'last unsubscribe aborts the fetch')
+    assert.equal(calls[1].signal.aborted, false, 'other listings are unaffected')
+    await pending
+
+    const again = cache.subscribe(ID)
+    const replacement = cache.prefetch(ID, snap)
+    await sleep20()
+    assert.equal(calls.length, 3, 'a new subscriber starts a fresh fetch')
+    calls[2].d.resolve(card('Replacement'))
+    await replacement
+    calls[0].d.resolve(card('Aborted late response'))
+    await sleep20()
+    assert.equal(cache.get(ID)?.title, 'Replacement', 'aborted response is discarded')
+
+    again()
+    assert.equal(cache.get(ID)?.title, 'Replacement', 'completed cached cards remain available')
+    other()
+    assert.equal(calls[1].signal.aborted, true)
+    await otherPending
+  })
+}
+
+test('ShareListingButton subscribes to the share-card cache while mounted', () => {
+  const src = read('components/placeholders/ShareListingButton.tsx')
+  assert.match(src, /const unsubscribe = shareCards\.subscribe\(listingId\)/)
+  assert.match(src, /return \(\) => \{\s*active = false\s*unsubscribe\(\)/)
+})

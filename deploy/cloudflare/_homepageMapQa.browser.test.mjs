@@ -940,4 +940,156 @@ for (const viewport of VIEWPORTS) {
     },
     { signedIn: false },
   );
+
+  scenario(
+    "attribution text and links have readable contrast in Night View and Street View",
+    async (page) => {
+      const data = {};
+      // Local tile images keep the screenshot representative without any network.
+      await page.route("https://tile.openstreetmap.org/**", (rt) =>
+        rt.fulfill({
+          contentType: "image/svg+xml",
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><rect width="256" height="256" fill="#f2efe9"/><path d="M0 64H256M0 192H256M80 0V256M200 0V256" stroke="#ffffff" stroke-width="10"/><rect x="100" y="90" width="70" height="70" fill="#cde5c4"/></svg>',
+        }),
+      );
+
+      const measure = async (label) => {
+        const attr = page.locator(".bn-map-shell .leaflet-control-attribution");
+        await attr.waitFor({ state: "visible" });
+        const values = await attr.evaluate((el) => {
+          const parse = (c) => {
+            const m = c.match(/^rgba?\((.*)\)$/);
+            if (!m) throw new Error("Unsupported color: " + c);
+            const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+            return [p[0], p[1], p[2], p.length > 3 ? p[3] : 1];
+          };
+          const over = (f, b) => {
+            const a = f[3] + b[3] * (1 - f[3]);
+            if (a === 0) return [0, 0, 0, 0];
+            return [0, 1, 2]
+              .map((i) => (f[i] * f[3] + b[i] * b[3] * (1 - f[3])) / a)
+              .concat(a);
+          };
+          const backgroundOf = (node) => {
+            let bg = [0, 0, 0, 0];
+            for (let n = node; n; n = n.parentElement) {
+              bg = over(bg, parse(getComputedStyle(n).backgroundColor));
+              if (bg[3] >= 1) break;
+            }
+            return bg;
+          };
+          const lum = (c) => {
+            const v = c.slice(0, 3).map((x) => {
+              x /= 255;
+              return x <= 0.04045 ? x / 12.92 : Math.pow((x + 0.055) / 1.055, 2.4);
+            });
+            return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+          };
+          const ratio = (node) => {
+            const bg = backgroundOf(node);
+            const fg = parse(getComputedStyle(node).color);
+            const solid = over(fg, bg);
+            const a = lum(solid), b = lum(bg);
+            return {
+              foreground: getComputedStyle(node).color,
+              background: getComputedStyle(node).backgroundColor === "rgba(0, 0, 0, 0)"
+                ? "rgb(" + bg.slice(0, 3).join(", ") + ")"
+                : getComputedStyle(node).backgroundColor,
+              ratio: Number(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toFixed(2)),
+            };
+          };
+          const effects = [];
+          for (let n = el; n; n = n.parentElement) {
+            const cs = getComputedStyle(n);
+            if (cs.filter !== "none" || Number(cs.opacity) !== 1)
+              effects.push({ element: n.className || n.tagName, filter: cs.filter, opacity: cs.opacity });
+          }
+          const links = [...el.querySelectorAll("a")].map((a) => {
+            const cs = getComputedStyle(a);
+            if (cs.filter !== "none" || Number(cs.opacity) !== 1)
+              effects.push({ element: a.textContent, filter: cs.filter, opacity: cs.opacity });
+            return { href: a.href, label: a.textContent, ...ratio(a) };
+          });
+          return {
+            background: getComputedStyle(el).backgroundColor,
+            backgroundAlpha: parse(getComputedStyle(el).backgroundColor)[3],
+            text: ratio(el),
+            links,
+            effects,
+          };
+        });
+        assert.equal(values.backgroundAlpha, 1, label + ": attribution background is opaque: " + values.background);
+        assert.deepEqual(values.effects, [], label + ": no filter or transparency on attribution or its ancestors");
+        assert.ok(values.text.ratio >= 4.5, label + " text contrast: " + JSON.stringify(values.text));
+        assert.ok(values.links.some((l) => l.href === "https://www.openstreetmap.org/copyright"), label + ": OSM link present");
+        for (const link of values.links)
+          assert.ok(link.ratio >= 4.5, label + " link contrast (" + link.label + "): " + JSON.stringify(link));
+        data[label] = values;
+      };
+
+      const select = async (name) => {
+        const layers = page.locator(".leaflet-control-layers");
+        if (!(await page.locator(".leaflet-control-layers-expanded").count()))
+          await page.locator(".leaflet-control-layers-toggle").tap();
+        await layers.getByRole("radio", { name }).check();
+        await poll(async () => layers.getByRole("radio", { name }).isChecked(), name + " selected");
+        if (name === "Night View")
+          await page.locator(".leaflet-layer.bn-night-tiles .leaflet-tile").first().waitFor({ state: "attached" });
+        else
+          await poll(async () => (await page.locator(".bn-night-tiles").count()) === 0, "street tiles");
+
+      };
+
+      for (const theme of ["dark", "light"]) {
+        await page.goto(BASE + "/");
+        await page.evaluate((theme) => {
+          localStorage.setItem(
+            "bazaarnet-ui-preferences",
+            JSON.stringify({ state: { themeMode: theme, themePreset: theme }, version: 0 }),
+          );
+        }, theme);
+        await page.reload();
+        await page.getByRole("tab", { name: "Map", exact: true }).tap();
+        await page.locator(".leaflet-tile").first().waitFor({ state: "attached" });
+        await page.locator(".bn-map-shell").evaluate((e) => e.scrollIntoView({ block: "center", behavior: "instant" }));
+
+        if (theme === "dark") {
+          await page.locator(".leaflet-layer.bn-night-tiles .leaflet-tile").first().waitFor({ state: "attached" });
+          await poll(async () => page.evaluate(() => document.documentElement.classList.contains("dark")), "dark theme");
+          const tileFilter = await page.locator(".leaflet-layer.bn-night-tiles .leaflet-tile").first().evaluate((e) => getComputedStyle(e).filter);
+          assert.notEqual(tileFilter, "none", "Night View tiles remain darkened");
+          await measure("dark theme / Night View");
+          if (process.env.MAP_TEST_CONTRAST_OUT) {
+            fs.mkdirSync(process.env.MAP_TEST_CONTRAST_OUT, { recursive: true });
+            await page.waitForTimeout(350);
+            await page.screenshot({ path: process.env.MAP_TEST_CONTRAST_OUT + "/night-view-" + vp + ".png" });
+          }
+          await select("Street View");
+          await measure("dark theme / Street View");
+        } else {
+          await poll(async () => (await page.locator(".bn-night-tiles").count()) === 0, "default street tiles");
+          await measure("light theme / Street View");
+          await select("Night View");
+          await measure("light theme / Night View");
+        }
+      }
+
+      await page.goto(BASE + "/map");
+      await page.locator(".leaflet-tile").first().waitFor({ state: "attached" });
+      await measure("/map / Street View");
+
+      console.log("Attribution contrast " + vp + ": " + JSON.stringify(
+        Object.fromEntries(Object.entries(data).map(([k, v]) => [k, {
+          text: v.text.ratio,
+          links: Object.fromEntries(v.links.map((l) => [l.label, l.ratio])),
+        }])),
+      ));
+      if (process.env.MAP_TEST_CONTRAST_OUT) {
+        fs.writeFileSync(
+          process.env.MAP_TEST_CONTRAST_OUT + "/contrast-" + vp + ".json",
+          JSON.stringify({ viewport: vp, ...data }, null, 2) + "\n",
+        );
+      }
+    },
+  );
 }
