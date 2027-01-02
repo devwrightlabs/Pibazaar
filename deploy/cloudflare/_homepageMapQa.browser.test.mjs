@@ -368,6 +368,185 @@ for (const viewport of VIEWPORTS) {
       await size(full, "Full Screen");
       await size(expand, "Expand");
       await shot(page, "home-map-controls-" + vp);
+      for (const [name, href] of [
+        ["Seller hub →", "/analytics"],
+        ["Post item (60s)", "/create"],
+        ["Price-drop alerts", "/saved-searches"],
+      ]) {
+        const link = page
+          .locator('a[href="' + href + '"]')
+          .filter({ hasText: name });
+        assert.equal(await link.count(), 1, name);
+        await size(link, name);
+      }
+      await page
+        .getByRole("link", { name: "Seller hub →", exact: true })
+        .evaluate((e) =>
+          e.scrollIntoView({ block: "center", behavior: "instant" }),
+        );
+      await shot(page, "home-remaining-links-" + vp);
+
+      const slider = page.locator("#map-radius");
+      const sliderBox = await size(slider, "Radius slider");
+      // Chromium reports the whole input for getComputedStyle() on slider thumbs,
+      // so read the applied stylesheet rule instead.
+      const thumb = await slider.evaluate(() => {
+        const rules = [];
+        const collect = (list) => {
+          for (const rule of list) {
+            if (
+              rule.selectorText &&
+              rule.selectorText.startsWith(".bn-home-radius")
+            )
+              rules.push(rule);
+            if (rule.cssRules) collect(rule.cssRules);
+          }
+        };
+        for (const sheet of document.styleSheets) {
+          if (sheet.href && new URL(sheet.href).origin !== location.origin)
+            continue;
+          collect(sheet.cssRules);
+        }
+        const thumbs = ["::-webkit-slider-thumb"].map((pseudo) => {
+          const matching = rules.filter((r) =>
+            r.selectorText.includes(".bn-home-radius" + pseudo),
+          );
+          const style = matching.find(
+            (r) => r.style.width && r.style.height,
+          )?.style;
+          return {
+            width: parseFloat(style?.width || "0"),
+            height: parseFloat(style?.height || "0"),
+          };
+        });
+        return {
+          width: Math.min(...thumbs.map((t) => t.width)),
+          height: Math.min(...thumbs.map((t) => t.height)),
+        };
+      });
+      assert.ok(
+        thumb.width >= 44 && thumb.height >= 44,
+        "radius thumb must be at least 44x44: " + JSON.stringify(thumb),
+      );
+      await shot(page, "home-remaining-radius-" + vp);
+
+      if (OUT) {
+        const measured = await page.evaluate((thumb) => {
+          const dims = (e) => {
+            const r = e.getBoundingClientRect();
+            return { width: +r.width.toFixed(1), height: +r.height.toFixed(1) };
+          };
+          const link = (href, name) =>
+            [...document.querySelectorAll('a[href="' + href + '"]')].find((e) =>
+              e.textContent.includes(name),
+            );
+          const input = document.querySelector("#map-radius");
+          return {
+            "Seller hub": dims(link("/analytics", "Seller hub")),
+            "Post item": dims(link("/create", "Post item (60s)")),
+            "Price-drop alerts": dims(
+              link("/saved-searches", "Price-drop alerts"),
+            ),
+            "Radius slider": dims(input),
+            "Radius thumb": thumb,
+          };
+        }, thumb);
+        fs.writeFileSync(
+          OUT + "/remaining-sizes-" + vp + ".json",
+          JSON.stringify(measured, null, 2),
+        );
+      }
+
+      // Grab the enlarged thumb above its visible center and drag it.
+      const initial = Number(await slider.inputValue());
+      const startX =
+        sliderBox.x + 22 + ((initial - 5) / 195) * (sliderBox.width - 44);
+      await page.mouse.move(startX, sliderBox.y + 5);
+      await page.mouse.down();
+      await page.mouse.move(startX + 60, sliderBox.y + 5, { steps: 6 });
+      await page.mouse.up();
+      await poll(
+        async () => Number(await slider.inputValue()) > initial,
+        "dragging above the visible thumb changes radius",
+      );
+
+      await page.touchscreen.tap(
+        sliderBox.x + sliderBox.width * 0.85,
+        sliderBox.y + 4,
+      );
+      await poll(
+        async () => Number(await slider.inputValue()) > 130,
+        "tap near top of slider increases radius",
+      );
+      const high = Number(await slider.inputValue());
+      await poll(
+        async () =>
+          (await page.locator('label[for="map-radius"]').innerText()) ===
+          "Radius: " + high + " km",
+        "radius label follows slider",
+      );
+      const lower = await size(slider, "Radius slider");
+      await page.touchscreen.tap(
+        lower.x + lower.width * 0.15,
+        lower.y + lower.height - 4,
+      );
+      await poll(
+        async () => Number(await slider.inputValue()) < 65,
+        "tap near bottom of slider decreases radius",
+      );
+      const low = Number(await slider.inputValue());
+      await slider.focus();
+      await page.keyboard.press("ArrowRight");
+      await poll(
+        async () => Number(await slider.inputValue()) === low + 1,
+        "arrow key changes radius",
+      );
+
+      const small = await page.evaluate(() => {
+        const selector =
+          'a[href], button, input:not([type="hidden"]), select, textarea, summary, [role="button"], [role="link"], [role="tab"]';
+        return [...document.querySelectorAll(selector)].flatMap((e) => {
+          const rect = e.getBoundingClientRect();
+          if (
+            rect.width <= 1 ||
+            rect.height <= 1 ||
+            !e.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true })
+          )
+            return [];
+          const target =
+            e instanceof HTMLInputElement &&
+            ["checkbox", "radio"].includes(e.type)
+              ? e.closest("label") || e
+              : e;
+          const r = target.getBoundingClientRect();
+          const inline =
+            e.tagName === "A" &&
+            getComputedStyle(e).display === "inline" &&
+            e.closest("p,li,span,dd,td");
+          return !inline && (r.width < 43.9 || r.height < 43.9)
+            ? [
+                {
+                  name: (
+                    e.getAttribute("aria-label") ||
+                    e.textContent ||
+                    e.id ||
+                    e.tagName
+                  )
+                    .trim()
+                    .replace(/\s+/g, " "),
+                  width: r.width,
+                  height: r.height,
+                },
+              ]
+            : [];
+        });
+      });
+      assert.deepEqual(
+        small,
+        [],
+        "homepage map view has no undersized controls",
+      );
+
       await size(page.locator(".leaflet-control-layers-toggle"), "Layers");
       for (const control of [full, expand]) {
         await control.tap();

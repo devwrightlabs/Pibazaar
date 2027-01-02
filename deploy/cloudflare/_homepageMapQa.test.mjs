@@ -449,6 +449,42 @@ test("homepage Grid, Map, Full Screen, Expand, and Layers controls have 44px min
     assert.match(control.props.className, /\bmin-h-\[44px\]/);
     assert.match(control.props.className, /\bmin-w-\[44px\]/);
   }
+  for (const [label, href] of [
+    ["Seller hub →", "/analytics"],
+    ["Post item (60s)", "/create"],
+    ["Price-drop alerts", "/saved-searches"],
+  ]) {
+    const matches = elements(tree).filter(
+      (e) => e.props.href === href && text(e).trim() === label,
+    );
+    assert.equal(matches.length, 1, label);
+    assert.match(matches[0].props.className, /\bmin-h-\[44px\]/, label);
+    assert.match(matches[0].props.className, /\bmin-w-\[44px\]/, label);
+  }
+  const radius = elements(tree).find((e) => e.props.id === "map-radius");
+  assert.ok(radius);
+  assert.equal(radius.props.type, "range");
+  assert.match(radius.props.className, /\bmin-h-\[44px\]/);
+  assert.match(radius.props.className, /\bmin-w-\[44px\]/);
+  assert.match(radius.props.className, /\bbn-home-radius\b/);
+  const rules = new Map(
+    [...read("index.css").matchAll(/([^{}]+)\{([^{}]+)\}/g)].map((m) => [
+      m[1].replace(/\/\*[\s\S]*?\*\//g, "").trim(),
+      m[2],
+    ]),
+  );
+  for (const selector of [
+    ".bn-home-radius",
+    ".bn-home-radius::-webkit-slider-thumb",
+    ".bn-home-radius::-moz-range-thumb",
+  ]) {
+    const rule = rules.get(selector);
+    assert.ok(rule, selector);
+    assert.match(rule, /(?:^|[;\s])height:\s*44px/, selector);
+    if (selector !== ".bn-home-radius")
+      assert.match(rule, /(?:^|[;\s])width:\s*44px/, selector);
+  }
+
   const css = read("styles/map-controls.css");
   const layers = css.match(
     /\.leaflet-control-layers \.leaflet-control-layers-toggle,([\s\S]*?)\{([^}]+)\}/,
